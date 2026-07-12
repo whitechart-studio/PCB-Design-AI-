@@ -51,3 +51,5 @@ Functional blocks, typed ports, interfaces, power domains, requirement allocatio
 Symbol, footprint, pin–pad mapping, reasoned waivers, and 3D alignment validation are documented in [KiCad library validation](docs/engineering/library-validation.md).
 
 Approved component records, alternate compatibility, library promotion states, exact fingerprint eligibility, and the governance audit trail are documented in [component and library governance](docs/engineering/component-and-library-governance.md).
+
+Hierarchical KiCad parsing, normalized connectivity, stable net identity, engineering summaries, and CLI/MCP schematic queries are documented in the [schematic read model](docs/engineering/schematic-read-model.md).

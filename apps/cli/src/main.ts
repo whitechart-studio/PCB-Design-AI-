@@ -7,6 +7,7 @@ import {
   createLibraryValidationService,
   createPcbService,
   createRequirementsPolicyService,
+  createSchematicService,
   createSystemArchitectureService,
   createWorkspaceService,
 } from './composition/create-service.js';
@@ -19,6 +20,7 @@ const program = createProgram(
   createSystemArchitectureService(),
   createLibraryValidationService(),
   createComponentGovernanceService(),
+  createSchematicService(),
 );
 
 program.parseAsync().catch((error: unknown) => {

@@ -7,6 +7,7 @@ import type {
   LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
+  SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
 
@@ -22,6 +23,7 @@ export function registerPcbTools(
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
+  schematicService: SchematicService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -140,5 +142,34 @@ export function registerPcbTools(
         'Read the local append-only promotion registry. This tool cannot promote or mutate library assets.',
     },
     async () => result(await componentGovernanceService.registry()),
+  );
+  server.registerTool(
+    'inspect_schematic',
+    {
+      title: 'Inspect hierarchical KiCad schematic',
+      description: 'Read a workspace-confined schematic into a source-traceable structural model.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await schematicService.inspect(path)),
+  );
+  server.registerTool(
+    'get_schematic_netlist',
+    {
+      title: 'Get normalized schematic connectivity',
+      description:
+        'Return deterministic nets, endpoints, aliases, and unconnected pins without modifying the design.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await schematicService.netlist(path)),
+  );
+  server.registerTool(
+    'summarize_schematic',
+    {
+      title: 'Summarize schematic engineering content',
+      description:
+        'Return bounded component, hierarchy, interface, power-rail, and connectivity statistics.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await schematicService.summary(path)),
   );
 }

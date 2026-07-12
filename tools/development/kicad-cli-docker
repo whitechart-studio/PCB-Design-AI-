@@ -23,6 +23,6 @@ exec docker run --rm \
   --volume "$temp_root:$temp_root" \
   --tmpfs /home/kicad/.cache:rw,mode=1777 \
   --tmpfs /home/kicad/.local:rw,mode=1777 \
-  --tmpfs /home/kicad/.config/kicad/9.0/colors:rw,mode=1777 \
+  --tmpfs /home/kicad/.config:rw,mode=1777 \
   --tmpfs /tmp:rw,mode=1777 \
   "$image" "$@"

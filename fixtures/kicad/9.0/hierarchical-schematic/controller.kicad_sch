@@ -1,0 +1,39 @@
+(kicad_sch
+  (version 20250114)
+  (generator pcb-design-platform)
+  (uuid 00000000-0000-0000-0000-000000000001)
+  (lib_symbols
+    (symbol "Device:R"
+      (symbol "R_1_1"
+        (pin passive line (at -5 0 0) (length 2.54) (name "A") (number "1"))
+        (pin passive line (at 0 5 0) (length 2.54) (name "B") (number "2"))))
+    (symbol "Connector_Generic:Conn_01x02"
+      (symbol "Conn_01x02_1_1"
+        (pin bidirectional line (at -5 0 0) (length 2.54) (name "SCL") (number "1"))
+        (pin power_in line (at 5 0 180) (length 2.54) (name "GND") (number "2")))))
+  (symbol
+    (lib_id "Device:R")
+    (at 20 20 0)
+    (uuid 00000000-0000-0000-0000-000000000101)
+    (property "Reference" "R1")
+    (property "Value" "4.7k")
+    (pin "1" (uuid 00000000-0000-0000-0000-000000000111))
+    (pin "2" (uuid 00000000-0000-0000-0000-000000000112)))
+  (symbol
+    (lib_id "Connector_Generic:Conn_01x02")
+    (at 40 20 0)
+    (uuid 00000000-0000-0000-0000-000000000102)
+    (property "Reference" "J1")
+    (property "Value" "DEBUG")
+    (pin "1" (uuid 00000000-0000-0000-0000-000000000121))
+    (pin "2" (uuid 00000000-0000-0000-0000-000000000122)))
+  (wire (pts (xy 15 20) (xy 35 20)) (uuid 00000000-0000-0000-0000-000000000201))
+  (wire (pts (xy 20 25) (xy 20 30)) (uuid 00000000-0000-0000-0000-000000000202))
+  (label "I2C_SCL" (at 15 20) (uuid 00000000-0000-0000-0000-000000000301))
+  (global_label "GND" (at 20 30) (uuid 00000000-0000-0000-0000-000000000302))
+  (sheet
+    (at 60 20)
+    (size 30 20)
+    (uuid 00000000-0000-0000-0000-000000000401)
+    (property "Sheetname" "Power")
+    (property "Sheetfile" "power.kicad_sch")))

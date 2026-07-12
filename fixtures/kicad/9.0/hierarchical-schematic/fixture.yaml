@@ -4,6 +4,12 @@ source: project-generated
 license: Apache-2.0
 kicad_version: 9.0.7
 expected:
-  project_loads: true
+  kicad_conformance_schematic: conformance.kicad_sch
+  parser_model_schematic: controller.kicad_sch
   hierarchy_resolves: true
+  root_schematic: controller.kicad_sch
+  sheets: 2
+  symbols: 2
+  nets: 2
+  unconnected_pins: 1
 regeneration: docs/engineering/fixture-policy.md
