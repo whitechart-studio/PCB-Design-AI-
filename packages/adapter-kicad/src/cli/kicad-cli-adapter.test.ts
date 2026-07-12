@@ -2,19 +2,84 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { runtimeCapabilityReportSchema } from '@pcb/contracts';
 import { KicadCliAdapter } from './kicad-cli-adapter.js';
 import type { ProcessRunner } from '@pcb/infrastructure';
 
 class FakeRunner implements ProcessRunner {
   readonly calls: string[][] = [];
   result = { stdout: '9.0.2\n', stderr: '', exitCode: 0 };
+  readonly results = new Map<string, { stdout: string; stderr: string; exitCode: number }>();
+  failure: Error | undefined;
   run(_command: string, args: readonly string[]) {
     this.calls.push([...args]);
-    return Promise.resolve(this.result);
+    if (this.failure) return Promise.reject(this.failure);
+    return Promise.resolve(this.results.get(args.join(' ')) ?? this.result);
   }
 }
 
 describe('KicadCliAdapter', () => {
+  it('discovers a ready container runtime and conventional libraries', async () => {
+    const runner = new FakeRunner();
+    const report = await new KicadCliAdapter(runner, {
+      executable: './tools/development/kicad-cli-docker',
+      runtimeMode: 'container',
+    }).discoverCapabilities();
+    expect(report.schemaVersion).toBe('1.0');
+    expect(report.status).toBe('ready');
+    expect(report.kicad).toMatchObject({ version: '9.0.2', major: 9, supported: true });
+    expect(report.features).toMatchObject({ erc: true, drc: true, ipcApi: false });
+    expect(report.libraries.source).toBe('convention');
+    expect(report.libraries.symbols).toBe('/usr/share/kicad/symbols');
+    expect(runtimeCapabilityReportSchema.parse(report)).toEqual(report);
+    expect(runner.calls).toEqual([
+      ['version'],
+      ['sch', '--help'],
+      ['pcb', '--help'],
+      ['jobset', '--help'],
+    ]);
+  });
+
+  it('returns an actionable unavailable report when the runtime cannot start', async () => {
+    const runner = new FakeRunner();
+    runner.failure = new Error('spawn ENOENT');
+    const report = await new KicadCliAdapter(runner, {
+      executable: '/missing/kicad-cli',
+      runtimeMode: 'native',
+    }).discoverCapabilities();
+    expect(report.status).toBe('unavailable');
+    expect(report.diagnostics[0]).toMatchObject({
+      code: 'KICAD_UNAVAILABLE',
+      severity: 'error',
+    });
+    expect(report.diagnostics[0]?.remediation).toContain('docker:kicad:build');
+  });
+
+  it('classifies unsupported KiCad majors as incompatible', async () => {
+    const runner = new FakeRunner();
+    runner.result = { stdout: '10.0.1\n', stderr: '', exitCode: 0 };
+    const report = await new KicadCliAdapter(runner).discoverCapabilities();
+    expect(report.status).toBe('incompatible');
+    expect(report.diagnostics.some(({ code }) => code === 'KICAD_VERSION_UNSUPPORTED')).toBe(true);
+  });
+
+  it('returns remediation when the version command exits unsuccessfully', async () => {
+    const runner = new FakeRunner();
+    runner.results.set('version', { stdout: '', stderr: 'runtime failure', exitCode: 1 });
+    const report = await new KicadCliAdapter(runner).discoverCapabilities();
+    expect(report.status).toBe('unavailable');
+    expect(report.diagnostics.some(({ code }) => code === 'KICAD_VERSION_FAILED')).toBe(true);
+  });
+
+  it('reports degraded command coverage without hiding available features', async () => {
+    const runner = new FakeRunner();
+    runner.results.set('jobset --help', { stdout: '', stderr: 'unknown command', exitCode: 2 });
+    const report = await new KicadCliAdapter(runner).discoverCapabilities();
+    expect(report.status).toBe('degraded');
+    expect(report.commands['jobset']).toBe(false);
+    expect(report.features.erc).toBe(true);
+  });
+
   it('inspects project files and reports the KiCad version', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'pcb-test-'));
     const project = join(directory, 'controller.kicad_pro');

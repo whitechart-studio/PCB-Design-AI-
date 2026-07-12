@@ -12,6 +12,7 @@ describe('PcbService', () => {
       generatedAt: new Date().toISOString(),
     };
     const adapter: PcbAutomationPort = {
+      discoverCapabilities: vi.fn().mockResolvedValue({ status: 'ready' }),
       inspectProject: vi
         .fn()
         .mockResolvedValue({ projectPath: '/p', projectName: 'p', files: [], kicadVersion: '9' }),
@@ -19,6 +20,7 @@ describe('PcbService', () => {
       runDrc: vi.fn().mockResolvedValue({ ...report, kind: 'drc' }),
     };
     const service = new PcbService(adapter);
+    expect((await service.discoverCapabilities()).status).toBe('ready');
     expect((await service.inspectProject('/p')).projectName).toBe('p');
     expect((await service.runErc('/s')).kind).toBe('erc');
     expect((await service.runDrc('/b')).kind).toBe('drc');
