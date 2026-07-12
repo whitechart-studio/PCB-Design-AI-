@@ -6,6 +6,7 @@ import {
   type LibraryValidationService,
   type PcbService,
   type RequirementsPolicyService,
+  type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
 } from '@pcb/core';
@@ -19,6 +20,7 @@ export function createProgram(
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
+  schematicService: SchematicService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -176,5 +178,20 @@ export function createProgram(
       printJson(report);
       if (!report.eligible) process.exitCode = 5;
     });
+  const schematic = program
+    .command('schematic')
+    .description('Inspect KiCad schematic engineering data');
+  schematic
+    .command('inspect')
+    .argument('<path>')
+    .action(async (path: string) => printJson(await schematicService.inspect(path)));
+  schematic
+    .command('netlist')
+    .argument('<path>')
+    .action(async (path: string) => printJson(await schematicService.netlist(path)));
+  schematic
+    .command('summary')
+    .argument('<path>')
+    .action(async (path: string) => printJson(await schematicService.summary(path)));
   return program;
 }

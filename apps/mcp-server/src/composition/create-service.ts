@@ -1,10 +1,11 @@
-import { KicadCliAdapter } from '@pcb/adapter-kicad';
+import { KicadCliAdapter, KicadSchematicReader } from '@pcb/adapter-kicad';
 import {
   ComponentGovernanceService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
+  SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
 import {
@@ -51,6 +52,11 @@ export function createComponentGovernanceService(): ComponentGovernanceService {
       `${process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance'}/promotions.json`,
     ),
   );
+}
+
+export function createSchematicService(): SchematicService {
+  const workspace = createWorkspace();
+  return new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace)));
 }
 
 function createWorkspace(): WorkspaceBoundary {

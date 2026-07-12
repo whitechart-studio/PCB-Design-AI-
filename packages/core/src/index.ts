@@ -11,4 +11,6 @@ export type * from './application/ports/asset-reader-port.js';
 export * from './application/services/library-validation-service.js';
 export type * from './application/ports/governance-store-port.js';
 export * from './application/services/component-governance-service.js';
+export type * from './application/ports/schematic-reader-port.js';
+export * from './application/services/schematic-service.js';
 export * from './domain/errors.js';

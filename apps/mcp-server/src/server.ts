@@ -5,6 +5,7 @@ import type {
   LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
+  SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
 import { registerPcbTools } from './tools/register-pcb-tools.js';
@@ -16,6 +17,7 @@ export function createServer(
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
+  schematicService: SchematicService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -26,6 +28,7 @@ export function createServer(
     systemArchitectureService,
     libraryValidationService,
     componentGovernanceService,
+    schematicService,
   );
   return server;
 }
