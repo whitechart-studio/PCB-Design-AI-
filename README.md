@@ -53,3 +53,5 @@ Symbol, footprint, pin–pad mapping, reasoned waivers, and 3D alignment validat
 Approved component records, alternate compatibility, library promotion states, exact fingerprint eligibility, and the governance audit trail are documented in [component and library governance](docs/engineering/component-and-library-governance.md).
 
 Hierarchical KiCad parsing, normalized connectivity, stable net identity, engineering summaries, and CLI/MCP schematic queries are documented in the [schematic read model](docs/engineering/schematic-read-model.md).
+
+Complete KiCad ERC JSON normalization, configurable release policy, engineering-level schematic rules, and scoped suppressions are documented in [ERC verification](docs/engineering/erc-verification.md).

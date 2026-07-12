@@ -1,4 +1,9 @@
-import type { CheckReport, ProjectSummary, RuntimeCapabilityReport } from '@pcb/contracts';
+import type {
+  CheckFailurePolicy,
+  CheckReport,
+  ProjectSummary,
+  RuntimeCapabilityReport,
+} from '@pcb/contracts';
 import type { PcbAutomationPort } from '../ports/pcb-automation-port.js';
 
 export class PcbService {
@@ -9,10 +14,10 @@ export class PcbService {
   inspectProject(path: string): Promise<ProjectSummary> {
     return this.adapter.inspectProject(path);
   }
-  runErc(path: string): Promise<CheckReport> {
-    return this.adapter.runErc(path);
+  runErc(path: string, failOn?: CheckFailurePolicy): Promise<CheckReport> {
+    return this.adapter.runErc(path, failOn);
   }
-  runDrc(path: string): Promise<CheckReport> {
-    return this.adapter.runDrc(path);
+  runDrc(path: string, failOn?: CheckFailurePolicy): Promise<CheckReport> {
+    return this.adapter.runDrc(path, failOn);
   }
 }

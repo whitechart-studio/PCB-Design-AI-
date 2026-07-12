@@ -5,4 +5,8 @@ license: Apache-2.0
 kicad_version: 9.0.7
 expected:
   erc_passes: false
+  report_fixture: report.json
+  errors: 1
+  warnings: 1
+  excluded: 1
 regeneration: docs/engineering/fixture-policy.md

@@ -1,16 +1,17 @@
-import { access, readdir } from 'node:fs/promises';
+import { access, readFile, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type {
   CapabilityDiagnostic,
-  CheckFinding,
+  CheckFailurePolicy,
   CheckReport,
   ProjectSummary,
   RuntimeCapabilityReport,
 } from '@pcb/contracts';
 import { errorMessage, PcbError, type PcbAutomationPort } from '@pcb/core';
 import type { ProcessRunner, WorkspaceAuthorizer } from '@pcb/infrastructure';
+import { parseKicadCheckReport } from '../verification/kicad-report-parser.js';
 
 const kinds = {
   '.kicad_pro': 'project',
@@ -163,45 +164,52 @@ export class KicadCliAdapter implements PcbAutomationPort {
     };
   }
 
-  runErc(path: string): Promise<CheckReport> {
-    return this.runCheck('erc', path);
+  runErc(path: string, failOn: CheckFailurePolicy = 'error'): Promise<CheckReport> {
+    return this.runCheck('erc', path, failOn);
   }
-  runDrc(path: string): Promise<CheckReport> {
-    return this.runCheck('drc', path);
+  runDrc(path: string, failOn: CheckFailurePolicy = 'error'): Promise<CheckReport> {
+    return this.runCheck('drc', path, failOn);
   }
 
-  private async runCheck(kind: 'erc' | 'drc', inputPath: string): Promise<CheckReport> {
+  private async runCheck(
+    kind: 'erc' | 'drc',
+    inputPath: string,
+    failOn: CheckFailurePolicy,
+  ): Promise<CheckReport> {
     const source = this.workspace
       ? await this.workspace.authorizeRead(inputPath)
       : resolve(inputPath);
     await access(source);
     const output = resolve(tmpdir(), `pcb-${kind}-${randomUUID()}.json`);
     const area = kind === 'erc' ? 'sch' : 'pcb';
-    const result = await this.runner.run(this.executable, [
-      area,
-      kind,
-      '--format',
-      'json',
-      '--output',
-      output,
-      source,
-    ]);
-    const findings: CheckFinding[] = result.stderr.trim()
-      ? [
-          {
-            code: 'KICAD_DIAGNOSTIC',
-            severity: result.exitCode === 0 ? 'warning' : 'error',
-            message: result.stderr.trim(),
-          },
-        ]
-      : [];
-    return {
-      kind,
-      source,
-      passed: result.exitCode === 0,
-      findings,
-      generatedAt: new Date().toISOString(),
-    };
+    try {
+      const result = await this.runner.run(this.executable, [
+        area,
+        kind,
+        '--format',
+        'json',
+        '--exit-code-violations',
+        '--output',
+        output,
+        source,
+      ]);
+      let report: CheckReport;
+      try {
+        report = parseKicadCheckReport(kind, source, await readFile(output, 'utf8'), failOn);
+      } catch (error) {
+        if (result.exitCode !== 0)
+          throw new PcbError(
+            'EXTERNAL_TOOL_FAILED',
+            result.stderr.trim() || `KiCad ${kind.toUpperCase()} failed without a valid report.`,
+            undefined,
+            { cause: error },
+          );
+        throw error;
+      }
+      return report;
+    } finally {
+      await rm(output, { force: true });
+    }
   }
 }
 

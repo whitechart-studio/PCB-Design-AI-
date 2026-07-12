@@ -1,0 +1,9 @@
+schemaVersion: '1.0'
+failOn: error
+pullUpOhms:
+  minimum: 1000
+  maximum: 10000
+suppressions:
+  - code: ENG_FLOATING_INPUT
+    scope: u1
+    justification: Input is reserved for a future isolated assembly variant.

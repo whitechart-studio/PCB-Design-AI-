@@ -1,6 +1,7 @@
 import { KicadCliAdapter, KicadSchematicReader } from '@pcb/adapter-kicad';
 import {
   ComponentGovernanceService,
+  EngineeringErcService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -57,6 +58,14 @@ export function createComponentGovernanceService(): ComponentGovernanceService {
 export function createSchematicService(): SchematicService {
   const workspace = createWorkspace();
   return new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace)));
+}
+
+export function createEngineeringErcService(): EngineeringErcService {
+  const workspace = createWorkspace();
+  return new EngineeringErcService(
+    new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
+    new StructuredDocumentLoader(workspace),
+  );
 }
 
 function createWorkspace(): WorkspaceBoundary {

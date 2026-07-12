@@ -61,6 +61,7 @@ export const normalizedEndpointSchema = z.object({
   reference: z.string(),
   pinNumber: z.string(),
   pinName: z.string(),
+  electricalType: z.string(),
 });
 export const normalizedNetlistSchema = z.object({
   schemaVersion: z.literal('1.0'),
