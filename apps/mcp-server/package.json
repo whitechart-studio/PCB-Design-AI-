@@ -1,0 +1,16 @@
+{
+  "name": "@pcb/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pcb-mcp": "dist/main.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "@pcb/contracts": "0.1.0",
+    "@pcb/core": "0.1.0",
+    "@pcb/kicad-adapter": "0.1.0",
+    "zod": "3.25.67"
+  }
+}

@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+image="${KICAD_DOCKER_IMAGE:-pcb-design-platform/kicad-cli:9.0.7}"
+workspace="${PCB_WORKSPACE:-$(pwd)}"
+temp_root="${TMPDIR:-/tmp}"
+
+case "$workspace" in
+  /*) ;;
+  *) workspace="$(cd "$workspace" && pwd)" ;;
+esac
+
+exec docker run --rm \
+  --platform linux/amd64 \
+  --network none \
+  --read-only \
+  --security-opt no-new-privileges:true \
+  --cap-drop ALL \
+  --user "$(id -u):$(id -g)" \
+  --env HOME=/home/kicad \
+  --workdir "$workspace" \
+  --volume "$workspace:$workspace" \
+  --volume "$temp_root:$temp_root" \
+  --tmpfs /home/kicad/.cache:rw,mode=1777 \
+  --tmpfs /home/kicad/.local:rw,mode=1777 \
+  --tmpfs /home/kicad/.config/kicad/9.0/colors:rw,mode=1777 \
+  --tmpfs /tmp:rw,mode=1777 \
+  "$image" "$@"

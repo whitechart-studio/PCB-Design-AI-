@@ -1,0 +1,41 @@
+{
+  "name": "pcb-design-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Industrial-grade KiCad automation CLI and MCP server",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "dev:cli": "tsx apps/cli/src/main.ts",
+    "dev:mcp": "tsx apps/mcp-server/src/main.ts",
+    "docker:kicad:build": "docker compose build kicad",
+    "docker:kicad:doctor": "docker compose run --rm kicad version",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.30.0",
+    "@types/node": "^20.19.0",
+    "@vitest/coverage-v8": "^3.2.4",
+    "eslint": "^9.30.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.35.1",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,41 @@
+# PCB Design Platform
+
+Production-oriented KiCad automation delivered through one deterministic application core and two interfaces: the `pcb` CLI for engineers and the `pcb-mcp` server for AI clients.
+
+## Status
+
+The repository is an executable foundation. Project inspection, environment diagnostics, ERC, and DRC are the first vertical slice. Manufacturing exports, BOM normalization, revision comparison, policy profiles, and guarded editing belong to the roadmap.
+
+## Requirements
+
+- Node.js 20.12 or newer
+- Docker Desktop, or KiCad 9 or newer with `kicad-cli` on `PATH`
+- npm 10 or newer
+
+## Start
+
+```bash
+npm install
+npm run docker:kicad:build
+npm run docker:kicad:doctor
+npm run check
+npm run build
+KICAD_CLI=./scripts/kicad-cli-docker node apps/cli/dist/main.js doctor
+KICAD_CLI=./scripts/kicad-cli-docker node apps/cli/dist/main.js inspect ./design.kicad_pro
+node apps/mcp-server/dist/main.js
+```
+
+The container is pinned to KiCad 9.0.7 and runs without network access, Linux capabilities, privilege escalation, or a writable root filesystem. KiCad currently publishes this exact release image for `linux/amd64`, so Apple Silicon uses Docker's CPU emulation. `scripts/kicad-cli-docker` mounts only the selected workspace and the host temporary directory. Set `PCB_WORKSPACE` if the CLI is launched outside the project being processed.
+
+For a native installation, set `KICAD_CLI` when the executable is not on `PATH`. On macOS this is commonly `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`.
+
+## Engineering guarantees
+
+- CLI and MCP use identical application services.
+- External processes never run through a shell.
+- Public inputs and results have versionable Zod contracts.
+- Machine output is JSON; diagnostics go to stderr.
+- Strict TypeScript, linting, coverage gates, and CI are mandatory.
+- Mutating operations must eventually implement preview, approval, atomic write, validation, and rollback.
+
+See [architecture](docs/architecture/overview.md), [security model](docs/architecture/security.md), and the [roadmap](docs/roadmap.md).

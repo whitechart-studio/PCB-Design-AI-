@@ -1,0 +1,14 @@
+{
+  "name": "@pcb/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pcb": "dist/main.js"
+  },
+  "dependencies": {
+    "@pcb/core": "0.1.0",
+    "@pcb/kicad-adapter": "0.1.0",
+    "commander": "14.0.0"
+  }
+}

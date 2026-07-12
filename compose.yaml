@@ -1,0 +1,30 @@
+name: pcb-design-platform
+
+services:
+  kicad:
+    image: pcb-design-platform/kicad-cli:9.0.7
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.kicad
+      args:
+        KICAD_IMAGE: kicad/kicad:9.0.7
+    network_mode: none
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: '${LOCAL_UID:-1000}:${LOCAL_GID:-1000}'
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - kicad-tmp:/tmp
+    tmpfs:
+      - /home/kicad/.cache:rw,mode=1777
+      - /home/kicad/.local:rw,mode=1777
+      - /home/kicad/.config/kicad/9.0/colors:rw,mode=1777
+    command: ['version']
+
+volumes:
+  kicad-tmp:
