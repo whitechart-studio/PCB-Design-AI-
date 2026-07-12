@@ -1,5 +1,6 @@
 import { KicadCliAdapter } from '@pcb/adapter-kicad';
 import {
+  ComponentGovernanceService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -9,6 +10,7 @@ import {
 } from '@pcb/core';
 import {
   FileKnowledgeStore,
+  FileGovernanceStore,
   SafeProcessRunner,
   StructuredDocumentLoader,
   WorkspaceAssetReader,
@@ -46,11 +48,23 @@ export function createLibraryValidationService(): LibraryValidationService {
   );
 }
 
+export function createComponentGovernanceService(): ComponentGovernanceService {
+  const workspace = createWorkspaceBoundary();
+  return new ComponentGovernanceService(
+    new StructuredDocumentLoader(workspace),
+    new FileGovernanceStore(
+      workspace,
+      `${process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance'}/promotions.json`,
+    ),
+  );
+}
+
 function createWorkspaceBoundary(): WorkspaceBoundary {
   return new WorkspaceBoundary(process.env['PCB_WORKSPACE'] ?? process.cwd(), {
     writeRoots: [
       process.env['PCB_OUTPUT_ROOT'] ?? 'artifacts',
       process.env['PCB_KNOWLEDGE_ROOT'] ?? '.pcb/knowledge',
+      process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance',
     ],
   });
 }

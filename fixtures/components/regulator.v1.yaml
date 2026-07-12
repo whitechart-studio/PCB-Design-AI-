@@ -1,0 +1,54 @@
+schemaVersion: '1.0'
+id: component:regulator-3v3
+internalPartNumber: WC-REG-0001
+manufacturer: { name: Example Semi, partNumber: EX3301 }
+datasheetSourceId: source:regulator-datasheet
+lifecycle: active
+ratings:
+  {
+    inputVoltage: { value: 6, unit: V, dimension: voltage },
+    outputCurrent: { value: 1, unit: A, dimension: current },
+  }
+derating:
+  [
+    {
+      rating: outputCurrent,
+      maximumOperatingFraction: 0.8,
+      rationale: Thermal margin for industrial operation,
+    },
+  ]
+sourcing:
+  [
+    {
+      supplier: Example Distributor,
+      supplierPartNumber: EX3301-ND,
+      region: global,
+      evidenceSourceId: source:supply-2026-01,
+    },
+  ]
+assets:
+  symbol:
+    {
+      assetId: asset:regulator:symbol,
+      revision: '1',
+      fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      validationManifestId: asset:regulator-good,
+    }
+  footprint:
+    {
+      assetId: asset:regulator:footprint,
+      revision: '1',
+      fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      validationManifestId: asset:regulator-good,
+    }
+  model:
+    {
+      assetId: asset:regulator:model,
+      revision: '1',
+      fingerprint: 'sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      validationManifestId: asset:regulator-good,
+    }
+alternates:
+  - componentId: component:regulator-3v3-alt
+    compatibility: { pinout: true, footprint: true, electrical: true, firmware: true }
+    constraints: [Verify thermal performance above 500 mA]

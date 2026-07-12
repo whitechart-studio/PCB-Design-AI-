@@ -49,3 +49,5 @@ Normalized design specifications, unit handling, deterministic policy precedence
 Functional blocks, typed ports, interfaces, power domains, requirement allocations, and schematic approval gates are documented in [hierarchical system architecture planning](docs/engineering/system-architecture-planning.md).
 
 Symbol, footprint, pin–pad mapping, reasoned waivers, and 3D alignment validation are documented in [KiCad library validation](docs/engineering/library-validation.md).
+
+Approved component records, alternate compatibility, library promotion states, exact fingerprint eligibility, and the governance audit trail are documented in [component and library governance](docs/engineering/component-and-library-governance.md).

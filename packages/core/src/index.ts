@@ -9,4 +9,6 @@ export * from './application/services/requirements-policy-service.js';
 export * from './application/services/system-architecture-service.js';
 export type * from './application/ports/asset-reader-port.js';
 export * from './application/services/library-validation-service.js';
+export type * from './application/ports/governance-store-port.js';
+export * from './application/services/component-governance-service.js';
 export * from './domain/errors.js';

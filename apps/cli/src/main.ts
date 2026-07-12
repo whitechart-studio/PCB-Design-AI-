@@ -2,6 +2,7 @@
 import { toErrorEnvelope } from '@pcb/core';
 import { createProgram } from './commands/create-program.js';
 import {
+  createComponentGovernanceService,
   createKnowledgeService,
   createLibraryValidationService,
   createPcbService,
@@ -17,6 +18,7 @@ const program = createProgram(
   createRequirementsPolicyService(),
   createSystemArchitectureService(),
   createLibraryValidationService(),
+  createComponentGovernanceService(),
 );
 
 program.parseAsync().catch((error: unknown) => {
