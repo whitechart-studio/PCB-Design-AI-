@@ -55,3 +55,5 @@ Approved component records, alternate compatibility, library promotion states, e
 Hierarchical KiCad parsing, normalized connectivity, stable net identity, engineering summaries, and CLI/MCP schematic queries are documented in the [schematic read model](docs/engineering/schematic-read-model.md).
 
 Complete KiCad ERC JSON normalization, configurable release policy, engineering-level schematic rules, and scoped suppressions are documented in [ERC verification](docs/engineering/erc-verification.md).
+
+Hard-constraint component ranking, score explanations, lifecycle risk, package capability, MOQ-aware cost, and supply-evidence freshness are documented in [component selection](docs/engineering/component-selection.md).

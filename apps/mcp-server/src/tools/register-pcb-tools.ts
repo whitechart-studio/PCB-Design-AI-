@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
 import type {
   ComponentGovernanceService,
+  ComponentSelectionService,
   EngineeringErcService,
   KnowledgeService,
   LibraryValidationService,
@@ -26,6 +27,7 @@ export function registerPcbTools(
   componentGovernanceService: ComponentGovernanceService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
+  componentSelectionService: ComponentSelectionService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -144,6 +146,16 @@ export function registerPcbTools(
         'Read the local append-only promotion registry. This tool cannot promote or mutate library assets.',
     },
     async () => result(await componentGovernanceService.registry()),
+  );
+  server.registerTool(
+    'rank_component_candidates',
+    {
+      title: 'Rank component candidates',
+      description:
+        'Read a workspace-confined selection request and rank candidates with explainable hard constraints, supply freshness, lifecycle, package capability, and cost.',
+      inputSchema: { requestPath: z.string().min(1) },
+    },
+    async ({ requestPath }) => result(await componentSelectionService.rank(requestPath)),
   );
   server.registerTool(
     'inspect_schematic',

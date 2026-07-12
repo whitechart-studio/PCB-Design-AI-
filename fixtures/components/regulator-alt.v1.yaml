@@ -1,0 +1,40 @@
+schemaVersion: '1.0'
+id: component:regulator-3v3-alt
+internalPartNumber: WC-REG-0002
+manufacturer: { name: Legacy Semi, partNumber: LG3300 }
+datasheetSourceId: source:regulator-alt-datasheet
+lifecycle: obsolete
+ratings:
+  inputVoltage: { value: 3.3, unit: V, dimension: voltage }
+  outputCurrent: { value: 0.5, unit: A, dimension: current }
+derating: []
+sourcing:
+  - {
+      supplier: Legacy Distributor,
+      supplierPartNumber: LG3300-ND,
+      region: global,
+      evidenceSourceId: source:supply-legacy,
+    }
+assets:
+  symbol:
+    {
+      assetId: asset:regulator-alt:symbol,
+      revision: '1',
+      fingerprint: 'sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+      validationManifestId: asset:regulator-good,
+    }
+  footprint:
+    {
+      assetId: asset:regulator-alt:footprint,
+      revision: '1',
+      fingerprint: 'sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+      validationManifestId: asset:regulator-good,
+    }
+  model:
+    {
+      assetId: asset:regulator-alt:model,
+      revision: '1',
+      fingerprint: 'sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+      validationManifestId: asset:regulator-good,
+    }
+alternates: []

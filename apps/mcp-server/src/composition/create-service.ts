@@ -1,6 +1,7 @@
 import { KicadCliAdapter, KicadSchematicReader } from '@pcb/adapter-kicad';
 import {
   ComponentGovernanceService,
+  ComponentSelectionService,
   EngineeringErcService,
   KnowledgeService,
   LibraryValidationService,
@@ -53,6 +54,10 @@ export function createComponentGovernanceService(): ComponentGovernanceService {
       `${process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance'}/promotions.json`,
     ),
   );
+}
+
+export function createComponentSelectionService(): ComponentSelectionService {
+  return new ComponentSelectionService(new StructuredDocumentLoader(createWorkspace()));
 }
 
 export function createSchematicService(): SchematicService {

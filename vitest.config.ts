@@ -12,6 +12,7 @@ export default defineConfig({
         'packages/core/src/application/services/system-architecture-service.ts',
         'packages/core/src/application/services/library-validation-service.ts',
         'packages/core/src/application/services/component-governance-service.ts',
+        'packages/core/src/application/services/component-selection-service.ts',
         'packages/core/src/application/services/schematic-service.ts',
         'packages/core/src/application/services/engineering-erc-service.ts',
         'packages/core/src/domain/errors.ts',
