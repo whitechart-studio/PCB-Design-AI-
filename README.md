@@ -47,3 +47,5 @@ Governed source ingestion, evidence requirements, decision provenance, CLI usage
 Normalized design specifications, unit handling, deterministic policy precedence, and conflict auditing are documented in [design specifications and policy profiles](docs/engineering/requirements-and-policy.md).
 
 Functional blocks, typed ports, interfaces, power domains, requirement allocations, and schematic approval gates are documented in [hierarchical system architecture planning](docs/engineering/system-architecture-planning.md).
+
+Symbol, footprint, pin–pad mapping, reasoned waivers, and 3D alignment validation are documented in [KiCad library validation](docs/engineering/library-validation.md).

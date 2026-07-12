@@ -1,6 +1,7 @@
 import { KicadCliAdapter } from '@pcb/adapter-kicad';
 import {
   KnowledgeService,
+  LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
   SystemArchitectureService,
@@ -10,6 +11,7 @@ import {
   FileKnowledgeStore,
   SafeProcessRunner,
   StructuredDocumentLoader,
+  WorkspaceAssetReader,
   WorkspaceBoundary,
 } from '@pcb/infrastructure';
 
@@ -35,6 +37,13 @@ export function createRequirementsPolicyService(): RequirementsPolicyService {
 export function createSystemArchitectureService(): SystemArchitectureService {
   const documents = new StructuredDocumentLoader(createWorkspaceBoundary());
   return new SystemArchitectureService(new RequirementsPolicyService(documents), documents);
+}
+export function createLibraryValidationService(): LibraryValidationService {
+  const workspace = createWorkspaceBoundary();
+  return new LibraryValidationService(
+    new StructuredDocumentLoader(workspace),
+    new WorkspaceAssetReader(workspace),
+  );
 }
 
 function createWorkspaceBoundary(): WorkspaceBoundary {

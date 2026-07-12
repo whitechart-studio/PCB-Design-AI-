@@ -1,0 +1,13 @@
+schemaVersion: '1.0'
+id: asset:regulator-good
+symbolPath: fixtures/kicad/9.0/library-good/regulator.kicad_sym
+footprintPath: fixtures/kicad/9.0/library-good/regulator.kicad_mod
+modelPath: fixtures/kicad/9.0/library-good/regulator.step
+datasheet: https://example.com/regulator.pdf
+expectedPins:
+  - { number: '1', name: VIN, electricalType: power_in }
+  - { number: '2', name: GND, electricalType: power_in }
+  - { number: '3', name: VOUT, electricalType: power_out }
+expectedBody:
+  { width: { value: 5, unit: mm }, height: { value: 4, unit: mm }, depth: { value: 1.5, unit: mm } }
+tolerance: { value: 0.25, unit: mm }

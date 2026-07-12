@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
 import type {
   KnowledgeService,
+  LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
   SystemArchitectureService,
@@ -18,6 +19,7 @@ export function registerPcbTools(
   knowledgeService: KnowledgeService,
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
+  libraryValidationService: LibraryValidationService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -97,5 +99,15 @@ export function registerPcbTools(
     },
     async ({ specificationPath, intentPath }) =>
       result(await systemArchitectureService.generate(specificationPath, intentPath)),
+  );
+  server.registerTool(
+    'validate_library_asset',
+    {
+      title: 'Validate KiCad library asset chain',
+      description:
+        'Validate a workspace-confined symbol, footprint, pin-pad mapping, and 3D model manifest.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await libraryValidationService.validate(manifestPath)),
   );
 }

@@ -10,6 +10,7 @@ export default defineConfig({
         'packages/core/src/application/services/knowledge-service.ts',
         'packages/core/src/application/services/requirements-policy-service.ts',
         'packages/core/src/application/services/system-architecture-service.ts',
+        'packages/core/src/application/services/library-validation-service.ts',
         'packages/core/src/domain/errors.ts',
         'packages/adapter-kicad/src/cli/kicad-cli-adapter.ts',
         'packages/infrastructure/src/process/process-runner.ts',
