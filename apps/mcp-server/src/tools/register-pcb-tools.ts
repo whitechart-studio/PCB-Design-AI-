@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
 import type {
   ComponentGovernanceService,
+  EngineeringErcService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -24,6 +25,7 @@ export function registerPcbTools(
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
   schematicService: SchematicService,
+  engineeringErcService: EngineeringErcService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -50,7 +52,7 @@ export function registerPcbTools(
       description: 'Run KiCad ERC and return a structured validation report.',
       inputSchema: runCheckInputSchema.shape,
     },
-    async ({ path }) => result(await service.runErc(path)),
+    async ({ path, failOn }) => result(await service.runErc(path, failOn)),
   );
   server.registerTool(
     'run_drc',
@@ -59,7 +61,7 @@ export function registerPcbTools(
       description: 'Run KiCad DRC and return a structured validation report.',
       inputSchema: runCheckInputSchema.shape,
     },
-    async ({ path }) => result(await service.runDrc(path)),
+    async ({ path, failOn }) => result(await service.runDrc(path, failOn)),
   );
   server.registerTool(
     'list_engineering_knowledge',
@@ -171,5 +173,15 @@ export function registerPcbTools(
       inputSchema: { path: z.string().min(1) },
     },
     async ({ path }) => result(await schematicService.summary(path)),
+  );
+  server.registerTool(
+    'run_engineering_erc',
+    {
+      title: 'Run engineering schematic checks',
+      description:
+        'Run read-only evidence-backed schematic rules with optional scoped, justified suppressions.',
+      inputSchema: { path: z.string().min(1), policyPath: z.string().min(1).optional() },
+    },
+    async ({ path, policyPath }) => result(await engineeringErcService.run(path, policyPath)),
   );
 }

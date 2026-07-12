@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import {
   PcbError,
   type ComponentGovernanceService,
+  type EngineeringErcService,
   type KnowledgeService,
   type LibraryValidationService,
   type PcbService,
@@ -21,6 +22,7 @@ export function createProgram(
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
   schematicService: SchematicService,
+  engineeringErcService: EngineeringErcService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -43,11 +45,30 @@ export function createProgram(
   check
     .command('erc')
     .argument('<schematic>')
-    .action(async (path: string) => printJson(await service.runErc(path)));
+    .option('--fail-on <level>', 'error, warning, or never', 'error')
+    .action(async (path: string, options: { failOn: string }) => {
+      const report = await service.runErc(path, failurePolicy(options.failOn));
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
   check
     .command('drc')
     .argument('<board>')
-    .action(async (path: string) => printJson(await service.runDrc(path)));
+    .option('--fail-on <level>', 'error, warning, or never', 'error')
+    .action(async (path: string, options: { failOn: string }) => {
+      const report = await service.runDrc(path, failurePolicy(options.failOn));
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  check
+    .command('engineering-erc')
+    .argument('<schematic>')
+    .option('--policy <path>', 'optional engineering ERC policy JSON/YAML')
+    .action(async (path: string, options: { policy?: string }) => {
+      const report = await engineeringErcService.run(path, options.policy);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
   const workspace = program.command('workspace').description('Inspect workspace path policy');
   workspace
     .command('check')
@@ -194,4 +215,9 @@ export function createProgram(
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
   return program;
+}
+
+function failurePolicy(value: string): 'error' | 'warning' | 'never' {
+  if (value === 'error' || value === 'warning' || value === 'never') return value;
+  throw new PcbError('INVALID_REQUEST', '--fail-on must be error, warning, or never.');
 }

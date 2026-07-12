@@ -11,10 +11,13 @@ class FakeRunner implements ProcessRunner {
   result = processResult('9.0.2\n');
   readonly results = new Map<string, ProcessResult>();
   failure: Error | undefined;
-  run(_command: string, args: readonly string[]) {
+  async run(_command: string, args: readonly string[]) {
     this.calls.push([...args]);
-    if (this.failure) return Promise.reject(this.failure);
-    return Promise.resolve(this.results.get(args.join(' ')) ?? this.result);
+    if (this.failure) throw this.failure;
+    const result = this.results.get(args.join(' ')) ?? this.result;
+    const outputIndex = args.indexOf('--output');
+    if (outputIndex >= 0) await writeFile(args[outputIndex + 1]!, report(result.exitCode !== 0));
+    return result;
   }
 }
 
@@ -132,4 +135,30 @@ function processResult(stdout: string, stderr = '', exitCode = 0): ProcessResult
     signal: null,
     outcome: exitCode === 0 ? 'success' : 'failure',
   };
+}
+
+function report(withViolation: boolean): string {
+  return JSON.stringify({
+    $schema: 'https://schemas.kicad.org/erc.v1.json',
+    coordinate_units: 'mm',
+    date: '2026-07-12T11:55:42+0000',
+    kicad_version: '9.0.7',
+    source: 'controller.kicad_sch',
+    sheets: [
+      {
+        path: '/',
+        uuid_path: '/root',
+        violations: withViolation
+          ? [
+              {
+                description: 'Clearance violation',
+                items: [],
+                severity: 'error',
+                type: 'clearance',
+              },
+            ]
+          : [],
+      },
+    ],
+  });
 }

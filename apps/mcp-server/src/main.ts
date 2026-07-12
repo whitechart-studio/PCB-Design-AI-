@@ -3,6 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { errorMessage } from '@pcb/core';
 import {
   createComponentGovernanceService,
+  createEngineeringErcService,
   createKnowledgeService,
   createLibraryValidationService,
   createPcbService,
@@ -20,6 +21,7 @@ const server = createServer(
   createLibraryValidationService(),
   createComponentGovernanceService(),
   createSchematicService(),
+  createEngineeringErcService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

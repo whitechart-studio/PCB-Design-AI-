@@ -27,6 +27,7 @@ export class SchematicService {
                   reference: symbol.reference,
                   pinNumber: pin.number,
                   pinName: pin.name,
+                  electricalType: pin.electricalType,
                 },
               },
             ]

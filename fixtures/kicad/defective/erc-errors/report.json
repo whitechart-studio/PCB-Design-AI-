@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schemas.kicad.org/erc.v1.json",
+  "coordinate_units": "mm",
+  "date": "2026-07-12T11:55:58+0000",
+  "kicad_version": "9.0.7",
+  "source": "controller.kicad_sch",
+  "sheets": [
+    {
+      "path": "/",
+      "uuid_path": "/root",
+      "violations": [
+        {
+          "description": "Input Power pin not driven by any Output Power pins",
+          "items": [
+            { "description": "Symbol U1 Pin 3", "pos": { "x": 10.2, "y": 20.4 }, "uuid": "pin-3" }
+          ],
+          "severity": "error",
+          "type": "power_pin_not_driven"
+        },
+        {
+          "description": "Pins of type output and output are connected",
+          "items": [
+            { "description": "Symbol U1 Pin 1", "pos": { "x": 1, "y": 2 }, "uuid": "pin-1" },
+            { "description": "Symbol U2 Pin 1", "pos": { "x": 3, "y": 4 }, "uuid": "pin-2" }
+          ],
+          "severity": "warning",
+          "type": "pin_to_pin"
+        },
+        {
+          "description": "Intentional unconnected test point",
+          "items": [],
+          "severity": "excluded",
+          "type": "pin_not_connected"
+        }
+      ]
+    }
+  ]
+}
