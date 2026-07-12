@@ -16,6 +16,8 @@
     "build": "tsc -b",
     "clean": "tsc -b --clean",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "crg:check": "node tools/validation/code-review-graph.mjs --check",
+    "crg:generate": "node tools/validation/code-review-graph.mjs --write",
     "dev:cli": "tsx apps/cli/src/main.ts",
     "dev:mcp": "tsx apps/mcp-server/src/main.ts",
     "docker:kicad:build": "docker compose -f infra/docker/compose.yaml build kicad",
