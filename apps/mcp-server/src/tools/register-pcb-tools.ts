@@ -10,6 +10,7 @@ import type {
   LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
+  RoutingRuleService,
   SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
@@ -30,6 +31,7 @@ export function registerPcbTools(
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
+  routingRuleService: RoutingRuleService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -233,5 +235,19 @@ export function registerPcbTools(
     },
     async ({ path, intentPath, profilePath }) =>
       result(await boardService.stackup(path, intentPath, profilePath)),
+  );
+  server.registerTool(
+    'synthesize_board_rules',
+    {
+      title: 'Synthesize governed PCB routing rules',
+      description:
+        'Resolve precedence-aware routing constraints against normalized board nets and return deterministic KiCad rules, net classes, findings, and an audit trail without modifying files.',
+      inputSchema: {
+        boardPath: z.string().min(1),
+        constraintsPath: z.string().min(1),
+      },
+    },
+    async ({ boardPath, constraintsPath }) =>
+      result(await routingRuleService.synthesize(boardPath, constraintsPath)),
   );
 }
