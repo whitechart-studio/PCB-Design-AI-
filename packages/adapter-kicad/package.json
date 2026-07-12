@@ -1,5 +1,5 @@
 {
-  "name": "@pcb/kicad-adapter",
+  "name": "@pcb/adapter-kicad",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,7 @@
   "types": "./dist/index.d.ts",
   "dependencies": {
     "@pcb/contracts": "0.1.0",
-    "@pcb/core": "0.1.0"
+    "@pcb/core": "0.1.0",
+    "@pcb/infrastructure": "0.1.0"
   }
 }

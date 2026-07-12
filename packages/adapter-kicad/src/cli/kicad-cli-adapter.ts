@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type { CheckFinding, CheckReport, ProjectSummary } from '@pcb/contracts';
 import { PcbError, type PcbAutomationPort } from '@pcb/core';
-import type { ProcessRunner } from './process-runner.js';
+import type { ProcessRunner } from '@pcb/infrastructure';
 
 const kinds = {
   '.kicad_pro': 'project',

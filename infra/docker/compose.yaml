@@ -5,8 +5,8 @@ services:
     image: pcb-design-platform/kicad-cli:9.0.7
     platform: linux/amd64
     build:
-      context: .
-      dockerfile: Dockerfile.kicad
+      context: ../..
+      dockerfile: infra/docker/kicad/Dockerfile
       args:
         KICAD_IMAGE: kicad/kicad:9.0.7
     network_mode: none
@@ -18,7 +18,7 @@ services:
     user: '${LOCAL_UID:-1000}:${LOCAL_GID:-1000}'
     working_dir: /workspace
     volumes:
-      - .:/workspace
+      - ../..:/workspace
       - kicad-tmp:/tmp
     tmpfs:
       - /home/kicad/.cache:rw,mode=1777

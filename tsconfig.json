@@ -3,7 +3,9 @@
   "references": [
     { "path": "packages/contracts" },
     { "path": "packages/core" },
-    { "path": "packages/kicad-adapter" },
+    { "path": "packages/infrastructure" },
+    { "path": "packages/adapter-kicad" },
+    { "path": "packages/testing" },
     { "path": "apps/cli" },
     { "path": "apps/mcp-server" }
   ]

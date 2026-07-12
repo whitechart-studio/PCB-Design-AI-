@@ -1,0 +1,21 @@
+name: Engineering capability
+description: Propose a traceable PCB engineering capability
+title: ''
+labels: [enhancement]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Engineering objective
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Standards, evidence, and constraints
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true

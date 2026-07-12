@@ -6,10 +6,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: [
-        'packages/core/src/application/pcb-service.ts',
+        'packages/core/src/application/services/pcb-service.ts',
         'packages/core/src/domain/errors.ts',
-        'packages/kicad-adapter/src/kicad-cli-adapter.ts',
-        'packages/kicad-adapter/src/process-runner.ts',
+        'packages/adapter-kicad/src/cli/kicad-cli-adapter.ts',
+        'packages/infrastructure/src/process/process-runner.ts',
       ],
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },
