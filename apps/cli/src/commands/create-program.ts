@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import {
   PcbError,
   type ComponentGovernanceService,
+  type ComponentSelectionService,
   type EngineeringErcService,
   type KnowledgeService,
   type LibraryValidationService,
@@ -23,6 +24,7 @@ export function createProgram(
   componentGovernanceService: ComponentGovernanceService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
+  componentSelectionService: ComponentSelectionService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -199,6 +201,11 @@ export function createProgram(
       printJson(report);
       if (!report.eligible) process.exitCode = 5;
     });
+  component
+    .command('select')
+    .description('Rank component candidates against governed constraints and fresh supply evidence')
+    .argument('<request>')
+    .action(async (path: string) => printJson(await componentSelectionService.rank(path)));
   const schematic = program
     .command('schematic')
     .description('Inspect KiCad schematic engineering data');

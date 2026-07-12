@@ -1,0 +1,80 @@
+schemaVersion: '1.0'
+id: selection:regulator-3v3
+targetQuantity: 1000
+currency: USD
+maximumEvidenceAgeDays: 30
+candidates:
+  - componentPath: fixtures/components/regulator.v1.yaml
+    lifecycleYears: 8
+    package: { name: SOT-23-5, widthMm: 3, heightMm: 3, maxPowerW: 0.8 }
+    supplyEvidence:
+      - {
+          sourceId: source:supply-2026-07,
+          observedAt: '2026-07-10T00:00:00Z',
+          supplier: Example Distributor,
+          stock: 12000,
+          unitCost: 0.42,
+          currency: USD,
+          minimumOrderQuantity: 1,
+          leadTimeDays: 2,
+        }
+  - componentPath: fixtures/components/regulator-alt.v1.yaml
+    lifecycleYears: 0
+    package: { name: SOIC-8, widthMm: 6, heightMm: 5, maxPowerW: 0.5 }
+    supplyEvidence:
+      - {
+          sourceId: source:supply-legacy,
+          observedAt: '2025-01-01T00:00:00Z',
+          supplier: Legacy Distributor,
+          stock: 20,
+          unitCost: 2.4,
+          currency: USD,
+          minimumOrderQuantity: 100,
+          leadTimeDays: 180,
+        }
+constraints:
+  - {
+      id: input-voltage,
+      field: rating.inputVoltage,
+      operator: minimum,
+      value: 5,
+      hard: true,
+      weight: 5,
+      rationale: Must tolerate the five-volt input rail,
+    }
+  - {
+      id: lifecycle,
+      field: lifecycle.state,
+      operator: one-of,
+      value: [active],
+      hard: true,
+      weight: 5,
+      rationale: Production design requires active lifecycle,
+    }
+  - {
+      id: stock,
+      field: supply.stock,
+      operator: minimum,
+      value: 1000,
+      hard: true,
+      weight: 3,
+      rationale: Cover initial build and service stock,
+    }
+  - {
+      id: cost,
+      field: supply.unitCost,
+      operator: maximum,
+      value: 1.5,
+      hard: false,
+      weight: 2,
+      rationale: Meet target product cost,
+    }
+  - {
+      id: width,
+      field: package.widthMm,
+      operator: maximum,
+      value: 5,
+      hard: true,
+      weight: 2,
+      rationale: Fit allocated board area,
+    }
