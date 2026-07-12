@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0",
+  "title": "Select regulator input voltage",
+  "recommendation": "Use a regulated 5 V input",
+  "rationale": "The cited operating range supports the selected rail",
+  "claims": [
+    {
+      "id": "claim:regulator-vin",
+      "statement": "The regulator supports a 5 V input",
+      "evidence": [
+        { "sourceId": "source:regulator-datasheet", "locator": "page 3, operating conditions" }
+      ],
+      "assumptions": [],
+      "confidence": 0.98,
+      "affectedObjects": ["rail:vin"],
+      "support": "supported"
+    }
+  ],
+  "author": "pcb-engineering",
+  "affectedObjects": ["rail:vin"],
+  "recordedAt": "2026-01-01T00:00:00.000Z"
+}

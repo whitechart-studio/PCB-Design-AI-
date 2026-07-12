@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 import { toErrorEnvelope } from '@pcb/core';
 import { createProgram } from './commands/create-program.js';
-import { createPcbService, createWorkspaceService } from './composition/create-service.js';
+import {
+  createKnowledgeService,
+  createPcbService,
+  createWorkspaceService,
+} from './composition/create-service.js';
 
-const program = createProgram(createPcbService(), createWorkspaceService());
+const program = createProgram(
+  createPcbService(),
+  createWorkspaceService(),
+  createKnowledgeService(),
+);
 
 program.parseAsync().catch((error: unknown) => {
   process.stderr.write(`${JSON.stringify(toErrorEnvelope(error))}\n`);

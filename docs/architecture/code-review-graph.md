@@ -22,6 +22,8 @@ flowchart LR
   adapter_kicad --> contracts
   adapter_kicad --> core
   adapter_kicad --> infrastructure
+  infrastructure --> contracts
+  infrastructure --> core
 ```
 
 ## Review matrix
@@ -30,10 +32,10 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- | --- |
 | cli | `apps/cli` | application | medium | delivery | core, adapter-kicad, infrastructure | none |
 | mcp-server | `apps/mcp-server` | application | high | delivery-security | contracts, core, adapter-kicad, infrastructure | none |
-| contracts | `packages/contracts` | boundary | high | architecture | none | mcp-server, core, adapter-kicad |
-| core | `packages/core` | domain | critical | architecture-engineering | contracts | cli, mcp-server, adapter-kicad |
+| contracts | `packages/contracts` | boundary | high | architecture | none | mcp-server, core, adapter-kicad, infrastructure |
+| core | `packages/core` | domain | critical | architecture-engineering | contracts | cli, mcp-server, adapter-kicad, infrastructure |
 | adapter-kicad | `packages/adapter-kicad` | adapter | high | kicad | contracts, core, infrastructure | cli, mcp-server |
-| infrastructure | `packages/infrastructure` | infrastructure | high | platform-security | none | cli, mcp-server, adapter-kicad |
+| infrastructure | `packages/infrastructure` | infrastructure | high | platform-security | contracts, core | cli, mcp-server, adapter-kicad |
 | testing | `packages/testing` | testing | low | quality | none | none |
 
 ## Required checks

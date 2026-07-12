@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { errorMessage } from '@pcb/core';
-import { createPcbService } from './composition/create-service.js';
+import { createKnowledgeService, createPcbService } from './composition/create-service.js';
 import { createServer } from './server.js';
 
-const server = createServer(createPcbService());
+const server = createServer(createPcbService(), createKnowledgeService());
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));
 });
