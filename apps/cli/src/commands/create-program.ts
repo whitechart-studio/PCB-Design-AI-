@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import {
   PcbError,
+  type ComponentGovernanceService,
   type KnowledgeService,
   type LibraryValidationService,
   type PcbService,
@@ -17,6 +18,7 @@ export function createProgram(
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
+  componentGovernanceService: ComponentGovernanceService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -131,15 +133,48 @@ export function createProgram(
       printJson(plan);
       if (!plan.schematicApproval.allowed) process.exitCode = 5;
     });
-  program
-    .command('library')
-    .description('Validate governed KiCad library assets')
+  const library = program.command('library').description('Validate governed KiCad library assets');
+  library
     .command('validate')
     .argument('<manifest>')
     .action(async (manifest: string) => {
       const report = await libraryValidationService.validate(manifest);
       printJson(report);
       if (!report.passed) process.exitCode = 5;
+    });
+  library
+    .command('promote')
+    .description('Append a governed symbol, footprint, or 3D model promotion event')
+    .requiredOption('--input <json>', 'promotion request JSON matching the v1 contract')
+    .action(async (options: { input: string }) => {
+      let input: unknown;
+      try {
+        input = JSON.parse(options.input);
+      } catch (error) {
+        throw new PcbError('INVALID_REQUEST', 'Promotion input must be valid JSON.', undefined, {
+          cause: error,
+        });
+      }
+      printJson(await componentGovernanceService.promote(input));
+    });
+  library
+    .command('governance')
+    .description('Return the local library promotion registry')
+    .action(async () => printJson(await componentGovernanceService.registry()));
+  const component = program
+    .command('component')
+    .description('Inspect approved component records and production eligibility');
+  component
+    .command('inspect')
+    .argument('<path>')
+    .action(async (path: string) => printJson(await componentGovernanceService.inspect(path)));
+  component
+    .command('eligibility')
+    .argument('<path>')
+    .action(async (path: string) => {
+      const report = await componentGovernanceService.eligibility(path);
+      printJson(report);
+      if (!report.eligible) process.exitCode = 5;
     });
   return program;
 }

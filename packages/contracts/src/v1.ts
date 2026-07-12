@@ -8,3 +8,4 @@ export * from './knowledge/knowledge.js';
 export * from './requirements/requirements.js';
 export * from './architecture/system-plan.js';
 export * from './libraries/library-validation.js';
+export * from './components/components.js';

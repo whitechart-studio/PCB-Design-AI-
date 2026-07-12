@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
 import type {
+  ComponentGovernanceService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -20,6 +21,7 @@ export function registerPcbTools(
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
+  componentGovernanceService: ComponentGovernanceService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -109,5 +111,34 @@ export function registerPcbTools(
       inputSchema: { manifestPath: z.string().min(1) },
     },
     async ({ manifestPath }) => result(await libraryValidationService.validate(manifestPath)),
+  );
+  server.registerTool(
+    'inspect_component_record',
+    {
+      title: 'Inspect approved component record',
+      description:
+        'Read a workspace-confined approved component record with manufacturer, ratings, sourcing, assets, and alternates.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await componentGovernanceService.inspect(path)),
+  );
+  server.registerTool(
+    'check_component_eligibility',
+    {
+      title: 'Check component production eligibility',
+      description:
+        'Check whether every referenced symbol, footprint, and 3D model is production-approved at the exact revision and fingerprint.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await componentGovernanceService.eligibility(path)),
+  );
+  server.registerTool(
+    'list_library_governance',
+    {
+      title: 'List library governance registry',
+      description:
+        'Read the local append-only promotion registry. This tool cannot promote or mutate library assets.',
+    },
+    async () => result(await componentGovernanceService.registry()),
   );
 }

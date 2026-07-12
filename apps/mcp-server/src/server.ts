@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type {
+  ComponentGovernanceService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -14,6 +15,7 @@ export function createServer(
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
+  componentGovernanceService: ComponentGovernanceService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -23,6 +25,7 @@ export function createServer(
     requirementsPolicyService,
     systemArchitectureService,
     libraryValidationService,
+    componentGovernanceService,
   );
   return server;
 }
