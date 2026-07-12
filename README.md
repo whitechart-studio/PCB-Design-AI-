@@ -57,3 +57,5 @@ Hierarchical KiCad parsing, normalized connectivity, stable net identity, engine
 Complete KiCad ERC JSON normalization, configurable release policy, engineering-level schematic rules, and scoped suppressions are documented in [ERC verification](docs/engineering/erc-verification.md).
 
 Hard-constraint component ranking, score explanations, lifecycle risk, package capability, MOQ-aware cost, and supply-evidence freshness are documented in [component selection](docs/engineering/component-selection.md).
+
+KiCad board parsing, mechanical dimensions and contours, enclosure checks, physical stack-up, impedance intent, and fabricator compatibility are documented in the [PCB foundation](docs/engineering/pcb-foundation.md).

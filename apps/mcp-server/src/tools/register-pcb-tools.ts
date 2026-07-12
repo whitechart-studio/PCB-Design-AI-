@@ -4,6 +4,7 @@ import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
 import type {
   ComponentGovernanceService,
   ComponentSelectionService,
+  BoardService,
   EngineeringErcService,
   KnowledgeService,
   LibraryValidationService,
@@ -28,6 +29,7 @@ export function registerPcbTools(
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
+  boardService: BoardService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -195,5 +197,41 @@ export function registerPcbTools(
       inputSchema: { path: z.string().min(1), policyPath: z.string().min(1).optional() },
     },
     async ({ path, policyPath }) => result(await engineeringErcService.run(path, policyPath)),
+  );
+  server.registerTool(
+    'inspect_board_geometry',
+    {
+      title: 'Inspect KiCad board geometry',
+      description:
+        'Read a workspace-confined board into a source-traceable model of layers, footprints, pads, routing, vias, zones, graphics, groups, dimensions, rules, and stack-up.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await boardService.inspect(path)),
+  );
+  server.registerTool(
+    'analyze_board_mechanics',
+    {
+      title: 'Analyze board mechanical constraints',
+      description:
+        'Calculate closed contours, cutouts, area, dimensions, thickness, holes, keepouts, edge clearance, and enclosure compatibility.',
+      inputSchema: { path: z.string().min(1), requirementsPath: z.string().min(1).optional() },
+    },
+    async ({ path, requirementsPath }) =>
+      result(await boardService.mechanical(path, requirementsPath)),
+  );
+  server.registerTool(
+    'analyze_board_stackup',
+    {
+      title: 'Analyze PCB stack-up and impedance intent',
+      description:
+        'Validate stack-up thickness, copper layers, materials, finish, impedance-to-net-class mappings, and fabricator compatibility.',
+      inputSchema: {
+        path: z.string().min(1),
+        intentPath: z.string().min(1).optional(),
+        profilePath: z.string().min(1).optional(),
+      },
+    },
+    async ({ path, intentPath, profilePath }) =>
+      result(await boardService.stackup(path, intentPath, profilePath)),
   );
 }

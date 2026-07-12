@@ -1,0 +1,6 @@
+schemaVersion: '1.0'
+constraints:
+  - netClass: Default
+    impedanceOhms: 50
+    tolerancePercent: 10
+    layers: [F.Cu]

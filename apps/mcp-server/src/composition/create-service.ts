@@ -1,7 +1,8 @@
-import { KicadCliAdapter, KicadSchematicReader } from '@pcb/adapter-kicad';
+import { KicadBoardReader, KicadCliAdapter, KicadSchematicReader } from '@pcb/adapter-kicad';
 import {
   ComponentGovernanceService,
   ComponentSelectionService,
+  BoardService,
   EngineeringErcService,
   KnowledgeService,
   LibraryValidationService,
@@ -69,6 +70,14 @@ export function createEngineeringErcService(): EngineeringErcService {
   const workspace = createWorkspace();
   return new EngineeringErcService(
     new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
+    new StructuredDocumentLoader(workspace),
+  );
+}
+
+export function createBoardService(): BoardService {
+  const workspace = createWorkspace();
+  return new BoardService(
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
   );
 }

@@ -3,6 +3,7 @@ import {
   PcbError,
   type ComponentGovernanceService,
   type ComponentSelectionService,
+  type BoardService,
   type EngineeringErcService,
   type KnowledgeService,
   type LibraryValidationService,
@@ -25,6 +26,7 @@ export function createProgram(
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
+  boardService: BoardService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -221,6 +223,33 @@ export function createProgram(
     .command('summary')
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
+  const board = program
+    .command('board')
+    .description('Inspect KiCad PCB geometry and fabrication intent');
+  board
+    .command('inspect')
+    .argument('<path>')
+    .action(async (path: string) => printJson(await boardService.inspect(path)));
+  board
+    .command('mechanical')
+    .argument('<path>')
+    .option('--requirements <path>', 'optional enclosure/mechanical requirements JSON/YAML')
+    .action(async (path: string, options: { requirements?: string }) => {
+      const report = await boardService.mechanical(path, options.requirements);
+      printJson(report);
+      if (!report.validOutline || report.findings.some((finding) => finding.severity === 'error'))
+        process.exitCode = 5;
+    });
+  board
+    .command('stackup')
+    .argument('<path>')
+    .option('--intent <path>', 'optional controlled-impedance intent JSON/YAML')
+    .option('--profile <path>', 'optional fabricator capability profile JSON/YAML')
+    .action(async (path: string, options: { intent?: string; profile?: string }) => {
+      const report = await boardService.stackup(path, options.intent, options.profile);
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
+    });
   return program;
 }
 

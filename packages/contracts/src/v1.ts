@@ -10,3 +10,4 @@ export * from './architecture/system-plan.js';
 export * from './libraries/library-validation.js';
 export * from './components/components.js';
 export * from './schematic/schematic.js';
+export * from './board/board.js';
