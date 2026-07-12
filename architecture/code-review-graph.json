@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "cli",
+      "path": "apps/cli",
+      "package": "@pcb/cli",
+      "kind": "application",
+      "risk": "medium",
+      "reviewGroup": "delivery",
+      "allowedInternalDependencies": ["core", "adapter-kicad", "infrastructure"]
+    },
+    {
+      "id": "mcp-server",
+      "path": "apps/mcp-server",
+      "package": "@pcb/mcp-server",
+      "kind": "application",
+      "risk": "high",
+      "reviewGroup": "delivery-security",
+      "allowedInternalDependencies": ["contracts", "core", "adapter-kicad", "infrastructure"]
+    },
+    {
+      "id": "contracts",
+      "path": "packages/contracts",
+      "package": "@pcb/contracts",
+      "kind": "boundary",
+      "risk": "high",
+      "reviewGroup": "architecture",
+      "allowedInternalDependencies": []
+    },
+    {
+      "id": "core",
+      "path": "packages/core",
+      "package": "@pcb/core",
+      "kind": "domain",
+      "risk": "critical",
+      "reviewGroup": "architecture-engineering",
+      "allowedInternalDependencies": ["contracts"]
+    },
+    {
+      "id": "adapter-kicad",
+      "path": "packages/adapter-kicad",
+      "package": "@pcb/adapter-kicad",
+      "kind": "adapter",
+      "risk": "high",
+      "reviewGroup": "kicad",
+      "allowedInternalDependencies": ["contracts", "core", "infrastructure"]
+    },
+    {
+      "id": "infrastructure",
+      "path": "packages/infrastructure",
+      "package": "@pcb/infrastructure",
+      "kind": "infrastructure",
+      "risk": "high",
+      "reviewGroup": "platform-security",
+      "allowedInternalDependencies": []
+    },
+    {
+      "id": "testing",
+      "path": "packages/testing",
+      "package": "@pcb/testing",
+      "kind": "testing",
+      "risk": "low",
+      "reviewGroup": "quality",
+      "allowedInternalDependencies": []
+    }
+  ],
+  "requiredChecks": ["dependency-audit", "verify (20)", "verify (22)"],
+  "rules": {
+    "forbidCycles": true,
+    "requireDeclaredWorkspaceDependencies": true,
+    "requireDocumentUpToDate": true
+  }
+}
