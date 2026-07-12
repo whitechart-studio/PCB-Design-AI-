@@ -1,8 +1,12 @@
 import { Command } from 'commander';
-import { PcbError, type PcbService, type WorkspaceService } from '@pcb/core';
+import { PcbError, type KnowledgeService, type PcbService, type WorkspaceService } from '@pcb/core';
 import { printJson } from '../presenters/json-presenter.js';
 
-export function createProgram(service: PcbService, workspaceService: WorkspaceService): Command {
+export function createProgram(
+  service: PcbService,
+  workspaceService: WorkspaceService,
+  knowledgeService: KnowledgeService,
+): Command {
   const program = new Command()
     .name('pcb')
     .description('Professional KiCad automation CLI')
@@ -40,6 +44,52 @@ export function createProgram(service: PcbService, workspaceService: WorkspaceSe
       const report = await workspaceService.check(path, options.access);
       printJson(report);
       if (!report.allowed) process.exitCode = 3;
+    });
+  const knowledge = program
+    .command('knowledge')
+    .description('Manage governed engineering knowledge');
+  knowledge
+    .command('ingest')
+    .description('Ingest a source into the content-addressed knowledge store')
+    .argument('<path>')
+    .requiredOption('--kind <kind>')
+    .requiredOption('--title <title>')
+    .requiredOption('--source-version <version>')
+    .requiredOption('--license <license>')
+    .requiredOption('--access <access>')
+    .option('--lifecycle <lifecycle>', 'draft, approved, deprecated, or revoked', 'draft')
+    .action(async (path: string, options: Record<string, string>) =>
+      printJson(
+        await knowledgeService.ingest({
+          schemaVersion: '1.0',
+          path,
+          kind: options['kind'],
+          title: options['title'],
+          version: options['sourceVersion'],
+          license: options['license'],
+          access: options['access'],
+          lifecycle: options['lifecycle'],
+        }),
+      ),
+    );
+  knowledge
+    .command('list')
+    .description('Return the versioned source and decision catalog')
+    .action(async () => printJson(await knowledgeService.catalog()));
+  knowledge
+    .command('record-decision')
+    .description('Record a traceable decision from a JSON object')
+    .requiredOption('--input <json>', 'decision JSON matching the v1 contract')
+    .action(async (options: { input: string }) => {
+      let input: unknown;
+      try {
+        input = JSON.parse(options.input);
+      } catch (error) {
+        throw new PcbError('INVALID_REQUEST', 'Decision input must be valid JSON.', undefined, {
+          cause: error,
+        });
+      }
+      printJson(await knowledgeService.recordDecision(input));
     });
   return program;
 }

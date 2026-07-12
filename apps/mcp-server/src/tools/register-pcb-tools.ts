@@ -1,12 +1,16 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
-import type { PcbService } from '@pcb/core';
+import type { KnowledgeService, PcbService } from '@pcb/core';
 
 function result(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
 }
 
-export function registerPcbTools(server: McpServer, service: PcbService): void {
+export function registerPcbTools(
+  server: McpServer,
+  service: PcbService,
+  knowledgeService: KnowledgeService,
+): void {
   server.registerTool(
     'discover_capabilities',
     {
@@ -42,5 +46,14 @@ export function registerPcbTools(server: McpServer, service: PcbService): void {
       inputSchema: runCheckInputSchema.shape,
     },
     async ({ path }) => result(await service.runDrc(path)),
+  );
+  server.registerTool(
+    'list_engineering_knowledge',
+    {
+      title: 'List engineering knowledge',
+      description:
+        'Read the governed source and decision catalog. This tool cannot ingest or mutate records.',
+    },
+    async () => result(await knowledgeService.catalog()),
   );
 }

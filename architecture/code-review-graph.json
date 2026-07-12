@@ -53,7 +53,7 @@
       "kind": "infrastructure",
       "risk": "high",
       "reviewGroup": "platform-security",
-      "allowedInternalDependencies": []
+      "allowedInternalDependencies": ["contracts", "core"]
     },
     {
       "id": "testing",

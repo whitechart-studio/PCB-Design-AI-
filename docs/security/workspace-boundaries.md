@@ -9,7 +9,7 @@ PCB files and paths supplied through CLI or MCP are untrusted. Before a KiCad ad
 - Prospective write targets are resolved from their nearest existing canonical parent. This prevents a symlinked parent from redirecting output outside the workspace.
 - Read permission does not imply write permission. Writes must also fall under an explicitly configured output root.
 
-By default, `PCB_WORKSPACE` selects the workspace and `PCB_OUTPUT_ROOT` selects its write root. They default to the current directory and `artifacts`, respectively. The CLI command `pcb workspace check <path> --access read|write` reports the decision without weakening enforcement.
+By default, `PCB_WORKSPACE` selects the workspace, `PCB_OUTPUT_ROOT` selects generated artifacts, and `PCB_KNOWLEDGE_ROOT` selects the governed knowledge store. They default to the current directory, `artifacts`, and `.pcb/knowledge`, respectively. The CLI command `pcb workspace check <path> --access read|write` reports the decision without weakening enforcement.
 
 MCP does not expose a general-purpose path-probing tool. Its PCB operations enforce the same boundary internally, limiting both data disclosure and filesystem discovery.
 
