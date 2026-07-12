@@ -45,3 +45,5 @@ Runtime detection and remediation behavior are documented in [KiCad capability d
 Governed source ingestion, evidence requirements, decision provenance, CLI usage, and the read-only MCP boundary are documented in [engineering knowledge and provenance](docs/engineering/knowledge-and-provenance.md).
 
 Normalized design specifications, unit handling, deterministic policy precedence, and conflict auditing are documented in [design specifications and policy profiles](docs/engineering/requirements-and-policy.md).
+
+Functional blocks, typed ports, interfaces, power domains, requirement allocations, and schematic approval gates are documented in [hierarchical system architecture planning](docs/engineering/system-architecture-planning.md).

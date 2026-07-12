@@ -4,6 +4,7 @@ import {
   type KnowledgeService,
   type PcbService,
   type RequirementsPolicyService,
+  type SystemArchitectureService,
   type WorkspaceService,
 } from '@pcb/core';
 import { printJson } from '../presenters/json-presenter.js';
@@ -13,6 +14,7 @@ export function createProgram(
   workspaceService: WorkspaceService,
   knowledgeService: KnowledgeService,
   requirementsPolicyService: RequirementsPolicyService,
+  systemArchitectureService: SystemArchitectureService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -115,6 +117,17 @@ export function createProgram(
       const result = await requirementsPolicyService.resolvePolicy(profiles);
       printJson(result);
       if (result.status === 'conflicted') process.exitCode = 5;
+    });
+  program
+    .command('architecture')
+    .description('Generate traceable hierarchical system plans')
+    .command('plan')
+    .argument('<specification>')
+    .option('--intent <path>', 'optional architecture intent JSON/YAML')
+    .action(async (specification: string, options: { intent?: string }) => {
+      const plan = await systemArchitectureService.generate(specification, options.intent);
+      printJson(plan);
+      if (!plan.schematicApproval.allowed) process.exitCode = 5;
     });
   return program;
 }

@@ -5,6 +5,7 @@ import {
   createKnowledgeService,
   createPcbService,
   createRequirementsPolicyService,
+  createSystemArchitectureService,
 } from './composition/create-service.js';
 import { createServer } from './server.js';
 
@@ -12,6 +13,7 @@ const server = createServer(
   createPcbService(),
   createKnowledgeService(),
   createRequirementsPolicyService(),
+  createSystemArchitectureService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));
