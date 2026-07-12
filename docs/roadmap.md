@@ -1,5 +1,7 @@
 # Roadmap
 
+All phases use the repository-wide [definition of done](engineering/definition-of-done.md) and [support policy](engineering/support-policy.md).
+
 ## Phase 1 — trustworthy inspection
 
 - Environment doctor and KiCad capability discovery

@@ -1,0 +1,8 @@
+id: kicad-9.0-drc-errors
+purpose: Known DRC violations for report parsing and release-gate tests
+source: project-generated
+license: Apache-2.0
+kicad_version: 9.0.7
+expected:
+  drc_passes: false
+regeneration: docs/engineering/fixture-policy.md

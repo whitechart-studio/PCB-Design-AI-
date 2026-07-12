@@ -1,0 +1,10 @@
+id: kicad-9.0-minimal-valid
+purpose: Smallest structurally valid project for smoke and capability tests
+source: project-generated
+license: Apache-2.0
+kicad_version: 9.0.7
+expected:
+  project_loads: true
+  erc_passes: true
+  drc_passes: true
+regeneration: docs/engineering/fixture-policy.md

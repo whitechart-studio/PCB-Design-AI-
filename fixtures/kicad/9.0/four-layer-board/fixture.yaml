@@ -1,0 +1,9 @@
+id: kicad-9.0-four-layer-board
+purpose: Exercise stack-up, zones, vias, net classes, and manufacturing exports
+source: project-generated
+license: Apache-2.0
+kicad_version: 9.0.7
+expected:
+  project_loads: true
+  layer_count: 4
+regeneration: docs/engineering/fixture-policy.md

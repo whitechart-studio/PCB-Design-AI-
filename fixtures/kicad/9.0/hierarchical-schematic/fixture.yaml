@@ -1,0 +1,9 @@
+id: kicad-9.0-hierarchical-schematic
+purpose: Exercise hierarchy, labels, buses, power, and cross-sheet connectivity
+source: project-generated
+license: Apache-2.0
+kicad_version: 9.0.7
+expected:
+  project_loads: true
+  hierarchy_resolves: true
+regeneration: docs/engineering/fixture-policy.md
