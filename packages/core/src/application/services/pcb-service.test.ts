@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PcbService } from './pcb-service.js';
-import type { PcbAutomationPort } from './ports.js';
+import type { PcbAutomationPort } from '../ports/pcb-automation-port.js';
 
 describe('PcbService', () => {
   it('delegates use cases to the automation port', async () => {

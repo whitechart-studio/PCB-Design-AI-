@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { KicadCliAdapter } from './kicad-cli-adapter.js';
-import type { ProcessRunner } from './process-runner.js';
+import type { ProcessRunner } from '@pcb/infrastructure';
 
 class FakeRunner implements ProcessRunner {
   readonly calls: string[][] = [];

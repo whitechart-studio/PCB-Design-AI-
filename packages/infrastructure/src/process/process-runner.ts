@@ -1,6 +1,4 @@
 import { spawn } from 'node:child_process';
-import { PcbError } from '@pcb/core';
-
 export interface ProcessResult {
   readonly stdout: string;
   readonly stderr: string;
@@ -31,11 +29,18 @@ export class SafeProcessRunner implements ProcessRunner {
         stderr += chunk;
       });
       child.once('error', (error) =>
-        reject(
-          new PcbError('PROCESS_START_FAILED', `Unable to start ${command}`, { cause: error }),
-        ),
+        reject(new ProcessStartError(`Unable to start ${command}`, { cause: error })),
       );
       child.once('close', (code) => resolve({ stdout, stderr, exitCode: code ?? -1 }));
     });
+  }
+}
+
+export class ProcessStartError extends Error {
+  readonly code = 'PROCESS_START_FAILED';
+
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'ProcessStartError';
   }
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { PcbService, errorMessage } from '@pcb/core';
-import { KicadCliAdapter, SafeProcessRunner } from '@pcb/kicad-adapter';
+import { errorMessage } from '@pcb/core';
+import { createPcbService } from './composition/create-service.js';
 import { createServer } from './server.js';
 
-const server = createServer(new PcbService(new KicadCliAdapter(new SafeProcessRunner())));
+const server = createServer(createPcbService());
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));
 });

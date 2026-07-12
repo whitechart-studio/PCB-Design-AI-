@@ -1,5 +1,5 @@
 import type { CheckReport, ProjectSummary } from '@pcb/contracts';
-import type { PcbAutomationPort } from './ports.js';
+import type { PcbAutomationPort } from '../ports/pcb-automation-port.js';
 
 export class PcbService {
   constructor(private readonly adapter: PcbAutomationPort) {}

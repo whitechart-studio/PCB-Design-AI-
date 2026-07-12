@@ -8,7 +8,8 @@
   },
   "dependencies": {
     "@pcb/core": "0.1.0",
-    "@pcb/kicad-adapter": "0.1.0",
+    "@pcb/adapter-kicad": "0.1.0",
+    "@pcb/infrastructure": "0.1.0",
     "commander": "14.0.0"
   }
 }

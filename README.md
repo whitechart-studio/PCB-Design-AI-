@@ -20,12 +20,12 @@ npm run docker:kicad:build
 npm run docker:kicad:doctor
 npm run check
 npm run build
-KICAD_CLI=./scripts/kicad-cli-docker node apps/cli/dist/main.js doctor
-KICAD_CLI=./scripts/kicad-cli-docker node apps/cli/dist/main.js inspect ./design.kicad_pro
+KICAD_CLI=./tools/development/kicad-cli-docker node apps/cli/dist/main.js doctor
+KICAD_CLI=./tools/development/kicad-cli-docker node apps/cli/dist/main.js inspect ./design.kicad_pro
 node apps/mcp-server/dist/main.js
 ```
 
-The container is pinned to KiCad 9.0.7 and runs without network access, Linux capabilities, privilege escalation, or a writable root filesystem. KiCad currently publishes this exact release image for `linux/amd64`, so Apple Silicon uses Docker's CPU emulation. `scripts/kicad-cli-docker` mounts only the selected workspace and the host temporary directory. Set `PCB_WORKSPACE` if the CLI is launched outside the project being processed.
+The container is pinned to KiCad 9.0.7 and runs without network access, Linux capabilities, privilege escalation, or a writable root filesystem. KiCad currently publishes this exact release image for `linux/amd64`, so Apple Silicon uses Docker's CPU emulation. `tools/development/kicad-cli-docker` mounts only the selected workspace and the host temporary directory. Set `PCB_WORKSPACE` if the CLI is launched outside the project being processed.
 
 For a native installation, set `KICAD_CLI` when the executable is not on `PATH`. On macOS this is commonly `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`.
 
