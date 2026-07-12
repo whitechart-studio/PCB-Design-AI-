@@ -7,4 +7,6 @@ export * from './application/services/knowledge-service.js';
 export type * from './application/ports/structured-document-port.js';
 export * from './application/services/requirements-policy-service.js';
 export * from './application/services/system-architecture-service.js';
+export type * from './application/ports/asset-reader-port.js';
+export * from './application/services/library-validation-service.js';
 export * from './domain/errors.js';

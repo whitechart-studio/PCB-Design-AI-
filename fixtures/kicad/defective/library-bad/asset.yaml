@@ -1,0 +1,19 @@
+schemaVersion: '1.0'
+id: asset:regulator-bad
+symbolPath: fixtures/kicad/defective/library-bad/regulator.kicad_sym
+footprintPath: fixtures/kicad/defective/library-bad/regulator.kicad_mod
+modelPath: fixtures/kicad/defective/library-bad/regulator.step
+datasheet: https://example.com/regulator.pdf
+expectedPins:
+  - { number: '1', name: VIN, electricalType: power_in }
+  - { number: '2', name: GND, electricalType: power_in }
+  - { number: '3', name: VOUT, electricalType: power_out }
+expectedBody:
+  { width: { value: 5, unit: mm }, height: { value: 4, unit: mm }, depth: { value: 1.5, unit: mm } }
+tolerance: { value: 0.1, unit: mm }
+waivers:
+  - findingCode: LIB_SYMBOL_PIN_NAME
+    objectId: '1'
+    reason: Vendor legacy naming is retained for compatibility
+    approvedBy: library-reviewer
+    approvedAt: '2026-01-01T00:00:00.000Z'

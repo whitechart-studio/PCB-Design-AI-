@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import {
   PcbError,
   type KnowledgeService,
+  type LibraryValidationService,
   type PcbService,
   type RequirementsPolicyService,
   type SystemArchitectureService,
@@ -15,6 +16,7 @@ export function createProgram(
   knowledgeService: KnowledgeService,
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
+  libraryValidationService: LibraryValidationService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -128,6 +130,16 @@ export function createProgram(
       const plan = await systemArchitectureService.generate(specification, options.intent);
       printJson(plan);
       if (!plan.schematicApproval.allowed) process.exitCode = 5;
+    });
+  program
+    .command('library')
+    .description('Validate governed KiCad library assets')
+    .command('validate')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await libraryValidationService.validate(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
     });
   return program;
 }
