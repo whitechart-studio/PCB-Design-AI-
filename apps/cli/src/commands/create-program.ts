@@ -1,6 +1,5 @@
 import { Command } from 'commander';
 import type { PcbService } from '@pcb/core';
-import { SafeProcessRunner } from '@pcb/infrastructure';
 import { printJson } from '../presenters/json-presenter.js';
 
 export function createProgram(service: PcbService): Command {
@@ -12,11 +11,9 @@ export function createProgram(service: PcbService): Command {
     .command('doctor')
     .description('Verify the local PCB automation environment')
     .action(async () => {
-      const result = await new SafeProcessRunner().run(process.env['KICAD_CLI'] ?? 'kicad-cli', [
-        'version',
-      ]);
-      if (result.exitCode !== 0) throw new Error(result.stderr || 'kicad-cli check failed');
-      printJson({ status: 'ok', node: process.version, kicad: result.stdout.trim() });
+      const report = await service.discoverCapabilities();
+      printJson(report);
+      if (report.status === 'unavailable' || report.status === 'incompatible') process.exitCode = 4;
     });
   program
     .command('inspect')

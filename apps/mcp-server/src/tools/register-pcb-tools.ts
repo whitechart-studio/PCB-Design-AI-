@@ -8,6 +8,15 @@ function result(value: unknown) {
 
 export function registerPcbTools(server: McpServer, service: PcbService): void {
   server.registerTool(
+    'discover_capabilities',
+    {
+      title: 'Discover PCB runtime capabilities',
+      description:
+        'Inspect the configured KiCad runtime, supported command surfaces, features, and library roots.',
+    },
+    async () => result(await service.discoverCapabilities()),
+  );
+  server.registerTool(
     'inspect_project',
     {
       title: 'Inspect KiCad project',
