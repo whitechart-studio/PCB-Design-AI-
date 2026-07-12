@@ -1,0 +1,8 @@
+schemaVersion: '1.0'
+name: Industrial Four Layer
+supportedLayerCounts: [4, 6]
+minimumThicknessMm: 1.5
+maximumThicknessMm: 1.7
+supportedMaterials: [FR4]
+supportedFinishes: [ENIG]
+thicknessToleranceMm: 0.02

@@ -21,9 +21,13 @@ const reportSchema = z.object({
   date: z.string(),
   kicad_version: z.string(),
   source: z.string(),
-  sheets: z.array(
-    z.object({ path: z.string(), uuid_path: z.string(), violations: z.array(violationSchema) }),
-  ),
+  sheets: z
+    .array(
+      z.object({ path: z.string(), uuid_path: z.string(), violations: z.array(violationSchema) }),
+    )
+    .default([]),
+  violations: z.array(violationSchema).default([]),
+  unconnected_items: z.array(violationSchema).default([]),
 });
 
 const remediation: Record<string, string> = {
@@ -57,40 +61,13 @@ export function parseKicadCheckReport(
       'KiCad report does not match the supported v1 JSON schema.',
       parsed.error.message,
     );
-  const findings: CheckFinding[] = parsed.data.sheets.flatMap((sheet) =>
-    sheet.violations.map((violation) => {
-      const excluded =
-        violation.excluded === true ||
-        violation.severity === 'excluded' ||
-        violation.severity === 'ignore';
-      const severity: CheckFinding['severity'] = excluded
-        ? 'info'
-        : violation.severity === 'error'
-          ? 'error'
-          : 'warning';
-      const identity = [
-        sheet.uuid_path,
-        violation.type,
-        ...violation.items.map((item) => item.uuid ?? item.description),
-      ].join('|');
-      return {
-        id: `finding:${createHash('sha256').update(identity).digest('hex').slice(0, 20)}`,
-        code: `KICAD_${violation.type.toUpperCase()}`,
-        severity,
-        message: violation.description,
-        rule: violation.type,
-        sheetPath: sheet.path,
-        excluded,
-        objects: violation.items.map((item) => ({
-          description: item.description,
-          ...(item.uuid ? { uuid: item.uuid } : {}),
-          ...(item.pos ? { position: { ...item.pos, unit: 'mm' as const } } : {}),
-        })),
-        remediation:
-          remediation[violation.type] ?? 'Review the cited KiCad rule and affected objects.',
-      };
-    }),
+  const sheetFindings = parsed.data.sheets.flatMap((sheet) =>
+    sheet.violations.map((violation) => normalizeViolation(violation, sheet.path, sheet.uuid_path)),
   );
+  const rootFindings = [...parsed.data.violations, ...parsed.data.unconnected_items].map(
+    (violation) => normalizeViolation(violation, '/', '/'),
+  );
+  const findings: CheckFinding[] = [...sheetFindings, ...rootFindings];
   const count = (severity: CheckFinding['severity']) =>
     findings.filter((finding) => finding.severity === severity && !finding.excluded).length;
   return {
@@ -114,5 +91,41 @@ export function parseKicadCheckReport(
       reportSource: parsed.data.source,
     },
     generatedAt: new Date(parsed.data.date.replace(/([+-]\d{2})(\d{2})$/, '$1:$2')).toISOString(),
+  };
+}
+
+function normalizeViolation(
+  violation: z.infer<typeof violationSchema>,
+  sheetPath: string,
+  identityPath: string,
+): CheckFinding {
+  const excluded =
+    violation.excluded === true ||
+    violation.severity === 'excluded' ||
+    violation.severity === 'ignore';
+  const severity: CheckFinding['severity'] = excluded
+    ? 'info'
+    : violation.severity === 'error'
+      ? 'error'
+      : 'warning';
+  const identity = [
+    identityPath,
+    violation.type,
+    ...violation.items.map((item) => item.uuid ?? item.description),
+  ].join('|');
+  return {
+    id: `finding:${createHash('sha256').update(identity).digest('hex').slice(0, 20)}`,
+    code: `KICAD_${violation.type.toUpperCase()}`,
+    severity,
+    message: violation.description,
+    rule: violation.type,
+    sheetPath,
+    excluded,
+    objects: violation.items.map((item) => ({
+      description: item.description,
+      ...(item.uuid ? { uuid: item.uuid } : {}),
+      ...(item.pos ? { position: { ...item.pos, unit: 'mm' as const } } : {}),
+    })),
+    remediation: remediation[violation.type] ?? 'Review the cited KiCad rule and affected objects.',
   };
 }

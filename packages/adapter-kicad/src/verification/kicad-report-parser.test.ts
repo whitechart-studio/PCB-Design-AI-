@@ -22,4 +22,36 @@ describe('parseKicadCheckReport', () => {
     expect(() => parseKicadCheckReport('erc', 'x', '{')).toThrow('malformed JSON');
     expect(() => parseKicadCheckReport('erc', 'x', '{}')).toThrow('supported v1 JSON schema');
   });
+
+  it('normalizes DRC top-level violations and unconnected items', () => {
+    const raw = JSON.stringify({
+      $schema: 'https://schemas.kicad.org/drc.v1.json',
+      coordinate_units: 'mm',
+      date: '2026-07-12T13:03:47+0000',
+      kicad_version: '9.0.7',
+      source: 'board.kicad_pcb',
+      violations: [
+        {
+          description: 'Clearance violation',
+          items: [{ description: 'Track', uuid: 'track-1', pos: { x: 1, y: 2 } }],
+          severity: 'error',
+          type: 'clearance',
+        },
+      ],
+      unconnected_items: [
+        {
+          description: 'Unconnected pad',
+          items: [],
+          severity: 'warning',
+          type: 'unconnected_items',
+        },
+      ],
+    });
+    const report = parseKicadCheckReport('drc', 'board.kicad_pcb', raw);
+    expect(report.findings.map((finding) => finding.code)).toEqual([
+      'KICAD_CLEARANCE',
+      'KICAD_UNCONNECTED_ITEMS',
+    ]);
+    expect(report.counts).toMatchObject({ error: 1, warning: 1 });
+  });
 });

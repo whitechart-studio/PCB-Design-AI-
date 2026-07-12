@@ -4,6 +4,7 @@ import { errorMessage } from '@pcb/core';
 import {
   createComponentGovernanceService,
   createComponentSelectionService,
+  createBoardService,
   createEngineeringErcService,
   createKnowledgeService,
   createLibraryValidationService,
@@ -24,6 +25,7 @@ const server = createServer(
   createSchematicService(),
   createEngineeringErcService(),
   createComponentSelectionService(),
+  createBoardService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

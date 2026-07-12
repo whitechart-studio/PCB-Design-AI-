@@ -5,5 +5,15 @@ license: Apache-2.0
 kicad_version: 9.0.7
 expected:
   project_loads: true
+  board_file: controller.kicad_pcb
   layer_count: 4
+  width_mm: 60
+  height_mm: 40
+  thickness_mm: 1.6
+  cutouts: 1
+  mounting_holes: 1
+  tracks: 2
+  vias: 1
+  keepouts: 1
+  drc_violations: 0
 regeneration: docs/engineering/fixture-policy.md

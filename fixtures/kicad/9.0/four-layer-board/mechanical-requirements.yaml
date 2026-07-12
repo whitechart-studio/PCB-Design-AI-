@@ -1,0 +1,5 @@
+schemaVersion: '1.0'
+maximumWidthMm: 60
+maximumHeightMm: 40
+maximumThicknessMm: 1.6
+minimumEdgeClearanceMm: 1
