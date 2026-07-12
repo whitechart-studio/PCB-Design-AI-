@@ -8,6 +8,10 @@ updates:
     groups:
       development-tooling:
         dependency-type: development
+    ignore:
+      # Commander 15 requires Node >=22.12; Node 20 remains Tier 1.
+      - dependency-name: commander
+        versions: ['>=15.0.0']
   - package-ecosystem: github-actions
     directory: /
     schedule:
