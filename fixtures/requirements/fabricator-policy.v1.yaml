@@ -1,0 +1,11 @@
+schemaVersion: '1.0'
+id: policy:fabricator
+kind: fabricator
+version: '2026.1'
+precedence: 500
+title: Preferred fabricator capability
+settings:
+  - path: manufacturing.minimumClearance
+    value: { value: 0.2, unit: mm }
+    enforcement: required
+    rationale: Qualified production capability

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0",
+  "id": "policy:organization",
+  "kind": "organization",
+  "version": "1.0",
+  "precedence": 100,
+  "title": "Organization baseline",
+  "settings": [
+    {
+      "path": "manufacturing.minimumClearance",
+      "value": { "value": 6, "unit": "mil" },
+      "enforcement": "required"
+    },
+    { "path": "compliance.productClass", "value": "industrial", "enforcement": "required" }
+  ]
+}

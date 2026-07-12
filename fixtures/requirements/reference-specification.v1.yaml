@@ -1,0 +1,30 @@
+schemaVersion: '1.0'
+id: spec:controller
+title: Industrial controller
+version: '1.0'
+electrical:
+  supplyRails:
+    - id: rail:logic
+      nominal: { value: 3300, unit: mV }
+      tolerancePercent: 3
+      maximumCurrent: { value: 250, unit: mA }
+  powerBudget: { value: 2.5, unit: W }
+interfaces:
+  - id: interface:can
+    protocol: CAN-FD
+    maximumFrequency: { value: 5, unit: MHz }
+environmental:
+  operatingTemperature:
+    minimum: { value: -40, unit: C }
+    maximum: { value: 85, unit: C }
+mechanical:
+  maximumWidth: { value: 2, unit: in }
+  maximumHeight: { value: 40, unit: mm }
+manufacturing:
+  minimumTraceWidth: { value: 6, unit: mil }
+  minimumClearance: { value: 0.15, unit: mm }
+  preferredLayerCount: 4
+compliance:
+  standards: [IEC 61000-6-2]
+lifecycle:
+  minimumYears: 10

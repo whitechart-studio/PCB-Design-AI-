@@ -8,10 +8,12 @@ export default defineConfig({
       include: [
         'packages/core/src/application/services/pcb-service.ts',
         'packages/core/src/application/services/knowledge-service.ts',
+        'packages/core/src/application/services/requirements-policy-service.ts',
         'packages/core/src/domain/errors.ts',
         'packages/adapter-kicad/src/cli/kicad-cli-adapter.ts',
         'packages/infrastructure/src/process/process-runner.ts',
         'packages/infrastructure/src/knowledge/file-knowledge-store.ts',
+        'packages/infrastructure/src/documents/structured-document-loader.ts',
       ],
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },
