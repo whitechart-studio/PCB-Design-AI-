@@ -10,7 +10,7 @@ import type {
   RuntimeCapabilityReport,
 } from '@pcb/contracts';
 import { errorMessage, PcbError, type PcbAutomationPort } from '@pcb/core';
-import type { ProcessRunner } from '@pcb/infrastructure';
+import type { ProcessRunner, WorkspaceAuthorizer } from '@pcb/infrastructure';
 
 const kinds = {
   '.kicad_pro': 'project',
@@ -24,7 +24,11 @@ export class KicadCliAdapter implements PcbAutomationPort {
 
   constructor(
     private readonly runner: ProcessRunner,
-    options: { executable?: string; runtimeMode?: 'native' | 'container' } = {},
+    options: {
+      executable?: string;
+      runtimeMode?: 'native' | 'container';
+      workspace?: WorkspaceAuthorizer;
+    } = {},
   ) {
     this.executable = options.executable ?? process.env['KICAD_CLI'] ?? 'kicad-cli';
     this.runtimeMode =
@@ -32,7 +36,10 @@ export class KicadCliAdapter implements PcbAutomationPort {
       (process.env['KICAD_RUNTIME_MODE'] === 'container' || this.executable.includes('docker')
         ? 'container'
         : 'native');
+    this.workspace = options.workspace;
   }
+
+  private readonly workspace: WorkspaceAuthorizer | undefined;
 
   async discoverCapabilities(): Promise<RuntimeCapabilityReport> {
     const diagnostics: CapabilityDiagnostic[] = [];
@@ -129,7 +136,9 @@ export class KicadCliAdapter implements PcbAutomationPort {
   }
 
   async inspectProject(inputPath: string): Promise<ProjectSummary> {
-    const path = resolve(inputPath);
+    const path = this.workspace
+      ? await this.workspace.authorizeRead(inputPath)
+      : resolve(inputPath);
     await access(path);
     const directory = Object.hasOwn(kinds, extname(path)) ? dirname(path) : path;
     const entries = await readdir(directory, { withFileTypes: true });
@@ -141,7 +150,11 @@ export class KicadCliAdapter implements PcbAutomationPort {
       }));
     const version = await this.runner.run(this.executable, ['version']);
     if (version.exitCode !== 0)
-      throw new PcbError('KICAD_UNAVAILABLE', version.stderr.trim() || 'kicad-cli is unavailable');
+      throw new PcbError(
+        'CAPABILITY_UNAVAILABLE',
+        version.stderr.trim() || 'kicad-cli is unavailable',
+        'Run pcb doctor and configure a supported KiCad runtime.',
+      );
     return {
       projectPath: path,
       projectName: basename(path, extname(path)),
@@ -158,7 +171,9 @@ export class KicadCliAdapter implements PcbAutomationPort {
   }
 
   private async runCheck(kind: 'erc' | 'drc', inputPath: string): Promise<CheckReport> {
-    const source = resolve(inputPath);
+    const source = this.workspace
+      ? await this.workspace.authorizeRead(inputPath)
+      : resolve(inputPath);
     await access(source);
     const output = resolve(tmpdir(), `pcb-${kind}-${randomUUID()}.json`);
     const area = kind === 'erc' ? 'sch' : 'pcb';
