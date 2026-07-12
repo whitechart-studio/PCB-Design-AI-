@@ -1,7 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
-import type { KnowledgeService, PcbService, RequirementsPolicyService } from '@pcb/core';
+import type {
+  KnowledgeService,
+  PcbService,
+  RequirementsPolicyService,
+  SystemArchitectureService,
+} from '@pcb/core';
 
 function result(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
@@ -12,6 +17,7 @@ export function registerPcbTools(
   service: PcbService,
   knowledgeService: KnowledgeService,
   requirementsPolicyService: RequirementsPolicyService,
+  systemArchitectureService: SystemArchitectureService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -77,5 +83,19 @@ export function registerPcbTools(
       inputSchema: { paths: z.array(z.string().min(1)).min(1).max(20) },
     },
     async ({ paths }) => result(await requirementsPolicyService.resolvePolicy(paths)),
+  );
+  server.registerTool(
+    'generate_system_plan',
+    {
+      title: 'Generate hierarchical PCB system plan',
+      description:
+        'Generate a deterministic read-only architecture plan and report unresolved schematic-approval allocations.',
+      inputSchema: {
+        specificationPath: z.string().min(1),
+        intentPath: z.string().min(1).optional(),
+      },
+    },
+    async ({ specificationPath, intentPath }) =>
+      result(await systemArchitectureService.generate(specificationPath, intentPath)),
   );
 }

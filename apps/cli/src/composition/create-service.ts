@@ -3,6 +3,7 @@ import {
   KnowledgeService,
   PcbService,
   RequirementsPolicyService,
+  SystemArchitectureService,
   WorkspaceService,
 } from '@pcb/core';
 import {
@@ -29,6 +30,11 @@ export function createKnowledgeService(): KnowledgeService {
 
 export function createRequirementsPolicyService(): RequirementsPolicyService {
   return new RequirementsPolicyService(new StructuredDocumentLoader(createWorkspaceBoundary()));
+}
+
+export function createSystemArchitectureService(): SystemArchitectureService {
+  const documents = new StructuredDocumentLoader(createWorkspaceBoundary());
+  return new SystemArchitectureService(new RequirementsPolicyService(documents), documents);
 }
 
 function createWorkspaceBoundary(): WorkspaceBoundary {

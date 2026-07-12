@@ -1,0 +1,17 @@
+schemaVersion: '1.0'
+allocationMode: explicit
+blocks:
+  - id: block:controller
+    name: Application controller
+    purpose: Execute control logic and coordinate system interfaces
+    parentId: block:spec:controller:system
+    ports:
+      - id: port:controller:can
+        name: CAN
+        direction: bidirectional
+        kind: communication
+        protocol: CAN-FD
+allocations:
+  - requirementId: req:interface:interface:can
+    blockId: block:controller
+    rationale: Application controller owns protocol behavior
