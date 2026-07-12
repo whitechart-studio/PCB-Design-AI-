@@ -5,3 +5,4 @@ export * from './project/project.js';
 export * from './verification/check-report.js';
 export * from './workspace/workspace.js';
 export * from './knowledge/knowledge.js';
+export * from './requirements/requirements.js';

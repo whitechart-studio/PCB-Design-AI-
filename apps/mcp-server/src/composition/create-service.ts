@@ -1,6 +1,11 @@
 import { KicadCliAdapter } from '@pcb/adapter-kicad';
-import { KnowledgeService, PcbService } from '@pcb/core';
-import { FileKnowledgeStore, SafeProcessRunner, WorkspaceBoundary } from '@pcb/infrastructure';
+import { KnowledgeService, PcbService, RequirementsPolicyService } from '@pcb/core';
+import {
+  FileKnowledgeStore,
+  SafeProcessRunner,
+  StructuredDocumentLoader,
+  WorkspaceBoundary,
+} from '@pcb/infrastructure';
 
 export function createPcbService(): PcbService {
   const workspace = createWorkspace();
@@ -10,6 +15,10 @@ export function createPcbService(): PcbService {
 export function createKnowledgeService(): KnowledgeService {
   const root = process.env['PCB_KNOWLEDGE_ROOT'] ?? '.pcb/knowledge';
   return new KnowledgeService(new FileKnowledgeStore(createWorkspace(), root));
+}
+
+export function createRequirementsPolicyService(): RequirementsPolicyService {
+  return new RequirementsPolicyService(new StructuredDocumentLoader(createWorkspace()));
 }
 
 function createWorkspace(): WorkspaceBoundary {

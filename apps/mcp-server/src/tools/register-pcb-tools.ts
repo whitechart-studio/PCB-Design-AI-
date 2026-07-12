@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
-import type { KnowledgeService, PcbService } from '@pcb/core';
+import type { KnowledgeService, PcbService, RequirementsPolicyService } from '@pcb/core';
 
 function result(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
@@ -10,6 +11,7 @@ export function registerPcbTools(
   server: McpServer,
   service: PcbService,
   knowledgeService: KnowledgeService,
+  requirementsPolicyService: RequirementsPolicyService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -55,5 +57,25 @@ export function registerPcbTools(
         'Read the governed source and decision catalog. This tool cannot ingest or mutate records.',
     },
     async () => result(await knowledgeService.catalog()),
+  );
+  server.registerTool(
+    'validate_design_specification',
+    {
+      title: 'Validate PCB design specification',
+      description:
+        'Validate a workspace-confined JSON or YAML specification with normalized units and explicit defaults.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await requirementsPolicyService.validateSpecification(path)),
+  );
+  server.registerTool(
+    'resolve_engineering_policy',
+    {
+      title: 'Resolve engineering policy profiles',
+      description:
+        'Resolve workspace policy profiles into effective settings, conflicts, and an audit trail.',
+      inputSchema: { paths: z.array(z.string().min(1)).min(1).max(20) },
+    },
+    async ({ paths }) => result(await requirementsPolicyService.resolvePolicy(paths)),
   );
 }

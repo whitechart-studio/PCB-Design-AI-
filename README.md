@@ -43,3 +43,5 @@ See [architecture](docs/architecture/overview.md), [Code Review Graph](docs/arch
 Runtime detection and remediation behavior are documented in [KiCad capability discovery](docs/engineering/capability-discovery.md).
 
 Governed source ingestion, evidence requirements, decision provenance, CLI usage, and the read-only MCP boundary are documented in [engineering knowledge and provenance](docs/engineering/knowledge-and-provenance.md).
+
+Normalized design specifications, unit handling, deterministic policy precedence, and conflict auditing are documented in [design specifications and policy profiles](docs/engineering/requirements-and-policy.md).

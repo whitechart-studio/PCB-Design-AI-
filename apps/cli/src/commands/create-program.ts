@@ -1,11 +1,18 @@
 import { Command } from 'commander';
-import { PcbError, type KnowledgeService, type PcbService, type WorkspaceService } from '@pcb/core';
+import {
+  PcbError,
+  type KnowledgeService,
+  type PcbService,
+  type RequirementsPolicyService,
+  type WorkspaceService,
+} from '@pcb/core';
 import { printJson } from '../presenters/json-presenter.js';
 
 export function createProgram(
   service: PcbService,
   workspaceService: WorkspaceService,
   knowledgeService: KnowledgeService,
+  requirementsPolicyService: RequirementsPolicyService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -90,6 +97,24 @@ export function createProgram(
         });
       }
       printJson(await knowledgeService.recordDecision(input));
+    });
+  program
+    .command('requirements')
+    .description('Validate normalized PCB design requirements')
+    .command('validate')
+    .argument('<path>')
+    .action(async (path: string) =>
+      printJson(await requirementsPolicyService.validateSpecification(path)),
+    );
+  program
+    .command('policy')
+    .description('Resolve layered engineering policy profiles')
+    .command('resolve')
+    .argument('<profiles...>')
+    .action(async (profiles: string[]) => {
+      const result = await requirementsPolicyService.resolvePolicy(profiles);
+      printJson(result);
+      if (result.status === 'conflicted') process.exitCode = 5;
     });
   return program;
 }

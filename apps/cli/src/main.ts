@@ -4,6 +4,7 @@ import { createProgram } from './commands/create-program.js';
 import {
   createKnowledgeService,
   createPcbService,
+  createRequirementsPolicyService,
   createWorkspaceService,
 } from './composition/create-service.js';
 
@@ -11,6 +12,7 @@ const program = createProgram(
   createPcbService(),
   createWorkspaceService(),
   createKnowledgeService(),
+  createRequirementsPolicyService(),
 );
 
 program.parseAsync().catch((error: unknown) => {
