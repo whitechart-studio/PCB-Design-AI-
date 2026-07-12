@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runtimeCapabilityReportSchema } from '@pcb/contracts';
 import { KicadCliAdapter } from './kicad-cli-adapter.js';
-import type { ProcessRunner } from '@pcb/infrastructure';
+import type { ProcessResult, ProcessRunner, WorkspaceAuthorizer } from '@pcb/infrastructure';
 
 class FakeRunner implements ProcessRunner {
   readonly calls: string[][] = [];
-  result = { stdout: '9.0.2\n', stderr: '', exitCode: 0 };
-  readonly results = new Map<string, { stdout: string; stderr: string; exitCode: number }>();
+  result = processResult('9.0.2\n');
+  readonly results = new Map<string, ProcessResult>();
   failure: Error | undefined;
   run(_command: string, args: readonly string[]) {
     this.calls.push([...args]);
@@ -57,7 +57,7 @@ describe('KicadCliAdapter', () => {
 
   it('classifies unsupported KiCad majors as incompatible', async () => {
     const runner = new FakeRunner();
-    runner.result = { stdout: '10.0.1\n', stderr: '', exitCode: 0 };
+    runner.result = processResult('10.0.1\n');
     const report = await new KicadCliAdapter(runner).discoverCapabilities();
     expect(report.status).toBe('incompatible');
     expect(report.diagnostics.some(({ code }) => code === 'KICAD_VERSION_UNSUPPORTED')).toBe(true);
@@ -65,7 +65,7 @@ describe('KicadCliAdapter', () => {
 
   it('returns remediation when the version command exits unsuccessfully', async () => {
     const runner = new FakeRunner();
-    runner.results.set('version', { stdout: '', stderr: 'runtime failure', exitCode: 1 });
+    runner.results.set('version', processResult('', 'runtime failure', 1));
     const report = await new KicadCliAdapter(runner).discoverCapabilities();
     expect(report.status).toBe('unavailable');
     expect(report.diagnostics.some(({ code }) => code === 'KICAD_VERSION_FAILED')).toBe(true);
@@ -73,7 +73,7 @@ describe('KicadCliAdapter', () => {
 
   it('reports degraded command coverage without hiding available features', async () => {
     const runner = new FakeRunner();
-    runner.results.set('jobset --help', { stdout: '', stderr: 'unknown command', exitCode: 2 });
+    runner.results.set('jobset --help', processResult('', 'unknown command', 2));
     const report = await new KicadCliAdapter(runner).discoverCapabilities();
     expect(report.status).toBe('degraded');
     expect(report.commands['jobset']).toBe(false);
@@ -92,6 +92,20 @@ describe('KicadCliAdapter', () => {
     expect(runner.calls[0]).toEqual(['version']);
   });
 
+  it('authorizes project paths before filesystem access', async () => {
+    const runner = new FakeRunner();
+    const workspace: WorkspaceAuthorizer = {
+      authorizeRead: () => Promise.reject(new Error('workspace denied')),
+      authorizeWrite: (path) => Promise.resolve(path),
+    };
+    const adapter = new KicadCliAdapter(runner, { workspace });
+
+    await expect(adapter.inspectProject('/outside/controller.kicad_pro')).rejects.toThrow(
+      'workspace denied',
+    );
+    expect(runner.calls).toEqual([]);
+  });
+
   it('runs ERC and DRC with safe argument arrays', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'pcb-test-'));
     const schematic = join(directory, 'controller.kicad_sch');
@@ -101,7 +115,7 @@ describe('KicadCliAdapter', () => {
     const runner = new FakeRunner();
     const adapter = new KicadCliAdapter(runner);
     expect((await adapter.runErc(schematic)).passed).toBe(true);
-    runner.result = { stdout: '', stderr: 'clearance violation', exitCode: 5 };
+    runner.result = processResult('', 'clearance violation', 5);
     const drc = await adapter.runDrc(board);
     expect(drc.passed).toBe(false);
     expect(drc.findings[0]?.severity).toBe('error');
@@ -109,3 +123,13 @@ describe('KicadCliAdapter', () => {
     expect(runner.calls[1]?.slice(0, 2)).toEqual(['pcb', 'drc']);
   });
 });
+
+function processResult(stdout: string, stderr = '', exitCode = 0): ProcessResult {
+  return {
+    stdout,
+    stderr,
+    exitCode,
+    signal: null,
+    outcome: exitCode === 0 ? 'success' : 'failure',
+  };
+}

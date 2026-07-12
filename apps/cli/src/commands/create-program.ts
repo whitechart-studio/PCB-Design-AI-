@@ -1,8 +1,8 @@
 import { Command } from 'commander';
-import type { PcbService } from '@pcb/core';
+import { PcbError, type PcbService, type WorkspaceService } from '@pcb/core';
 import { printJson } from '../presenters/json-presenter.js';
 
-export function createProgram(service: PcbService): Command {
+export function createProgram(service: PcbService, workspaceService: WorkspaceService): Command {
   const program = new Command()
     .name('pcb')
     .description('Professional KiCad automation CLI')
@@ -29,5 +29,17 @@ export function createProgram(service: PcbService): Command {
     .command('drc')
     .argument('<board>')
     .action(async (path: string) => printJson(await service.runDrc(path)));
+  const workspace = program.command('workspace').description('Inspect workspace path policy');
+  workspace
+    .command('check')
+    .argument('<path>')
+    .requiredOption('--access <access>', 'read or write')
+    .action(async (path: string, options: { access: string }) => {
+      if (options.access !== 'read' && options.access !== 'write')
+        throw new PcbError('INVALID_REQUEST', '--access must be read or write.');
+      const report = await workspaceService.check(path, options.access);
+      printJson(report);
+      if (!report.allowed) process.exitCode = 3;
+    });
   return program;
 }
