@@ -38,4 +38,4 @@ For a native installation, set `KICAD_CLI` when the executable is not on `PATH`.
 - Strict TypeScript, linting, coverage gates, and CI are mandatory.
 - Mutating operations must eventually implement preview, approval, atomic write, validation, and rollback.
 
-See [architecture](docs/architecture/overview.md), [security model](docs/architecture/security.md), and the [roadmap](docs/roadmap.md).
+See [architecture](docs/architecture/overview.md), [repository layout](docs/architecture/repository-layout.md), [support policy](docs/engineering/support-policy.md), [definition of done](docs/engineering/definition-of-done.md), [security model](docs/security/threat-model.md), and the [roadmap](docs/roadmap.md).
