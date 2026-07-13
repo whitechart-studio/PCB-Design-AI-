@@ -160,6 +160,18 @@ export function validateSchematicIntent(intent: SchematicIntent): SchematicInten
           'Reference an existing net or remove the requiredNetId.',
         );
     }
+    const requiredSupportCircuits = parseCsv(component.fields['RequiredSupportCircuits']);
+    for (const kind of requiredSupportCircuits)
+      if (!intent.supportCircuits.some((supportCircuit) => supportCircuit.kind === kind))
+        add(
+          findings,
+          'SCH_INTENT_REQUIRED_SUPPORT_CIRCUIT_MISSING',
+          'error',
+          'component',
+          component.id,
+          `Component ${component.id} requires support circuit ${kind}.`,
+          'Add a matching supportCircuits entry generated from governed component intelligence.',
+        );
   }
 
   for (const net of intent.nets)
@@ -317,6 +329,13 @@ export function validateSchematicIntent(intent: SchematicIntent): SchematicInten
       `${right.code}:${right.location.objectType}:${right.location.objectId ?? ''}`,
     ),
   );
+}
+
+function parseCsv(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 function add(

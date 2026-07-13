@@ -17,14 +17,39 @@ const symbol: SymbolCatalogRecord = {
   sourceHash: `sha256:${'a'.repeat(64)}`,
   aliases: ['esp32'],
   properties: { Datasheet: 'https://example.com/mcu.pdf' },
+  sourceIds: ['source:mcu-datasheet'],
+  maturity: 'support-circuits',
   pins: [
     {
       number: '1',
       name: 'EN',
       electricalType: 'input',
+      role: 'enable',
+      aliases: ['enable'],
       unit: 1,
       hidden: false,
       source: { path: 'mcu.kicad_sym', line: 4 },
+    },
+  ],
+  supportCircuits: [
+    {
+      id: 'claim:mcu-enable-pullup',
+      kind: 'pull-up',
+      sourceIds: ['source:mcu-datasheet'],
+      rationale: 'Enable pins require a defined logic state.',
+      requiredPinRoles: ['enable'],
+      optionalPinRoles: [],
+      generatedComponentKinds: ['resistor'],
+    },
+  ],
+  layoutCautions: [
+    {
+      id: 'claim:mcu-enable-short-trace',
+      sourceIds: ['source:mcu-datasheet'],
+      rationale: 'Avoid noisy enable routing.',
+      severity: 'warning',
+      objectRole: 'enable',
+      message: 'Route enable away from switching nodes.',
     },
   ],
 };
@@ -58,7 +83,11 @@ describe('SchematicKnowledgeService', () => {
       id: 'symbol:MCU',
       matchedFields: ['alias'],
     });
-    expect((await service.searchSymbol('EN')).symbols[0]?.matchedFields).toEqual(['pin.1.name']);
+    expect((await service.searchSymbol('EN')).symbols[0]?.matchedFields).toEqual([
+      'pin.1.alias',
+      'pin.1.name',
+      'pin.1.role',
+    ]);
   });
 
   it('inspects symbols by catalog ID or library ID', async () => {
@@ -66,5 +95,37 @@ describe('SchematicKnowledgeService', () => {
     const service = new SchematicKnowledgeService(new FakeReader(), store);
     await service.ingestSymbols(['mcu.kicad_sym']);
     await expect(service.inspectSymbol('Device:MCU')).resolves.toMatchObject({ id: 'symbol:MCU' });
+  });
+
+  it('reports queryable component intelligence with pin roles and support circuits', async () => {
+    const store = new FakeStore();
+    const service = new SchematicKnowledgeService(new FakeReader(), store);
+    await service.ingestSymbols(['mcu.kicad_sym']);
+    await expect(service.inspectIntelligence('Device:MCU')).resolves.toMatchObject({
+      symbolId: 'symbol:MCU',
+      maturity: 'support-circuits',
+      pins: [{ role: 'enable', aliases: ['enable'] }],
+      supportCircuits: [{ kind: 'pull-up', requiredPinRoles: ['enable'] }],
+      layoutCautions: [{ objectRole: 'enable' }],
+      findings: [],
+    });
+  });
+
+  it('flags support-circuit requirements that reference missing pin roles', async () => {
+    const store = new FakeStore();
+    store.catalogValue = {
+      schemaVersion: '1.0',
+      footprints: [],
+      symbols: [
+        {
+          ...symbol,
+          pins: [{ ...symbol.pins[0]!, role: undefined }],
+        },
+      ],
+    };
+    const service = new SchematicKnowledgeService(new FakeReader(), store);
+    await expect(service.inspectIntelligence('Device:MCU')).resolves.toMatchObject({
+      findings: [{ code: 'COMPONENT_INTELLIGENCE_MISSING_PIN_ROLE' }],
+    });
   });
 });

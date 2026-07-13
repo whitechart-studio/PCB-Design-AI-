@@ -263,6 +263,16 @@ export function registerPcbTools(
     async ({ symbolId }) => result(await schematicKnowledgeService.inspectSymbol(symbolId)),
   );
   server.registerTool(
+    'inspect_component_intelligence',
+    {
+      title: 'Inspect schematic component intelligence',
+      description:
+        'Return governed pin roles, support-circuit requirements, layout cautions, maturity, and source IDs for one symbol.',
+      inputSchema: { symbolId: z.string().min(1) },
+    },
+    async ({ symbolId }) => result(await schematicKnowledgeService.inspectIntelligence(symbolId)),
+  );
+  server.registerTool(
     'resolve_schematic_reference',
     {
       title: 'Resolve schematic reference',
@@ -283,6 +293,14 @@ export function registerPcbTools(
         target: z.string().min(1),
         rail: z.string().min(1).optional(),
         value: z.string().min(1).optional(),
+        vin: z.string().min(1).optional(),
+        vinMax: z.string().min(1).optional(),
+        vout: z.string().min(1).optional(),
+        iout: z.string().min(1).optional(),
+        frequency: z.string().min(1).optional(),
+        rippleCurrent: z.string().min(1).optional(),
+        rippleVoltage: z.string().min(1).optional(),
+        feedbackReference: z.string().min(1).optional(),
       },
     },
     async (input) =>
@@ -292,6 +310,14 @@ export function registerPcbTools(
           target: input.target,
           ...(input.rail ? { rail: input.rail } : {}),
           ...(input.value ? { value: input.value } : {}),
+          ...(input.vin ? { vin: input.vin } : {}),
+          ...(input.vinMax ? { vinMax: input.vinMax } : {}),
+          ...(input.vout ? { vout: input.vout } : {}),
+          ...(input.iout ? { iout: input.iout } : {}),
+          ...(input.frequency ? { frequency: input.frequency } : {}),
+          ...(input.rippleCurrent ? { rippleCurrent: input.rippleCurrent } : {}),
+          ...(input.rippleVoltage ? { rippleVoltage: input.rippleVoltage } : {}),
+          ...(input.feedbackReference ? { feedbackReference: input.feedbackReference } : {}),
         }),
       ),
   );

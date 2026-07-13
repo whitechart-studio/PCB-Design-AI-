@@ -18,10 +18,23 @@ export class SchematicDeveloperService {
           safety: 'pins installed bundle versions and hashes',
         },
         {
+          command: 'pcb kb inspect-intelligence <symbol>',
+          mutates: false,
+          output: 'pin roles, support-circuit requirements, layout cautions, and source IDs',
+          safety: 'reads governed component intelligence without modifying design files',
+        },
+        {
           command: 'pcb schematic draft --pattern <pattern>',
           mutates: false,
           output: 'SchematicIntent JSON',
           safety: 'returns intent before KiCad file writes',
+        },
+        {
+          command:
+            'pcb schematic draft --pattern buck-regulator --target <symbol> --vin <V> --vout <V> --iout <A>',
+          mutates: false,
+          output: 'equation-backed buck-regulator SchematicIntent JSON',
+          safety: 'requires trusted component intelligence and explicit units before generation',
         },
         {
           command: 'pcb schematic intent validate <intent>',
@@ -50,6 +63,7 @@ export class SchematicDeveloperService {
       ],
       recommendedFlow: [
         'install or lock knowledge bundles',
+        'inspect component intelligence for pin roles and support-circuit requirements',
         'draft SchematicIntent from pattern or agent input',
         'validate SchematicIntent',
         'write KiCad schematic files',

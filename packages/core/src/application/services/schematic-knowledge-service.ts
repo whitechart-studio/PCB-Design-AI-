@@ -1,6 +1,8 @@
 import {
   catalogQueryResultSchema,
+  componentIntelligenceReportSchema,
   type CatalogQueryResult,
+  type ComponentIntelligenceReport,
   type FootprintCatalogRecord,
   type SymbolCatalogRecord,
 } from '@pcb/contracts';
@@ -58,6 +60,55 @@ export class SchematicKnowledgeService {
   }
 
   async inspectSymbol(symbolId: string): Promise<SymbolCatalogRecord> {
+    return this.findSymbol(symbolId);
+  }
+
+  async inspectIntelligence(symbolId: string): Promise<ComponentIntelligenceReport> {
+    const symbol = await this.findSymbol(symbolId);
+    const findings = [];
+    const maturity = symbol.maturity ?? 'symbol-only';
+    const supportCircuits = symbol.supportCircuits ?? [];
+    const layoutCautions = symbol.layoutCautions ?? [];
+    if (maturity === 'symbol-only')
+      findings.push({
+        code: 'COMPONENT_INTELLIGENCE_SYMBOL_ONLY',
+        severity: 'warning' as const,
+        message: 'Component knowledge contains symbol pins but no governed role/support data.',
+        remediation:
+          'Install or ingest a reviewed bundle with pin roles and support-circuit claims.',
+      });
+    for (const requirement of supportCircuits) {
+      const missingRoles = requirement.requiredPinRoles.filter(
+        (role) => !symbol.pins.some((pin) => pin.role === role),
+      );
+      if (missingRoles.length > 0)
+        findings.push({
+          code: 'COMPONENT_INTELLIGENCE_MISSING_PIN_ROLE',
+          severity: 'error' as const,
+          message: `Support circuit ${requirement.kind} references missing pin roles: ${missingRoles.join(', ')}.`,
+          remediation: 'Correct the component intelligence bundle before generating schematics.',
+        });
+    }
+    return componentIntelligenceReportSchema.parse({
+      schemaVersion: '1.0',
+      symbolId: symbol.id,
+      libraryId: symbol.libraryId,
+      maturity,
+      sourceIds: symbol.sourceIds ?? [],
+      pins: symbol.pins.map((pin) => ({
+        number: pin.number,
+        name: pin.name,
+        role: pin.role,
+        aliases: pin.aliases ?? [],
+        electricalType: pin.electricalType,
+      })),
+      supportCircuits,
+      layoutCautions,
+      findings,
+    });
+  }
+
+  private async findSymbol(symbolId: string): Promise<SymbolCatalogRecord> {
     const catalog = await this.store.catalog();
     const symbol = catalog.symbols.find(
       (candidate) => candidate.id === symbolId || candidate.libraryId === symbolId,
@@ -83,6 +134,8 @@ function matchedFields(symbol: SymbolCatalogRecord, query: string): string[] {
       [`pin.${pin.number}.name`, pin.name] as const,
       [`pin.${pin.number}.number`, pin.number] as const,
       [`pin.${pin.number}.type`, pin.electricalType] as const,
+      ...(pin.role ? [[`pin.${pin.number}.role`, pin.role] as const] : []),
+      ...(pin.aliases ?? []).map((alias) => [`pin.${pin.number}.alias`, alias] as const),
     ]),
   ];
   return [

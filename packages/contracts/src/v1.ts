@@ -16,6 +16,7 @@ export * from './schematic/catalog.js';
 export * from './schematic/intent.js';
 export * from './schematic/resolver.js';
 export * from './schematic/generated-validation.js';
+export * from './schematic/power.js';
 export * from './board/board.js';
 export * from './board/routing.js';
 export * from './board/signal-analysis.js';
