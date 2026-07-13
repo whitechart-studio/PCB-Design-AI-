@@ -11,6 +11,9 @@ const readOnlyTools = [
   'list_engineering_knowledge',
   'list_bundles',
   'inspect_bundle',
+  'list_bundle_sources',
+  'diff_bundles',
+  'analyze_bundle_impact',
   'validate_design_specification',
   'resolve_engineering_policy',
   'generate_system_plan',
@@ -40,6 +43,7 @@ const readOnlyTools = [
   'propose_component_placement',
 ] as const;
 const artifactWriteTools = [
+  'update_bundle',
   'write_kicad_schematic_preview',
   'validate_generated_schematic',
   'export_manufacturing_package',
@@ -56,7 +60,8 @@ export const mcpToolSurface = [
   ...artifactWriteTools.map((name) => ({
     name,
     effect: 'workspace-write' as const,
-    description: 'Workspace write: may create validated files only inside approved output roots.',
+    description:
+      'Workspace write: may create validated files only inside approved workspace roots.',
     maximumOutputBytes: MCP_MAX_TEXT_BYTES,
   })),
   {
