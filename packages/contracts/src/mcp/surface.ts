@@ -44,6 +44,9 @@ const readOnlyTools = [
   'analyze_component_placement',
   'propose_component_placement',
   'plan_manufacturing_jobset',
+  'validate_quality_fixture_matrix',
+  'validate_reference_design_workflow',
+  'check_performance_budgets',
 ] as const;
 const artifactWriteTools = [
   'update_bundle',

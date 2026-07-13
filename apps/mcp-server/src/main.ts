@@ -25,6 +25,7 @@ import {
   createMechanicalReviewService,
   createPlacementService,
   createProjectSessionService,
+  createQualityGateService,
   createRevisionDiffService,
   createSchematicService,
   createSchematicWriteService,
@@ -59,6 +60,7 @@ const server = createServer(
   createMechanicalReviewService(),
   createPlacementService(),
   createProjectSessionService(),
+  createQualityGateService(),
   createRevisionDiffService(),
 );
 process.on('SIGINT', () => {

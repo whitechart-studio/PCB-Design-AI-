@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0",
+  "name": "controller-reference-design",
+  "sourceRevision": "reference-design-v1",
+  "package": "artifacts/reference/release",
+  "jobset": "examples/reference-design/manufacturing-jobset.v1.yaml",
+  "releaseGate": "pcb manufacturing bundle-release",
+  "traceabilityReport": "examples/reference-design/traceability-report.md"
+}

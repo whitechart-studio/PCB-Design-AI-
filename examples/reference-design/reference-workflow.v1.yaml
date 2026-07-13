@@ -1,0 +1,32 @@
+schemaVersion: '1.0'
+name: controller-reference-design
+sourceRevision: reference-design-v1
+specificationPath: fixtures/requirements/reference-specification.v1.yaml
+manualFileSurgery: false
+stages:
+  - id: specification
+    command: pcb requirements validate fixtures/requirements/reference-specification.v1.yaml
+    evidencePath: fixtures/requirements/reference-specification.v1.yaml
+  - id: knowledge
+    command: pcb bundle inspect ti-power-demo
+    evidencePath: fixtures/bundles/ti-power-demo.v2.yaml
+  - id: schematic
+    command: pcb schematic inspect fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+    evidencePath: fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+  - id: erc
+    command: pcb check engineering-erc fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+    evidencePath: fixtures/kicad/9.0/hierarchical-schematic/fixture.yaml
+  - id: layout
+    command: pcb board inspect fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+    evidencePath: fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+  - id: drc
+    command: pcb check manufacturing-drc fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/manufacturing-drc-profile.yaml
+    evidencePath: fixtures/kicad/9.0/four-layer-board/manufacturing-drc-profile.yaml
+  - id: mechanical
+    command: pcb mechanical review fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/mechanical-review-profile.yaml --output artifacts/reference/mechanical
+    evidencePath: fixtures/kicad/9.0/four-layer-board/mechanical-review-profile.yaml
+  - id: manufacturing
+    command: pcb manufacturing bundle-release examples/reference-design/manufacturing-jobset.v1.yaml --output artifacts/reference/release
+    evidencePath: examples/reference-design/manufacturing-jobset.v1.yaml
+finalPackagePath: examples/reference-design/final-package-manifest.json
+traceabilityReportPath: examples/reference-design/traceability-report.md

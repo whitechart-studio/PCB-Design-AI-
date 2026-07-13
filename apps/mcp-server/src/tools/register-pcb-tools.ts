@@ -31,6 +31,7 @@ import type {
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
+  QualityGateService,
   RevisionDiffService,
   SchematicService,
   SchematicWriteService,
@@ -100,6 +101,7 @@ export function registerPcbTools(
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
+  qualityGateService: QualityGateService,
   revisionDiffService: RevisionDiffService,
 ): void {
   const server = governedToolServer(targetServer);
@@ -663,6 +665,36 @@ export function registerPcbTools(
       description: 'Return the versioned tool effects, output limits, and resource policy.',
     },
     () => result(projectSessionService.surface()),
+  );
+  server.registerTool(
+    'validate_quality_fixture_matrix',
+    {
+      title: 'Validate KiCad compatibility fixture matrix',
+      description:
+        'Validate reviewed KiCad compatibility fixtures, license metadata, regeneration review gates, and drift-check scope without writing files.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await qualityGateService.fixtureMatrix(manifestPath)),
+  );
+  server.registerTool(
+    'validate_reference_design_workflow',
+    {
+      title: 'Validate end-to-end reference design workflow',
+      description:
+        'Validate the requirements-to-manufacturing reference workflow evidence, final package pointer, traceability report, and no-manual-surgery policy.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await qualityGateService.referenceDesign(manifestPath)),
+  );
+  server.registerTool(
+    'check_performance_budgets',
+    {
+      title: 'Check quality performance budgets',
+      description:
+        'Check large-project parser, export, MCP payload, startup, memory, and cancellation budgets against recorded fixture results.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await qualityGateService.performanceBudgets(manifestPath)),
   );
   server.registerTool(
     'open_project_session',

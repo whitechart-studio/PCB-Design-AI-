@@ -1,0 +1,52 @@
+schemaVersion: '1.0'
+sourceRevision: quality-performance-v1
+environment:
+  node: '>=20.12'
+  platform: ci-linux-x64
+  fixtureScale: large
+  fixturePath: fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+budgets:
+  - id: startup
+    operation: startup
+    maxDurationMs: 1200
+    maxMemoryMb: 160
+  - id: parse-schematic-large
+    operation: parse-schematic
+    maxDurationMs: 800
+    maxMemoryMb: 192
+  - id: parse-board-large
+    operation: parse-board
+    maxDurationMs: 1200
+    maxMemoryMb: 256
+  - id: mcp-payload-large
+    operation: mcp-payload
+    maxDurationMs: 500
+    maxMemoryMb: 192
+  - id: manufacturing-export-large
+    operation: manufacturing-export
+    maxDurationMs: 5000
+    maxMemoryMb: 512
+  - id: cancellation-responsive
+    operation: cancellation
+    maxDurationMs: 250
+    maxMemoryMb: 128
+latestResults:
+  - budgetId: startup
+    durationMs: 420
+    memoryMb: 92
+  - budgetId: parse-schematic-large
+    durationMs: 210
+    memoryMb: 118
+  - budgetId: parse-board-large
+    durationMs: 390
+    memoryMb: 154
+  - budgetId: mcp-payload-large
+    durationMs: 160
+    memoryMb: 104
+  - budgetId: manufacturing-export-large
+    durationMs: 1800
+    memoryMb: 240
+  - budgetId: cancellation-responsive
+    durationMs: 90
+    memoryMb: 74
+    cancelledWithinMs: 110
