@@ -11,6 +11,7 @@ import {
   type RequirementsPolicyService,
   type RoutingRuleService,
   type ManufacturingDrcService,
+  type SchematicKnowledgeService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -25,6 +26,7 @@ export function createProgram(
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
+  schematicKnowledgeService: SchematicKnowledgeService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -145,6 +147,34 @@ export function createProgram(
       }
       printJson(await knowledgeService.recordDecision(input));
     });
+  const kb = program.command('kb').description('Build and query schematic symbol knowledge');
+  kb.command('ingest-symbols')
+    .description('Ingest KiCad symbol libraries into the schematic knowledge base')
+    .argument('<paths...>')
+    .action(async (paths: string[]) =>
+      printJson(await schematicKnowledgeService.ingestSymbols(paths)),
+    );
+  kb.command('ingest-footprints')
+    .description('Ingest KiCad footprints into the schematic knowledge base')
+    .argument('<paths...>')
+    .action(async (paths: string[]) =>
+      printJson(await schematicKnowledgeService.ingestFootprints(paths)),
+    );
+  kb.command('catalog')
+    .description('Return the schematic symbol and footprint catalog')
+    .action(async () => printJson(await schematicKnowledgeService.catalog()));
+  kb.command('search-symbol')
+    .description('Search ingested symbols by name, alias, property, or pin')
+    .argument('<query>')
+    .action(async (query: string) =>
+      printJson(await schematicKnowledgeService.searchSymbol(query)),
+    );
+  kb.command('inspect-symbol')
+    .description('Return one ingested symbol by catalog ID or KiCad library ID')
+    .argument('<symbol>')
+    .action(async (symbol: string) =>
+      printJson(await schematicKnowledgeService.inspectSymbol(symbol)),
+    );
   program
     .command('requirements')
     .description('Validate normalized PCB design requirements')
