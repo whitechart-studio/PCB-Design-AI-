@@ -30,3 +30,5 @@ export * from './editing/guarded-edit.js';
 export * from './quality/quality.js';
 export * from './operations/operations.js';
 export * from './security/security.js';
+export * from './editing/transaction.js';
+export * from './editing/ipc.js';

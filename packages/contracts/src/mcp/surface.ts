@@ -52,6 +52,9 @@ const readOnlyTools = [
   'collect_operations_diagnostics',
   'validate_distribution_release_plan',
   'validate_security_hardening',
+  'preview_edit_transaction',
+  'discover_kicad_ipc',
+  'query_kicad_ipc',
 ] as const;
 const artifactWriteTools = [
   'update_bundle',
@@ -62,6 +65,8 @@ const artifactWriteTools = [
   'bundle_manufacturing_release',
   'apply_guarded_edit',
   'review_board_mechanics_3d',
+  'apply_edit_transaction',
+  'recover_edit_transaction',
 ] as const;
 
 export const mcpToolSurface = [

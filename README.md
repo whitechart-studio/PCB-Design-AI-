@@ -73,3 +73,5 @@ Controlled headless renders, normalized model inventory, versioned enclosure inp
 Component-linked placement metrics and deterministic approval-gated semantic proposals are documented in [placement review](docs/engineering/placement-review.md).
 
 Versioned MCP tool effects, bounded outputs, progress, project-session manifests, stable resource URIs, and safe binary references are documented in the [governed MCP surface](docs/engineering/mcp-surface-and-resources.md).
+
+Approval-bound file replacement, crash recovery journals, idempotency, and authenticated redacted KiCad IPC are documented in [guarded editing and KiCad IPC](docs/engineering/guarded-editing-and-ipc.md).

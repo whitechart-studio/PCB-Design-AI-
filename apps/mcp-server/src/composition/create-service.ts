@@ -5,6 +5,8 @@ import {
   KicadLibraryCatalogReader,
   KicadManufacturingExporter,
   KicadMechanicalArtifactExporter,
+  KicadIpcQueryAdapter,
+  ProcessKicadIpcTransport,
   KicadSchematicReader,
   KicadSchematicWriter,
 } from '@pcb/adapter-kicad';
@@ -40,12 +42,15 @@ import {
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
+  EditTransactionService,
+  KicadIpcQueryService,
 } from '@pcb/core';
 import {
   FileBundleStore,
   FileKnowledgeStore,
   FileGovernanceStore,
   FileSchematicKnowledgeStore,
+  FileEditTransactionAdapter,
   SafeProcessRunner,
   StructuredDocumentLoader,
   WorkspaceAssetReader,
@@ -292,6 +297,25 @@ export function createRevisionDiffService(): RevisionDiffService {
   );
 }
 
+export function createEditTransactionService(): EditTransactionService {
+  const workspace = createWorkspace();
+  return new EditTransactionService(
+    new StructuredDocumentLoader(workspace),
+    new FileEditTransactionAdapter(workspace),
+  );
+}
+
+export function createKicadIpcQueryService(): KicadIpcQueryService {
+  return new KicadIpcQueryService(
+    new KicadIpcQueryAdapter(
+      new ProcessKicadIpcTransport(
+        new SafeProcessRunner(),
+        process.env['KICAD_IPC_HELPER'] ?? 'pcb-kicad-ipc-bridge',
+      ),
+    ),
+  );
+}
+
 function createWorkspace(): WorkspaceBoundary {
   return new WorkspaceBoundary(process.env['PCB_WORKSPACE'] ?? process.cwd(), {
     writeRoots: [
@@ -300,6 +324,8 @@ function createWorkspace(): WorkspaceBoundary {
       process.env['PCB_BUNDLE_ROOT'] ?? '.pcb/bundles',
       process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance',
       process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb',
+      process.env['PCB_EDIT_ROOT'] ?? 'designs',
+      '.pcb/transactions',
     ],
   });
 }

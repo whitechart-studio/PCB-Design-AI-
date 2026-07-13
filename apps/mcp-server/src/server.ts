@@ -31,6 +31,8 @@ import type {
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
+  EditTransactionService,
+  KicadIpcQueryService,
 } from '@pcb/core';
 import { registerPcbTools } from './tools/register-pcb-tools.js';
 import { registerPcbResources } from './resources/register-pcb-resources.js';
@@ -68,6 +70,8 @@ export function createServer(
   projectSessionService: ProjectSessionService,
   qualityGateService: QualityGateService,
   revisionDiffService: RevisionDiffService,
+  editTransactionService: EditTransactionService,
+  kicadIpcQueryService: KicadIpcQueryService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -103,6 +107,8 @@ export function createServer(
     projectSessionService,
     qualityGateService,
     revisionDiffService,
+    editTransactionService,
+    kicadIpcQueryService,
   );
   registerPcbResources(server, projectSessionService);
   registerPcbPrompts(server);
