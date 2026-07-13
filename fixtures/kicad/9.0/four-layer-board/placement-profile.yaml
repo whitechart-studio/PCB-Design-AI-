@@ -1,0 +1,50 @@
+schemaVersion: '1.0'
+name: Controller placement review v1
+boardRegion:
+  min: { x: 10, y: 10 }
+  max: { x: 70, y: 50 }
+gridMm: 2
+limits:
+  edgeClearanceMm: 1
+  courtyardClearanceMm: 0.5
+  reworkClearanceMm: 0.5
+  maximumComponentHeightMm: 8
+  maximumGroupSpreadMm: 12
+components:
+  - reference: H1
+    widthMm: 5
+    depthMm: 5
+    heightMm: 2
+    role: connector
+    fixed: true
+    requiredRotationDeg: 0
+    preferredRegion:
+      min: { x: 10, y: 10 }
+      max: { x: 22, y: 22 }
+  - reference: TP1
+    widthMm: 3
+    depthMm: 3
+    heightMm: 4
+    role: test
+    group: test-access
+    fixed: false
+    preferredRegion:
+      min: { x: 42, y: 34 }
+      max: { x: 54, y: 46 }
+  - reference: TP2
+    widthMm: 3
+    depthMm: 3
+    heightMm: 4
+    role: test
+    group: test-access
+    fixed: false
+    preferredRegion:
+      min: { x: 52, y: 34 }
+      max: { x: 66, y: 46 }
+relationships:
+  - id: test-flow
+    kind: signal-flow
+    from: TP1
+    to: TP2
+    maximumDistanceMm: 8
+    weight: 2

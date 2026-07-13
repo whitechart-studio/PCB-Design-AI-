@@ -57,6 +57,8 @@ describe('registerPcbTools', () => {
       service({ run: {} }),
       service({ analyze: {} }),
       service({ export: {} }),
+      service({ review: {} }),
+      service({ analyze: {}, propose: {} }),
     );
 
     expect([...tools.keys()]).toEqual(
@@ -69,6 +71,8 @@ describe('registerPcbTools', () => {
         'write_kicad_schematic_preview',
         'validate_generated_schematic',
         'read_generated_schematic_artifacts',
+        'analyze_component_placement',
+        'propose_component_placement',
       ]),
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();

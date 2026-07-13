@@ -28,6 +28,7 @@ import {
   SchematicResolverService,
   ManufacturingExportService,
   MechanicalReviewService,
+  PlacementService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -210,6 +211,14 @@ export function createMechanicalReviewService(): MechanicalReviewService {
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
     new KicadMechanicalArtifactExporter(new SafeProcessRunner(), workspace),
+  );
+}
+
+export function createPlacementService(): PlacementService {
+  const workspace = createWorkspace();
+  return new PlacementService(
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
+    new StructuredDocumentLoader(workspace),
   );
 }
 

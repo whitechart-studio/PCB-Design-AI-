@@ -19,5 +19,6 @@ export * from './schematic/generated-validation.js';
 export * from './board/board.js';
 export * from './board/routing.js';
 export * from './board/signal-analysis.js';
+export * from './board/placement.js';
 export * from './manufacturing/export.js';
 export * from './mechanical/review.js';
