@@ -21,6 +21,7 @@ const readOnlyTools = [
   'rank_component_candidates',
   'get_schematic_developer_capabilities',
   'inspect_component_knowledge',
+  'inspect_component_intelligence',
   'resolve_schematic_reference',
   'draft_schematic_intent',
   'validate_schematic_intent',
