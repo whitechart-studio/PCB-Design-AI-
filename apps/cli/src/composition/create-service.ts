@@ -1,4 +1,9 @@
-import { KicadBoardReader, KicadCliAdapter, KicadSchematicReader } from '@pcb/adapter-kicad';
+import {
+  KicadBoardReader,
+  KicadCliAdapter,
+  KicadLibraryCatalogReader,
+  KicadSchematicReader,
+} from '@pcb/adapter-kicad';
 import {
   ComponentGovernanceService,
   ComponentSelectionService,
@@ -10,11 +15,13 @@ import {
   RequirementsPolicyService,
   RoutingRuleService,
   ManufacturingDrcService,
+  SchematicKnowledgeService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
 } from '@pcb/core';
 import {
+  FileSchematicKnowledgeStore,
   FileKnowledgeStore,
   FileGovernanceStore,
   SafeProcessRunner,
@@ -74,6 +81,17 @@ export function createSchematicService(): SchematicService {
   return new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace)));
 }
 
+export function createSchematicKnowledgeService(): SchematicKnowledgeService {
+  const workspace = createWorkspaceBoundary();
+  return new SchematicKnowledgeService(
+    new KicadLibraryCatalogReader(new WorkspaceAssetReader(workspace)),
+    new FileSchematicKnowledgeStore(
+      workspace,
+      `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
+  );
+}
+
 export function createEngineeringErcService(): EngineeringErcService {
   const workspace = createWorkspaceBoundary();
   return new EngineeringErcService(
@@ -112,6 +130,7 @@ function createWorkspaceBoundary(): WorkspaceBoundary {
       process.env['PCB_OUTPUT_ROOT'] ?? 'artifacts',
       process.env['PCB_KNOWLEDGE_ROOT'] ?? '.pcb/knowledge',
       process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance',
+      process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb',
     ],
   });
 }
