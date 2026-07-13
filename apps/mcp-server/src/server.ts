@@ -38,6 +38,7 @@ import type {
 import { registerPcbTools } from './tools/register-pcb-tools.js';
 import { registerPcbResources } from './resources/register-pcb-resources.js';
 import { registerPcbPrompts } from './prompts/register-pcb-prompts.js';
+import { productVersion } from './version.js';
 
 export function createServer(
   service: PcbService,
@@ -75,7 +76,7 @@ export function createServer(
   kicadIpcQueryService: KicadIpcQueryService,
   lifecycleReadinessService: LifecycleReadinessService,
 ): McpServer {
-  const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
+  const server = new McpServer({ name: 'pcb-design-mcp', version: productVersion });
   registerPcbTools(
     server,
     service,
