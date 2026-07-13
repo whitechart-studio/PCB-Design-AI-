@@ -1,0 +1,12 @@
+schemaVersion: '1.0'
+transactionId: edit:reference-controller:r2
+idempotencyKey: edit:reference-controller:r2:attempt-1
+actor: pcb-design-agent
+sourceRevision: fixture-r1
+toolVersion: 0.1.0
+operation:
+  kind: replace-file
+  targetPath: fixtures/editing/current-board.json
+  sourcePath: fixtures/editing/proposed-board.json
+  expectedTargetHash: sha256:5d1d1d8b76aa909c1a14f07ad6049a553094f796cc1bceb9477e2a77ccc95fda
+  validation: json-document

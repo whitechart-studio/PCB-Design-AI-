@@ -7,3 +7,4 @@ export * from './mechanical/kicad-mechanical-artifact-exporter.js';
 export * from './board/kicad-board-reader.js';
 export * from './library/kicad-library-catalog-reader.js';
 export * from './ipc/kicad-ipc-adapter.js';
+export * from './ipc/kicad-ipc-query-adapter.js';

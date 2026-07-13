@@ -36,6 +36,8 @@ import type {
   ProjectSessionService,
   QualityGateService,
   RevisionDiffService,
+  EditTransactionService,
+  KicadIpcQueryService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -109,6 +111,8 @@ export function registerPcbTools(
   projectSessionService: ProjectSessionService,
   qualityGateService: QualityGateService,
   revisionDiffService: RevisionDiffService,
+  editTransactionService: EditTransactionService,
+  kicadIpcQueryService: KicadIpcQueryService,
 ): void {
   const server = governedToolServer(targetServer);
   server.registerTool(
@@ -792,6 +796,77 @@ export function registerPcbTools(
       inputSchema: { manifestPath: z.string().min(1) },
     },
     async ({ manifestPath }) => result(await projectSessionService.open(manifestPath)),
+  );
+  server.registerTool(
+    'preview_edit_transaction',
+    {
+      title: 'Preview guarded edit transaction',
+      description:
+        'Hash the current and proposed files and return the exact immutable planHash required for approval. No files are modified.',
+      inputSchema: { specificationPath: z.string().min(1) },
+    },
+    async ({ specificationPath }) =>
+      result(await editTransactionService.preview(specificationPath)),
+  );
+  server.registerTool(
+    'apply_edit_transaction',
+    {
+      title: 'Apply approved guarded edit transaction',
+      description:
+        'Apply only the exact approved plan, validate it, retain a recovery journal, and automatically roll back failed validation.',
+      inputSchema: {
+        specificationPath: z.string().min(1),
+        planHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+        approvedBy: z.string().min(1),
+      },
+    },
+    async ({ specificationPath, planHash, approvedBy }, extra) =>
+      trackedResult(extra, () =>
+        editTransactionService.apply(specificationPath, { planHash, approvedBy }),
+      ),
+  );
+  server.registerTool(
+    'recover_edit_transaction',
+    {
+      title: 'Recover interrupted edit transaction',
+      description:
+        'Restore the pre-edit snapshot when an interrupted transaction journal is found.',
+      inputSchema: { transactionId: z.string().min(1) },
+    },
+    async ({ transactionId }, extra) =>
+      trackedResult(extra, () => editTransactionService.recover(transactionId)),
+  );
+  server.registerTool(
+    'discover_kicad_ipc',
+    {
+      title: 'Discover authenticated KiCad IPC instances',
+      description:
+        'Return redacted instance identifiers and capability metadata. Socket paths and authentication tokens are never returned.',
+      inputSchema: { instanceId: z.string().min(1).optional() },
+    },
+    async ({ instanceId }) => result(await kicadIpcQueryService.discover(instanceId)),
+  );
+  server.registerTool(
+    'query_kicad_ipc',
+    {
+      title: 'Query KiCad through authenticated IPC',
+      description:
+        'Run a bounded, typed, read-only KiCad IPC operation with explicit multi-instance selection and busy retries.',
+      inputSchema: {
+        operation: z.enum(['get-version', 'get-open-documents']),
+        instanceId: z.string().min(1).optional(),
+        timeoutMs: z.number().int().min(100).max(60_000).default(5_000),
+        retries: z.number().int().min(0).max(5).default(2),
+      },
+    },
+    async ({ operation, instanceId, timeoutMs, retries }) =>
+      result(
+        await kicadIpcQueryService.execute(operation, {
+          ...(instanceId ? { instanceId } : {}),
+          timeoutMs,
+          retries,
+        }),
+      ),
   );
 }
 

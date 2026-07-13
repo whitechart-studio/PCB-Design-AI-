@@ -8,3 +8,4 @@ export * from './documents/workspace-asset-reader.js';
 export * from './documents/workspace-asset-writer.js';
 export * from './documents/workspace-resource-reader.js';
 export * from './governance/file-governance-store.js';
+export * from './editing/file-edit-transaction-adapter.js';

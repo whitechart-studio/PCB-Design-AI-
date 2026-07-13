@@ -33,6 +33,8 @@ import {
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
+  type EditTransactionService,
+  type KicadIpcQueryService,
 } from '@pcb/core';
 import { printJson } from '../presenters/json-presenter.js';
 
@@ -69,6 +71,8 @@ export function createProgram(
   projectSessionService: ProjectSessionService,
   qualityGateService: QualityGateService,
   revisionDiffService: RevisionDiffService,
+  editTransactionService: EditTransactionService,
+  kicadIpcQueryService: KicadIpcQueryService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -741,7 +745,65 @@ export function createProgram(
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });
+  const transaction = program
+    .command('transaction')
+    .description('Preview, approve, and recover guarded workspace edits');
+  transaction
+    .command('preview')
+    .argument('<specification>')
+    .action(async (specification: string) =>
+      printJson(await editTransactionService.preview(specification)),
+    );
+  transaction
+    .command('apply')
+    .argument('<specification>')
+    .requiredOption('--approve <plan-hash>', 'exact planHash returned by preview')
+    .requiredOption('--approved-by <actor>', 'human or system approving the exact plan')
+    .action(async (specification: string, options: { approve: string; approvedBy: string }) => {
+      const report = await editTransactionService.apply(specification, {
+        planHash: options.approve,
+        approvedBy: options.approvedBy,
+      });
+      printJson(report);
+      if (report.status === 'rolled-back') process.exitCode = 5;
+    });
+  transaction
+    .command('recover')
+    .argument('<transaction-id>')
+    .action(async (transactionId: string) =>
+      printJson(await editTransactionService.recover(transactionId)),
+    );
+  const ipc = program.command('ipc').description('Use the authenticated KiCad IPC bridge');
+  ipc
+    .command('discover')
+    .option('--instance <id>', 'explicit instance selection')
+    .action(async (options: { instance?: string }) =>
+      printJson(await kicadIpcQueryService.discover(options.instance)),
+    );
+  ipc
+    .command('execute')
+    .argument('<operation>', 'get-version or get-open-documents')
+    .option('--instance <id>', 'explicit instance selection')
+    .option('--timeout <milliseconds>', 'bounded request timeout', '5000')
+    .option('--retries <count>', 'busy-response retry count', '2')
+    .action(
+      async (operation: string, options: { instance?: string; timeout: string; retries: string }) =>
+        printJson(
+          await kicadIpcQueryService.execute(operation, {
+            ...(options.instance ? { instanceId: options.instance } : {}),
+            timeoutMs: numericOption(options.timeout, '--timeout'),
+            retries: numericOption(options.retries, '--retries'),
+          }),
+        ),
+    );
   return program;
+}
+
+function numericOption(value: string, name: string): number {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed))
+    throw new PcbError('INVALID_REQUEST', `${name} must be an integer.`);
+  return parsed;
 }
 
 function failurePolicy(value: string): 'error' | 'warning' | 'never' {

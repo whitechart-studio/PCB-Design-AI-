@@ -33,6 +33,8 @@ import {
   createSchematicService,
   createSchematicWriteService,
   createSystemArchitectureService,
+  createEditTransactionService,
+  createKicadIpcQueryService,
 } from './composition/create-service.js';
 import { createServer } from './server.js';
 
@@ -68,6 +70,8 @@ const server = createServer(
   createProjectSessionService(),
   createQualityGateService(),
   createRevisionDiffService(),
+  createEditTransactionService(),
+  createKicadIpcQueryService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

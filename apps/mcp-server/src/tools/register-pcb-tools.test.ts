@@ -104,6 +104,15 @@ describe('registerPcbTools', () => {
         performanceBudgets: { schemaVersion: '1.0', gate: 'performance-budgets', passed: true },
       }),
       service({ diff: { schemaVersion: '1.0', summary: { added: 0, removed: 0, changed: 0 } } }),
+      service({
+        preview: { schemaVersion: '1.0', planHash: `sha256:${'a'.repeat(64)}` },
+        apply: { schemaVersion: '1.0', status: 'committed' },
+        recover: { schemaVersion: '1.0', action: 'none' },
+      }),
+      service({
+        discover: { schemaVersion: '1.0', instances: [], tokenRedacted: true },
+        execute: { schemaVersion: '1.0', operation: 'get-version' },
+      }),
     );
 
     expect([...tools.keys()]).toEqual(
@@ -137,6 +146,11 @@ describe('registerPcbTools', () => {
         'discover_kicad_ipc_instances',
         'preview_guarded_edit',
         'apply_guarded_edit',
+        'preview_edit_transaction',
+        'apply_edit_transaction',
+        'recover_edit_transaction',
+        'discover_kicad_ipc',
+        'query_kicad_ipc',
       ]),
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
