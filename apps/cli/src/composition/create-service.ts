@@ -31,6 +31,7 @@ import {
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
+  RevisionDiffService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
@@ -235,6 +236,14 @@ export function createProjectSessionService(): ProjectSessionService {
   return new ProjectSessionService(
     new StructuredDocumentLoader(workspace),
     new WorkspaceResourceReader(workspace),
+  );
+}
+
+export function createRevisionDiffService(): RevisionDiffService {
+  const workspace = createWorkspaceBoundary();
+  return new RevisionDiffService(
+    new KicadSchematicReader(new WorkspaceAssetReader(workspace)),
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
   );
 }
 

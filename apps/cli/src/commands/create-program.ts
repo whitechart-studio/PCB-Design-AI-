@@ -24,6 +24,7 @@ import {
   type MechanicalReviewService,
   type PlacementService,
   type ProjectSessionService,
+  type RevisionDiffService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -57,6 +58,7 @@ export function createProgram(
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
+  revisionDiffService: RevisionDiffService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -75,6 +77,43 @@ export function createProgram(
     .description('Inspect a KiCad project')
     .argument('<path>')
     .action(async (path: string) => printJson(await service.inspectProject(path)));
+  const revision = program
+    .command('revision')
+    .description('Compare design revisions and inspect guarded editing audit metadata');
+  revision
+    .command('diff')
+    .description('Compare two schematic or board revisions semantically')
+    .argument('<before>')
+    .argument('<after>')
+    .requiredOption('--kind <kind>', 'schematic or board')
+    .option('--actor <actor>', 'actor recorded in the audit event')
+    .option('--correlation-id <id>', 'stable correlation ID for release lineage')
+    .option('--idempotency-key <key>', 'stable idempotency key for retries')
+    .action(
+      async (
+        beforePath: string,
+        afterPath: string,
+        options: {
+          kind: string;
+          actor?: string;
+          correlationId?: string;
+          idempotencyKey?: string;
+        },
+      ) => {
+        if (options.kind !== 'schematic' && options.kind !== 'board')
+          throw new PcbError('INVALID_REQUEST', '--kind must be schematic or board.');
+        printJson(
+          await revisionDiffService.diff({
+            kind: options.kind,
+            beforePath,
+            afterPath,
+            ...(options.actor ? { actor: options.actor } : {}),
+            ...(options.correlationId ? { correlationId: options.correlationId } : {}),
+            ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+          }),
+        );
+      },
+    );
   const check = program.command('check').description('Run electrical or design-rule validation');
   check
     .command('erc')

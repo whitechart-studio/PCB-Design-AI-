@@ -5,6 +5,7 @@ export const MCP_MAX_BINARY_BYTES = 1_073_741_824;
 
 const readOnlyTools = [
   'discover_capabilities',
+  'diff_design_revisions',
   'inspect_project',
   'run_erc',
   'run_drc',
@@ -28,6 +29,7 @@ const readOnlyTools = [
   'resolve_schematic_reference',
   'draft_schematic_intent',
   'validate_schematic_intent',
+  'preview_kicad_schematic',
   'read_generated_schematic_artifacts',
   'inspect_schematic',
   'get_schematic_netlist',
