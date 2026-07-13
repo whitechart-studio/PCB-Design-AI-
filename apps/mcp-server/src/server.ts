@@ -33,6 +33,7 @@ import type {
   SystemArchitectureService,
   EditTransactionService,
   KicadIpcQueryService,
+  LifecycleReadinessService,
 } from '@pcb/core';
 import { registerPcbTools } from './tools/register-pcb-tools.js';
 import { registerPcbResources } from './resources/register-pcb-resources.js';
@@ -72,6 +73,7 @@ export function createServer(
   revisionDiffService: RevisionDiffService,
   editTransactionService: EditTransactionService,
   kicadIpcQueryService: KicadIpcQueryService,
+  lifecycleReadinessService: LifecycleReadinessService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -109,6 +111,7 @@ export function createServer(
     revisionDiffService,
     editTransactionService,
     kicadIpcQueryService,
+    lifecycleReadinessService,
   );
   registerPcbResources(server, projectSessionService);
   registerPcbPrompts(server);

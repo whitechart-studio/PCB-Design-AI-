@@ -1,0 +1,328 @@
+schemaVersion: '1.0'
+sourceRevision: lifecycle-readiness-v1
+referenceDesignPath: examples/reference-design/reference-workflow.v1.yaml
+fixtureMatrixPath: fixtures/quality/kicad-compatibility-matrix.v1.yaml
+performanceBudgetsPath: fixtures/quality/performance-budgets.v1.yaml
+securityHardeningPath: fixtures/security/threat-model.v1.yaml
+distributionReleasePlanPath: fixtures/distribution/release-plan.v1.yaml
+handbookPath: docs/handbook.md
+manualFileSurgery: false
+completionCriteria:
+  cliLifecycleAvailable: true
+  mcpSafeOperationsAvailable: true
+  realKiCadFixturesPass: true
+  referenceDesignComplete: true
+  documentationComplete: true
+  releaseMatrixPassed: true
+releaseMatrix:
+  - id: node20-linux-kicad90
+    platform: linux-container
+    node: 20.x
+    kicad: 9.0.7
+    status: passed
+    evidencePath: fixtures/distribution/release-plan.v1.yaml
+  - id: node22-linux-kicad90
+    platform: linux-container
+    node: 22.x
+    kicad: 9.0.7
+    status: passed
+    evidencePath: fixtures/quality/kicad-compatibility-matrix.v1.yaml
+stages:
+  - id: requirements
+    title: Requirements and policy
+    effect: read-only
+    cliCommands:
+      - pcb requirements validate fixtures/requirements/reference-specification.v1.yaml
+      - pcb policy resolve fixtures/requirements/fabricator-policy.v1.yaml
+    mcpTools:
+      - validate_design_specification
+      - resolve_engineering_policy
+    evidence:
+      - path: docs/engineering/requirements-and-policy.md
+        purpose: Requirements and profile contract documentation.
+      - path: fixtures/requirements/reference-specification.v1.yaml
+        purpose: Reference design specification fixture.
+  - id: architecture
+    title: System architecture planning
+    effect: read-only
+    cliCommands:
+      - pcb architecture plan fixtures/requirements/reference-specification.v1.yaml
+    mcpTools:
+      - generate_system_plan
+    evidence:
+      - path: docs/engineering/system-architecture-planning.md
+        purpose: Hierarchical planning workflow documentation.
+  - id: knowledge
+    title: Governed knowledge and bundles
+    effect: read-only
+    cliCommands:
+      - pcb knowledge list
+      - pcb bundle inspect ti-power-demo
+    mcpTools:
+      - list_engineering_knowledge
+      - inspect_bundle
+      - list_bundle_sources
+      - analyze_bundle_impact
+    evidence:
+      - path: docs/engineering/knowledge-and-provenance.md
+        purpose: Source evidence and decision provenance documentation.
+      - path: docs/engineering/knowledge-bundles.md
+        purpose: Manufacturer bundle lifecycle documentation.
+      - path: fixtures/bundles/ti-power-demo.v2.yaml
+        purpose: TI power bundle fixture.
+  - id: libraries
+    title: KiCad libraries
+    effect: read-only
+    cliCommands:
+      - pcb library validate fixtures/kicad/9.0/library-good/asset.yaml
+    mcpTools:
+      - validate_library_asset
+      - list_library_governance
+    evidence:
+      - path: docs/engineering/library-validation.md
+        purpose: Symbol, footprint, and 3D model validation documentation.
+      - path: fixtures/kicad/9.0/library-good/asset.yaml
+        purpose: Known-good KiCad library asset fixture.
+  - id: components
+    title: Approved components
+    effect: read-only
+    cliCommands:
+      - pcb component inspect fixtures/components/regulator.v1.yaml
+      - pcb component select fixtures/components/regulator-selection.v1.yaml
+    mcpTools:
+      - inspect_component_record
+      - check_component_eligibility
+      - rank_component_candidates
+    evidence:
+      - path: docs/engineering/component-selection.md
+        purpose: Evidence-based component selection documentation.
+      - path: docs/engineering/component-and-library-governance.md
+        purpose: Component approval and promotion documentation.
+  - id: schematic
+    title: No-GUI schematic capture
+    effect: workspace-write
+    cliCommands:
+      - pcb schematic preview-kicad fixtures/schematic-intent/valid.v1.yaml
+      - pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifacts/generated
+    mcpTools:
+      - preview_kicad_schematic
+      - write_kicad_schematic_preview
+      - validate_generated_schematic
+    safetyControls:
+      - preview
+      - approval
+      - atomic-apply
+      - validation
+      - audit
+      - rollback
+    evidence:
+      - path: docs/engineering/agent-schematic-cli.md
+        purpose: Agent-first schematic CLI workflow.
+      - path: docs/engineering/schematic-patterns-and-writer.md
+        purpose: Deterministic schematic pattern and KiCad writer documentation.
+      - path: fixtures/schematic-intent/valid.v1.yaml
+        purpose: Valid schematic intent fixture.
+  - id: erc
+    title: Electrical checks
+    effect: read-only
+    cliCommands:
+      - pcb check engineering-erc fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+    mcpTools:
+      - run_erc
+      - run_engineering_erc
+    evidence:
+      - path: docs/engineering/erc-verification.md
+        purpose: ERC policy and report parsing documentation.
+  - id: connectivity
+    title: Normalized connectivity
+    effect: read-only
+    cliCommands:
+      - pcb schematic netlist fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+    mcpTools:
+      - get_schematic_netlist
+      - summarize_schematic
+    evidence:
+      - path: docs/engineering/schematic-read-model.md
+        purpose: Hierarchical schematic read model documentation.
+  - id: board
+    title: Board geometry and stack-up
+    effect: read-only
+    cliCommands:
+      - pcb board inspect fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+      - pcb board stackup fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+    mcpTools:
+      - inspect_board_geometry
+      - analyze_board_stackup
+      - analyze_board_mechanics
+    evidence:
+      - path: docs/engineering/pcb-foundation.md
+        purpose: Board model and mechanical foundation documentation.
+  - id: placement
+    title: Placement analysis
+    effect: read-only
+    cliCommands:
+      - pcb board placement analyze fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/placement-profile.yaml
+      - pcb board placement propose fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/placement-profile.yaml
+    mcpTools:
+      - analyze_component_placement
+      - propose_component_placement
+    evidence:
+      - path: docs/engineering/placement-review.md
+        purpose: Placement quality and proposal workflow documentation.
+  - id: routing
+    title: Routing and signal analysis
+    effect: read-only
+    cliCommands:
+      - pcb board rules fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb fixtures/kicad/9.0/four-layer-board/routing-constraints.yaml
+      - pcb board analyze fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/board-analysis-profile.yaml
+    mcpTools:
+      - synthesize_board_rules
+      - analyze_board_signals
+    evidence:
+      - path: docs/engineering/routing-rules.md
+        purpose: Deterministic routing rules documentation.
+      - path: docs/engineering/pcb-analysis.md
+        purpose: Routing, power, thermal, and EMC analysis documentation.
+  - id: drc
+    title: Design-rule verification
+    effect: read-only
+    cliCommands:
+      - pcb check manufacturing-drc fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/manufacturing-drc-profile.yaml
+    mcpTools:
+      - run_drc
+      - run_manufacturing_drc
+    evidence:
+      - path: docs/engineering/drc-verification.md
+        purpose: DRC parsing and manufacturing-rule documentation.
+  - id: mechanical
+    title: 3D and mechanical review
+    effect: workspace-write
+    cliCommands:
+      - pcb mechanical review fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/mechanical-review-profile.yaml --output artifacts/mechanical
+    mcpTools:
+      - review_board_mechanics_3d
+    safetyControls:
+      - preview
+      - approval
+      - atomic-apply
+      - validation
+      - audit
+      - rollback
+    evidence:
+      - path: docs/engineering/3d-mechanical-review.md
+        purpose: Deterministic render, STEP, and mechanical-fit documentation.
+  - id: manufacturing
+    title: Manufacturing release
+    effect: workspace-write
+    cliCommands:
+      - pcb manufacturing plan-jobset examples/reference-design/manufacturing-jobset.v1.yaml
+      - pcb manufacturing bundle-release examples/reference-design/manufacturing-jobset.v1.yaml --output artifacts/reference/release
+    mcpTools:
+      - plan_manufacturing_jobset
+      - run_manufacturing_jobset
+      - bundle_manufacturing_release
+      - export_manufacturing_package
+    safetyControls:
+      - preview
+      - approval
+      - atomic-apply
+      - validation
+      - audit
+      - rollback
+    evidence:
+      - path: docs/engineering/manufacturing-exports.md
+        purpose: Export, jobset, checksum, and release bundle documentation.
+      - path: examples/reference-design/manufacturing-jobset.v1.yaml
+        purpose: Reference manufacturing jobset.
+  - id: editing
+    title: Guarded editing and IPC
+    effect: workspace-write
+    cliCommands:
+      - pcb transaction preview fixtures/editing/replace-board.v1.yaml
+      - pcb edit preview fixtures/editing/guarded-edit-preview.v1.yaml
+      - pcb ipc discover
+    mcpTools:
+      - preview_edit_transaction
+      - apply_edit_transaction
+      - recover_edit_transaction
+      - discover_kicad_ipc
+      - query_kicad_ipc
+      - preview_guarded_edit
+      - apply_guarded_edit
+    safetyControls:
+      - preview
+      - approval
+      - atomic-apply
+      - validation
+      - audit
+      - rollback
+    evidence:
+      - path: docs/engineering/guarded-editing-and-ipc.md
+        purpose: Preview, approve, apply, validate, rollback, and IPC documentation.
+      - path: docs/engineering/revision-diffs-and-audit.md
+        purpose: Semantic diff and audit lineage documentation.
+  - id: quality
+    title: Quality gates
+    effect: read-only
+    cliCommands:
+      - pcb quality fixture-matrix fixtures/quality/kicad-compatibility-matrix.v1.yaml
+      - pcb quality reference-design examples/reference-design/reference-workflow.v1.yaml
+      - pcb quality performance-budgets fixtures/quality/performance-budgets.v1.yaml
+    mcpTools:
+      - validate_quality_fixture_matrix
+      - validate_reference_design_workflow
+      - check_performance_budgets
+    evidence:
+      - path: docs/engineering/quality-gates.md
+        purpose: Fixture, reference, and performance quality gate documentation.
+      - path: fixtures/quality/kicad-compatibility-matrix.v1.yaml
+        purpose: KiCad compatibility fixture matrix.
+  - id: security
+    title: Security hardening
+    effect: read-only
+    cliCommands:
+      - pcb security harden fixtures/security/threat-model.v1.yaml
+    mcpTools:
+      - validate_security_hardening
+    evidence:
+      - path: docs/security/threat-model.md
+        purpose: Security threat model documentation.
+      - path: docs/engineering/security-hardening.md
+        purpose: Security hardening engineering documentation.
+  - id: operations
+    title: Diagnostics and support
+    effect: read-only
+    cliCommands:
+      - pcb ops diagnostics
+    mcpTools:
+      - collect_operations_diagnostics
+    evidence:
+      - path: docs/operations/diagnostics-and-distribution.md
+        purpose: Diagnostics, redaction, and support documentation.
+  - id: distribution
+    title: Distribution release
+    effect: read-only
+    cliCommands:
+      - pcb ops release-plan fixtures/distribution/release-plan.v1.yaml
+    mcpTools:
+      - validate_distribution_release_plan
+    evidence:
+      - path: docs/operations/releasing.md
+        purpose: Release, rollback, and packaging documentation.
+      - path: fixtures/distribution/release-plan.v1.yaml
+        purpose: Distribution release plan fixture.
+  - id: mcp
+    title: MCP capability surface
+    effect: session-state
+    cliCommands:
+      - pcb mcp surface
+      - pcb mcp session inspect fixtures/mcp/session/session.yaml
+    mcpTools:
+      - get_mcp_surface
+      - open_project_session
+      - validate_lifecycle_readiness
+    evidence:
+      - path: docs/engineering/mcp-surface-and-resources.md
+        purpose: MCP tool/resource safety surface documentation.
+      - path: fixtures/mcp/session/session.yaml
+        purpose: Read-only project session fixture.

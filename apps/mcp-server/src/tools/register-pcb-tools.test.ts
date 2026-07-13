@@ -113,6 +113,9 @@ describe('registerPcbTools', () => {
         discover: { schemaVersion: '1.0', instances: [], tokenRedacted: true },
         execute: { schemaVersion: '1.0', operation: 'get-version' },
       }),
+      service({
+        validate: { schemaVersion: '1.0', sourceRevision: 'lifecycle-v1', passed: true },
+      }),
     );
 
     expect([...tools.keys()]).toEqual(
@@ -140,6 +143,7 @@ describe('registerPcbTools', () => {
         'validate_quality_fixture_matrix',
         'validate_reference_design_workflow',
         'check_performance_budgets',
+        'validate_lifecycle_readiness',
         'collect_operations_diagnostics',
         'validate_distribution_release_plan',
         'validate_security_hardening',

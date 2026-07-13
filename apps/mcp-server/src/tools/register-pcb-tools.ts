@@ -38,6 +38,7 @@ import type {
   RevisionDiffService,
   EditTransactionService,
   KicadIpcQueryService,
+  LifecycleReadinessService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -113,6 +114,7 @@ export function registerPcbTools(
   revisionDiffService: RevisionDiffService,
   editTransactionService: EditTransactionService,
   kicadIpcQueryService: KicadIpcQueryService,
+  lifecycleReadinessService: LifecycleReadinessService,
 ): void {
   const server = governedToolServer(targetServer);
   server.registerTool(
@@ -747,6 +749,16 @@ export function registerPcbTools(
       inputSchema: { manifestPath: z.string().min(1) },
     },
     async ({ manifestPath }) => result(await qualityGateService.performanceBudgets(manifestPath)),
+  );
+  server.registerTool(
+    'validate_lifecycle_readiness',
+    {
+      title: 'Validate lifecycle readiness',
+      description:
+        'Validate end-to-end CLI stage coverage, safe MCP operations, evidence paths, reference design completion, documentation, and release matrix readiness.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await lifecycleReadinessService.validate(manifestPath)),
   );
   server.registerTool(
     'collect_operations_diagnostics',

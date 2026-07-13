@@ -44,6 +44,7 @@ import {
   SystemArchitectureService,
   EditTransactionService,
   KicadIpcQueryService,
+  LifecycleReadinessService,
 } from '@pcb/core';
 import {
   FileBundleStore,
@@ -243,6 +244,14 @@ export function createManufacturingJobsetService(): ManufacturingJobsetService {
 export function createQualityGateService(): QualityGateService {
   const workspace = createWorkspace();
   return new QualityGateService(
+    new StructuredDocumentLoader(workspace),
+    new WorkspaceAssetReader(workspace),
+  );
+}
+
+export function createLifecycleReadinessService(): LifecycleReadinessService {
+  const workspace = createWorkspace();
+  return new LifecycleReadinessService(
     new StructuredDocumentLoader(workspace),
     new WorkspaceAssetReader(workspace),
   );

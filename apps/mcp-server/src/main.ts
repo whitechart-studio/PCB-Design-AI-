@@ -35,6 +35,7 @@ import {
   createSystemArchitectureService,
   createEditTransactionService,
   createKicadIpcQueryService,
+  createLifecycleReadinessService,
 } from './composition/create-service.js';
 import { createServer } from './server.js';
 
@@ -72,6 +73,7 @@ const server = createServer(
   createRevisionDiffService(),
   createEditTransactionService(),
   createKicadIpcQueryService(),
+  createLifecycleReadinessService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

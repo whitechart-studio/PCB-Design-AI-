@@ -77,3 +77,5 @@ Component-linked placement metrics and deterministic approval-gated semantic pro
 Versioned MCP tool effects, bounded outputs, progress, project-session manifests, stable resource URIs, and safe binary references are documented in the [governed MCP surface](docs/engineering/mcp-surface-and-resources.md).
 
 Approval-bound file replacement, crash recovery journals, idempotency, and authenticated redacted KiCad IPC are documented in [guarded editing and KiCad IPC](docs/engineering/guarded-editing-and-ipc.md).
+
+End-to-end CLI, MCP, evidence, documentation, reference-design, and release-matrix readiness is validated by `pcb lifecycle readiness fixtures/lifecycle/readiness.v1.yaml` and documented in [lifecycle readiness](docs/engineering/lifecycle-readiness.md).

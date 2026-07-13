@@ -36,6 +36,7 @@ import {
   createWorkspaceService,
   createEditTransactionService,
   createKicadIpcQueryService,
+  createLifecycleReadinessService,
 } from './composition/create-service.js';
 
 const program = createProgram(
@@ -73,6 +74,7 @@ const program = createProgram(
   createRevisionDiffService(),
   createEditTransactionService(),
   createKicadIpcQueryService(),
+  createLifecycleReadinessService(),
 );
 
 program.parseAsync().catch((error: unknown) => {
