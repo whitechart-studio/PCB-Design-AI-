@@ -17,10 +17,55 @@ const manifest: KnowledgeBundleManifest = {
   description: 'Test schematic knowledge bundle.',
   domains: ['power'],
   trustState: 'reviewed',
-  sources: [],
-  components: [],
-  patterns: [],
-  rules: [],
+  sources: [
+    {
+      id: 'source:ti-datasheet',
+      kind: 'datasheet',
+      title: 'TI regulator datasheet',
+      version: 'Rev A',
+      publisher: 'Texas Instruments',
+      documentId: 'SLVS-DEMO',
+      url: 'https://www.ti.com/lit/ds/symlink/demo.pdf',
+      retrievedAt: '2026-07-13T00:00:00.000Z',
+      license: 'TI public documentation',
+      access: 'public',
+      checksum: `sha256:${'b'.repeat(64)}`,
+      trustState: 'reviewed',
+    },
+  ],
+  components: [
+    {
+      id: 'component:tps-demo',
+      name: 'TPS demo buck regulator',
+      manufacturer: 'Texas Instruments',
+      category: 'buck-regulator',
+      sourceIds: ['source:ti-datasheet'],
+      trustState: 'reviewed',
+      maturity: 'equation-aware',
+      pinRoles: {},
+      supportCircuits: [],
+      layoutCautions: [],
+    },
+  ],
+  patterns: [
+    {
+      id: 'pattern:buck-regulator',
+      name: 'Buck regulator',
+      category: 'power-regulator',
+      sourceIds: ['source:ti-datasheet'],
+      trustState: 'reviewed',
+    },
+  ],
+  rules: [
+    {
+      id: 'rule:input-cap-close',
+      name: 'Input capacitor close to VIN',
+      kind: 'layout',
+      sourceIds: ['source:ti-datasheet'],
+      trustState: 'reviewed',
+    },
+  ],
+  changelog: [],
 };
 
 const installed: InstalledKnowledgeBundle = {
@@ -38,12 +83,24 @@ class FakeDocuments implements StructuredDocumentPort {
 
 class FakeStore implements BundleStorePort {
   installed: KnowledgeBundleManifest | undefined;
+  bundles: InstalledKnowledgeBundle[] = [installed];
   install(input: KnowledgeBundleManifest): Promise<InstalledKnowledgeBundle> {
     this.installed = input;
-    return Promise.resolve(installed);
+    const bundle = {
+      ...input,
+      installedAt: '2026-07-13T00:00:00.000Z',
+      manifestHash: `sha256:${(input.version === '1.1.0' ? 'c' : 'a').repeat(64)}`,
+    } as InstalledKnowledgeBundle;
+    this.bundles = [
+      ...this.bundles.filter(
+        (candidate) => candidate.id !== bundle.id || candidate.version !== bundle.version,
+      ),
+      bundle,
+    ];
+    return Promise.resolve(bundle);
   }
   registry(): Promise<KnowledgeBundleRegistry> {
-    return Promise.resolve({ schemaVersion: '1.0', bundles: [installed] });
+    return Promise.resolve({ schemaVersion: '1.0', bundles: this.bundles });
   }
   lock(): Promise<KnowledgeBundleLockfile> {
     return Promise.resolve({
@@ -102,5 +159,117 @@ describe('BundleService', () => {
         domains: ['power'],
       },
     ]);
+  });
+
+  it('lists governed TI-style source records and their citations', async () => {
+    const report = await new BundleService(new FakeDocuments(manifest), new FakeStore()).sources(
+      'bundle:test',
+    );
+    expect(report.sources[0]).toMatchObject({
+      id: 'source:ti-datasheet',
+      publisher: 'Texas Instruments',
+      documentId: 'SLVS-DEMO',
+      contentAddressed: true,
+      citedBy: {
+        components: ['component:tps-demo'],
+        patterns: ['pattern:buck-regulator'],
+        rules: ['rule:input-cap-close'],
+      },
+    });
+  });
+
+  it('diffs non-breaking bundle updates without installing by default', async () => {
+    const updated: KnowledgeBundleManifest = {
+      ...manifest,
+      version: '1.1.0',
+      sources: [{ ...manifest.sources[0]!, version: 'Rev B' }],
+      components: [
+        ...manifest.components,
+        {
+          id: 'component:tps-alt',
+          name: 'TPS alternate buck regulator',
+          sourceIds: ['source:ti-datasheet'],
+          trustState: 'reviewed',
+          maturity: 'equation-aware',
+          pinRoles: {},
+          supportCircuits: [],
+          layoutCautions: [],
+        },
+      ],
+      changelog: [
+        {
+          version: '1.1.0',
+          summary: 'Add alternate regulator metadata.',
+          breaking: false,
+          sourceIds: ['source:ti-datasheet'],
+        },
+      ],
+    };
+    const store = new FakeStore();
+    const report = await new BundleService(new FakeDocuments(updated), store).update('bundle.yaml');
+    expect(report.installed).toBe(false);
+    expect(store.installed).toBeUndefined();
+    expect(report.diff.breaking).toBe(false);
+    expect(report.diff.changes.components).toMatchObject([
+      { id: 'component:tps-alt', status: 'added', breaking: false },
+    ]);
+  });
+
+  it('reports breaking bundle diffs and affected schematic intents', async () => {
+    const updatedInstalled: InstalledKnowledgeBundle = {
+      ...installed,
+      version: '1.1.0',
+      manifestHash: `sha256:${'c'.repeat(64)}`,
+      sources: [{ ...installed.sources[0]!, checksum: `sha256:${'d'.repeat(64)}` }],
+      components: [],
+    };
+    const store = new FakeStore();
+    store.bundles = [installed, updatedInstalled];
+    const service = new BundleService(
+      new FakeDocuments({
+        schemaVersion: '1.0',
+        id: 'intent:demo',
+        components: [{ componentId: 'component:tps-demo' }],
+        supportCircuits: [{ kind: 'buck-regulator' }],
+      }),
+      store,
+    );
+    await expect(service.diff('bundle:test@1.0.0', 'bundle:test@1.1.0')).resolves.toMatchObject({
+      breaking: true,
+      changes: {
+        sources: [{ id: 'source:ti-datasheet', status: 'changed', breaking: true }],
+        components: [{ id: 'component:tps-demo', status: 'removed', breaking: true }],
+      },
+    });
+    await expect(service.impact('bundle:test@1.0.0', 'intent.yaml')).resolves.toMatchObject({
+      affectedComponentIds: ['component:tps-demo'],
+      affectedPatternIds: ['pattern:buck-regulator'],
+      affectedSourceIds: ['source:ti-datasheet'],
+      affectedIntentIds: ['intent:demo'],
+    });
+  });
+
+  it('blocks production-approved bundles with unsupported or missing source evidence', async () => {
+    const service = new BundleService(
+      new FakeDocuments({
+        ...manifest,
+        trustState: 'production-approved',
+        sources: [{ ...manifest.sources[0]!, checksum: undefined }],
+      }),
+      new FakeStore(),
+    );
+    await expect(service.install('bundle.yaml')).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+
+    await expect(
+      new BundleService(
+        new FakeDocuments({
+          ...manifest,
+          components: [{ ...manifest.components[0]!, sourceIds: ['source:missing'] }],
+        }),
+        new FakeStore(),
+      ).install('bundle.yaml'),
+    ).rejects.toMatchObject({ code: 'ENGINEERING_VALIDATION_FAILED' });
   });
 });
