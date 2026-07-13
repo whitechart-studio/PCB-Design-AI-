@@ -21,6 +21,7 @@ import {
   type SchematicWriteService,
   type BoardAnalysisService,
   type ManufacturingExportService,
+  type ManufacturingJobsetService,
   type MechanicalReviewService,
   type PlacementService,
   type ProjectSessionService,
@@ -55,6 +56,7 @@ export function createProgram(
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
+  manufacturingJobsetService: ManufacturingJobsetService,
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
@@ -576,6 +578,30 @@ export function createProgram(
         if (!report.passed) process.exitCode = 5;
       },
     );
+  manufacturing
+    .command('plan-jobset')
+    .description('Validate and preview a deterministic manufacturing jobset')
+    .argument('<jobset>')
+    .action(async (jobset: string) => printJson(await manufacturingJobsetService.plan(jobset)));
+  manufacturing
+    .command('run-jobset')
+    .description('Execute a validated manufacturing jobset and retain partial failures')
+    .argument('<jobset>')
+    .action(async (jobset: string) => {
+      const report = await manufacturingJobsetService.run(jobset);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  manufacturing
+    .command('bundle-release')
+    .description('Create a signed, hash-verified manufacturing release bundle')
+    .argument('<jobset>')
+    .option('--output <path>', 'release output directory overriding the jobset release block')
+    .action(async (jobset: string, options: { output?: string }) => {
+      const release = await manufacturingJobsetService.bundle(jobset, options.output);
+      printJson(release);
+      if (!release.released) process.exitCode = 5;
+    });
   const mechanical = program
     .command('mechanical')
     .description('Create deterministic 3D review artifacts and validate mechanical fit');

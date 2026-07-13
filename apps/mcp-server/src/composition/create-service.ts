@@ -27,6 +27,7 @@ import {
   SchematicPatternService,
   SchematicResolverService,
   ManufacturingExportService,
+  ManufacturingJobsetService,
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
@@ -205,6 +206,20 @@ export function createManufacturingExportService(): ManufacturingExportService {
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
     new KicadManufacturingExporter(new SafeProcessRunner(), workspace),
+  );
+}
+
+export function createManufacturingJobsetService(): ManufacturingJobsetService {
+  const workspace = createWorkspace();
+  return new ManufacturingJobsetService(
+    new StructuredDocumentLoader(workspace),
+    new ManufacturingExportService(
+      new KicadBoardReader(new WorkspaceAssetReader(workspace)),
+      new StructuredDocumentLoader(workspace),
+      new KicadManufacturingExporter(new SafeProcessRunner(), workspace),
+    ),
+    new WorkspaceAssetReader(workspace),
+    new WorkspaceAssetWriter(workspace),
   );
 }
 

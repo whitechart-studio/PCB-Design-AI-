@@ -81,6 +81,7 @@ describe('registerPcbTools', () => {
       service({ run: {} }),
       service({ analyze: {} }),
       service({ export: {} }),
+      service({ plan: {}, run: {}, bundle: {} }),
       service({ review: {} }),
       service({ analyze: {}, propose: {} }),
       service({
@@ -109,6 +110,9 @@ describe('registerPcbTools', () => {
         'read_generated_schematic_artifacts',
         'analyze_component_placement',
         'propose_component_placement',
+        'plan_manufacturing_jobset',
+        'run_manufacturing_jobset',
+        'bundle_manufacturing_release',
       ]),
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();

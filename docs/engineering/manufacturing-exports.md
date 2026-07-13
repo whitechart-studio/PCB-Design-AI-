@@ -14,3 +14,37 @@ pcb manufacturing export board.kicad_pcb \
 ```
 
 The MCP equivalent is `export_manufacturing_package`. It can write only within configured artifact roots and returns the same manifest.
+
+## Jobsets and release bundles
+
+Manufacturing jobsets let an agent execute multiple KiCad export packages from one versioned, deterministic plan. Unknown job kinds are rejected by schema validation; the supported job kind is `manufacturing-export`. Jobs are sorted by ID before planning and execution so repeated runs have stable ordering. Disabled jobs are reported as skipped. Failed jobs are retained in the result and do not hide later job outcomes.
+
+```yaml
+schemaVersion: '1.0'
+name: controller-factory-release
+sourceRevision: abc123
+jobs:
+  - id: main-board
+    kind: manufacturing-export
+    boardPath: boards/controller.kicad_pcb
+    schematicPath: schematics/controller.kicad_sch
+    policyPath: policies/factory.yaml
+    outputDirectory: artifacts/factory/main-board
+release:
+  outputDirectory: releases/controller-factory
+  signing:
+    mode: hash-only
+    signer: pcb-cli
+```
+
+CLI workflow:
+
+```sh
+pcb manufacturing plan-jobset manufacturing-jobset.yaml
+pcb manufacturing run-jobset manufacturing-jobset.yaml
+pcb manufacturing bundle-release manufacturing-jobset.yaml
+```
+
+The MCP equivalents are `plan_manufacturing_jobset`, `run_manufacturing_jobset`, and `bundle_manufacturing_release`.
+
+Release bundling runs the jobset, refuses to publish when any job failed, reloads each export `manifest.json`, verifies the manifest hash, verifies the recorded job result matches the exported manifest, and checks every artifact path exists. Only after those gates pass does it write `release-manifest.json`, `checksums.sha256`, and `signature.txt` into the release directory. The default signer is hash-only and deterministic; the service accepts a signer port so external detached signing can be introduced without changing the CLI contract.
