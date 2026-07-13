@@ -40,6 +40,8 @@ For a native installation, set `KICAD_CLI` when the executable is not on `PATH`.
 
 See [architecture](docs/architecture/overview.md), [Code Review Graph](docs/architecture/code-review-graph.md), [repository layout](docs/architecture/repository-layout.md), [safe process execution](docs/engineering/process-execution.md), [workspace boundaries](docs/security/workspace-boundaries.md), [error contracts](docs/engineering/error-contracts.md), [support policy](docs/engineering/support-policy.md), [definition of done](docs/engineering/definition-of-done.md), [security model](docs/security/threat-model.md), and the [roadmap](docs/roadmap.md).
 
+Start from the [PCB engineering handbook](docs/handbook.md) for installation, lifecycle concepts, command examples, MCP configuration, the agent-first schematic workflow, operations, security, troubleshooting links, and contribution guidance.
+
 Runtime detection and remediation behavior are documented in [KiCad capability discovery](docs/engineering/capability-discovery.md).
 
 Governed source ingestion, evidence requirements, decision provenance, CLI usage, and the read-only MCP boundary are documented in [engineering knowledge and provenance](docs/engineering/knowledge-and-provenance.md).
