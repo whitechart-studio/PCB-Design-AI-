@@ -73,6 +73,12 @@ export class KicadBoardReader implements BoardReaderPort {
           source: source(padId),
         };
       });
+      const models = children(node, 'model').map((model) => ({
+        path: atom(model.items[1]) ?? '',
+        offsetMm: vector3(child(child(model, 'offset'), 'xyz'), { x: 0, y: 0, z: 0 }),
+        scale: vector3(child(child(model, 'scale'), 'xyz'), { x: 1, y: 1, z: 1 }),
+        rotationDeg: vector3(child(child(model, 'rotate'), 'xyz'), { x: 0, y: 0, z: 0 }),
+      }));
       return {
         id: footprintId,
         libraryId: atom(node.items[1]) ?? '',
@@ -81,6 +87,7 @@ export class KicadBoardReader implements BoardReaderPort {
         layer: atom(child(node, 'layer')?.items[1]) ?? '',
         position: mm(placement.x, placement.y),
         rotationDeg: placement.angle,
+        models,
         source: source(footprintId),
         pads,
       };
@@ -382,6 +389,13 @@ function coordinates(value: Expr | undefined) {
   return x === undefined || y === undefined
     ? undefined
     : { x, y, angle: number(list(value)?.items[3]) ?? 0 };
+}
+function vector3(value: Expr | undefined, fallback: { x: number; y: number; z: number }) {
+  return {
+    x: number(list(value)?.items[1]) ?? fallback.x,
+    y: number(list(value)?.items[2]) ?? fallback.y,
+    z: number(list(value)?.items[3]) ?? fallback.z,
+  };
 }
 function transform(
   relative: { x: number; y: number },

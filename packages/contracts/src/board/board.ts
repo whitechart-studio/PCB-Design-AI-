@@ -34,6 +34,16 @@ export const boardReadModelSchema = z.object({
       layer: z.string(),
       position: point,
       rotationDeg: z.number().finite().optional(),
+      models: z
+        .array(
+          z.object({
+            path: z.string(),
+            offsetMm: z.object({ x: z.number(), y: z.number(), z: z.number() }),
+            scale: z.object({ x: z.number(), y: z.number(), z: z.number() }),
+            rotationDeg: z.object({ x: z.number(), y: z.number(), z: z.number() }),
+          }),
+        )
+        .optional(),
       source,
       pads: z.array(
         z.object({

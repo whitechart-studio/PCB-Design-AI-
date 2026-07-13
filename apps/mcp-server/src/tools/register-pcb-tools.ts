@@ -21,6 +21,7 @@ import type {
   SchematicPatternService,
   SchematicResolverService,
   ManufacturingExportService,
+  MechanicalReviewService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -54,6 +55,7 @@ export function registerPcbTools(
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
+  mechanicalReviewService: MechanicalReviewService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -439,5 +441,20 @@ export function registerPcbTools(
           schematicPath,
         ),
       ),
+  );
+  server.registerTool(
+    'review_board_mechanics_3d',
+    {
+      title: 'Review board mechanics and create 3D artifacts',
+      description:
+        'Validate versioned enclosure, body, connector, mounting, keepout, and cable-access constraints, then atomically create controlled KiCad renders and a STEP model inside an approved artifact root.',
+      inputSchema: {
+        boardPath: z.string().min(1),
+        profilePath: z.string().min(1),
+        outputDirectory: z.string().min(1),
+      },
+    },
+    async ({ boardPath, profilePath, outputDirectory }) =>
+      result(await mechanicalReviewService.review(boardPath, profilePath, outputDirectory)),
   );
 }

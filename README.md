@@ -67,3 +67,5 @@ Complete KiCad DRC normalization, manufacturing profiles, release policy, catego
 Read-only routing, power, thermal, EMC, and return-path screening with geometry-linked findings and explicit estimate quality is documented in [PCB signal analysis](docs/engineering/pcb-analysis.md).
 
 Atomic Gerber, drill, documentation, model, BOM, and placement releases with independent validation and deterministic manifests are documented in [manufacturing exports](docs/engineering/manufacturing-exports.md).
+
+Controlled headless renders, normalized model inventory, versioned enclosure inputs, collision evidence, and STEP review are documented in [3D mechanical review](docs/engineering/3d-mechanical-review.md).

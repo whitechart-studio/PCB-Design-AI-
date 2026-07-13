@@ -3,6 +3,7 @@ import {
   KicadCliAdapter,
   KicadLibraryCatalogReader,
   KicadManufacturingExporter,
+  KicadMechanicalArtifactExporter,
   KicadSchematicReader,
   KicadSchematicWriter,
 } from '@pcb/adapter-kicad';
@@ -27,6 +28,7 @@ import {
   SchematicWriteService,
   BoardAnalysisService,
   ManufacturingExportService,
+  MechanicalReviewService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
@@ -205,6 +207,15 @@ export function createManufacturingExportService(): ManufacturingExportService {
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
     new KicadManufacturingExporter(new SafeProcessRunner(), workspace),
+  );
+}
+
+export function createMechanicalReviewService(): MechanicalReviewService {
+  const workspace = createWorkspaceBoundary();
+  return new MechanicalReviewService(
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
+    new StructuredDocumentLoader(workspace),
+    new KicadMechanicalArtifactExporter(new SafeProcessRunner(), workspace),
   );
 }
 

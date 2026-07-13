@@ -1,0 +1,69 @@
+schemaVersion: '1.0'
+name: Controller enclosure review v1
+enclosure:
+  interior:
+    min: { x: 8, y: 8, z: 0 }
+    max: { x: 72, y: 52, z: 15 }
+  wallClearanceMm: 0.5
+  keepoutVolumes:
+    - id: enclosure-boss
+      min: { x: 30, y: 20, z: 0 }
+      max: { x: 35, y: 25, z: 8 }
+  cableAccessVolumes: []
+  mountingHoles:
+    - id: mount-h1
+      xMm: 15
+      yMm: 15
+      diameterMm: 3.2
+      toleranceMm: 0.1
+componentBodies:
+  - reference: H1
+    widthMm: 5
+    depthMm: 5
+    heightMm: 2
+    clearanceMm: 0.25
+    connector: false
+  - reference: TP1
+    widthMm: 3
+    depthMm: 3
+    heightMm: 4
+    clearanceMm: 0.5
+    connector: false
+  - reference: TP2
+    widthMm: 3
+    depthMm: 3
+    heightMm: 4
+    clearanceMm: 0.5
+    connector: false
+requireModels: false
+renders:
+  width: 1200
+  height: 900
+  quality: basic
+  preset: follow_plot_settings
+  views:
+    - id: top
+      side: top
+      background: opaque
+      perspective: false
+      rotate: '0,0,0'
+      zoom: 1
+    - id: bottom
+      side: bottom
+      background: opaque
+      perspective: false
+      rotate: '0,0,0'
+      zoom: 1
+    - id: isometric
+      side: top
+      background: transparent
+      perspective: false
+      rotate: '-45,0,45'
+      zoom: 1
+    - id: detail-test-points
+      side: top
+      background: transparent
+      perspective: false
+      rotate: '-20,0,25'
+      zoom: 2
+      pan: '2,1,0'
