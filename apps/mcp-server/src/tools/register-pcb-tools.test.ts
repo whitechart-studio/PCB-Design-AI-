@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { registerPcbTools } from './register-pcb-tools.js';
+
+type RegisteredTool = {
+  config: { inputSchema?: unknown };
+  handler: (input: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
+};
+
+describe('registerPcbTools', () => {
+  it('exposes agent-safe schematic tools that call core services', async () => {
+    const tools = new Map<string, RegisteredTool>();
+    const server = {
+      registerTool: (
+        name: string,
+        config: RegisteredTool['config'],
+        handler: RegisteredTool['handler'],
+      ) => {
+        tools.set(name, { config, handler });
+      },
+    } as unknown as McpServer;
+    const writeKicad = vi.fn().mockResolvedValue({
+      schemaVersion: '1.0',
+      intentId: 'intent:test',
+      rootPath: 'artifacts/main.kicad_sch',
+      writtenFiles: ['artifacts/main.kicad_sch'],
+      deterministic: true,
+    });
+    const validateGenerated = vi.fn().mockResolvedValue({
+      schemaVersion: '1.0',
+      intentId: 'intent:test',
+      valid: true,
+      artifacts: [],
+    });
+
+    registerPcbTools(
+      server,
+      service({ discoverCapabilities: {} }),
+      service({ catalog: {} }),
+      service({ list: { schemaVersion: '1.0', bundles: [] }, inspect: { id: 'bundle:test' } }),
+      service({ validateSpecification: {}, resolvePolicy: {} }),
+      service({ generate: {} }),
+      service({ validate: {} }),
+      service({ inspect: {}, eligibility: {}, registry: {} }),
+      service({ capabilities: { schemaVersion: '1.0' } }),
+      service({ inspectSymbol: { id: 'symbol:r' } }),
+      service({ validate: { schemaVersion: '1.0', valid: true, findings: [] } }),
+      service({ resolve: { schemaVersion: '1.0', status: 'resolved', references: [] } }),
+      service({ draft: { schemaVersion: '1.0', patternId: 'pull-up' } }),
+      { writeKicad } as never,
+      service({ validate: validateGenerated, readManifest: { schemaVersion: '1.0' } }),
+      service({ inspect: {}, netlist: {}, summary: {} }),
+      service({ run: {} }),
+      service({ rank: {} }),
+      service({ inspect: {}, mechanical: {}, stackup: {} }),
+      service({ synthesize: {} }),
+      service({ run: {} }),
+      service({ analyze: {} }),
+    );
+
+    expect([...tools.keys()]).toEqual(
+      expect.arrayContaining([
+        'list_bundles',
+        'inspect_component_knowledge',
+        'resolve_schematic_reference',
+        'draft_schematic_intent',
+        'validate_schematic_intent',
+        'write_kicad_schematic_preview',
+        'validate_generated_schematic',
+        'read_generated_schematic_artifacts',
+      ]),
+    );
+    expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
+    expect(tools.get('validate_generated_schematic')?.config.inputSchema).toBeDefined();
+
+    await tools.get('write_kicad_schematic_preview')!.handler({
+      intentPath: 'intent.yaml',
+      outputDirectory: 'artifacts/preview',
+    });
+    expect(writeKicad).toHaveBeenCalledWith('intent.yaml', 'artifacts/preview');
+
+    await tools.get('validate_generated_schematic')!.handler({
+      intentPath: 'intent.yaml',
+      schematicPath: 'artifacts/preview/main.kicad_sch',
+      artifactsDirectory: 'artifacts/review',
+    });
+    expect(validateGenerated).toHaveBeenCalledWith(
+      'intent.yaml',
+      'artifacts/preview/main.kicad_sch',
+      'artifacts/review',
+    );
+  });
+});
+
+function service(values: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      typeof value === 'function' ? value : vi.fn().mockResolvedValue(value),
+    ]),
+  ) as never;
+}

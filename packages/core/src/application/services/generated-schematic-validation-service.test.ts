@@ -1,0 +1,285 @@
+import { describe, expect, it } from 'vitest';
+import type { CheckReport, SchematicIntent, SchematicReadModel } from '@pcb/contracts';
+import type { AssetWriterPort } from '../ports/asset-writer-port.js';
+import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
+import { GeneratedSchematicValidationService } from './generated-schematic-validation-service.js';
+import { SchematicService } from './schematic-service.js';
+
+const point = (x: number, y: number) => ({ x, y, unit: 'mm' as const });
+const fingerprint = `sha256:${'a'.repeat(64)}`;
+
+const intent: SchematicIntent = {
+  schemaVersion: '1.0',
+  id: 'intent:generated-validation',
+  title: 'Generated schematic validation',
+  unallocatedRequirementIds: [],
+  sheets: [
+    {
+      id: 'sheet:root',
+      name: 'Root',
+      file: 'main.kicad_sch',
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  components: [
+    {
+      id: 'component:u1',
+      reference: 'U1',
+      value: 'MCU',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:mcu'),
+      footprint: asset('footprint:mcu'),
+      fields: {},
+      pins: [
+        {
+          number: '1',
+          name: 'RST',
+          electricalType: 'input',
+          requiredNetId: 'net:rst',
+          noConnect: false,
+        },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:r1',
+      reference: 'R1',
+      value: '10k',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:r'),
+      footprint: asset('footprint:r'),
+      fields: {},
+      pins: [
+        {
+          number: '2',
+          name: 'B',
+          electricalType: 'passive',
+          requiredNetId: 'net:rst',
+          noConnect: false,
+        },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  nets: [
+    {
+      id: 'net:rst',
+      name: 'RST',
+      domain: 'reset',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  connections: [
+    {
+      id: 'connection:rst',
+      netId: 'net:rst',
+      endpoints: [
+        { componentId: 'component:u1', pinNumber: '1' },
+        { componentId: 'component:r1', pinNumber: '2' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+      rationale: 'RST net must connect MCU reset to the pull-up resistor.',
+    },
+  ],
+  supportCircuits: [],
+  layoutHints: [],
+  approvalGates: [],
+};
+
+describe('GeneratedSchematicValidationService', () => {
+  it('creates a validation manifest and review artifact for matching generated schematics', async () => {
+    const writer = new MemoryWriter();
+    const service = createService(matchingModel(), writer, passedErc());
+    const report = await service.validate('intent.yaml', 'main.kicad_sch', 'artifacts/review');
+
+    expect(report.valid).toBe(true);
+    expect(report.validatedAt).toBe('2026-07-13T00:00:00.000Z');
+    expect(report.checks).toMatchObject({
+      intent: { passed: true, findingCount: 0 },
+      netlist: { passed: true, findingCount: 0 },
+      erc: { status: 'passed', findingCount: 0 },
+    });
+    expect(report.artifacts.map((artifact) => artifact.kind).sort()).toEqual(['manifest', 'svg']);
+    expect(writer.files.get('artifacts/review/schematic-review.svg')).toContain('Status: PASSED');
+    expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
+      '"schematicFingerprint"',
+    );
+  });
+
+  it('fails when generated netlist endpoints differ from intent', async () => {
+    const report = await createService(mismatchedModel(), new MemoryWriter(), passedErc()).validate(
+      'intent.yaml',
+      'main.kicad_sch',
+      'artifacts/review',
+    );
+
+    expect(report.valid).toBe(false);
+    expect(report.checks.netlist).toMatchObject({ passed: false, findingCount: 1 });
+    expect(report.findings.map((finding) => finding.code)).toContain(
+      'SCH_GENERATED_ENDPOINT_MISSING',
+    );
+  });
+
+  it('fails when KiCad ERC reports blocking errors', async () => {
+    const report = await createService(matchingModel(), new MemoryWriter(), failedErc()).validate(
+      'intent.yaml',
+      'main.kicad_sch',
+      'artifacts/review',
+    );
+
+    expect(report.valid).toBe(false);
+    expect(report.checks.erc).toMatchObject({ status: 'failed', findingCount: 1 });
+    expect(report.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'ERC_ERC_UNCONNECTED_INPUT',
+          severity: 'error',
+        }),
+      ]),
+    );
+  });
+});
+
+function createService(model: SchematicReadModel, writer: MemoryWriter, ercReport: CheckReport) {
+  return new GeneratedSchematicValidationService(
+    new FakeDocuments(intent),
+    new SchematicService({ read: () => Promise.resolve(model) }),
+    writer,
+    { runErc: () => Promise.resolve(ercReport) },
+    () => new Date('2026-07-13T00:00:00.000Z'),
+  );
+}
+
+function matchingModel(): SchematicReadModel {
+  return schematicModel(point(30, 10));
+}
+
+function mismatchedModel(): SchematicReadModel {
+  return schematicModel(point(30, 20));
+}
+
+function schematicModel(r1Pin: ReturnType<typeof point>): SchematicReadModel {
+  return {
+    schemaVersion: '1.0',
+    sourcePath: 'main.kicad_sch',
+    sourceHash: fingerprint,
+    kicadVersion: '20250114',
+    sheets: [
+      {
+        id: 'sheet:root',
+        name: 'Root',
+        file: 'main.kicad_sch',
+        source: { path: 'main.kicad_sch', uuid: 'sheet:root' },
+      },
+    ],
+    symbols: [
+      {
+        id: 'u1',
+        reference: 'U1',
+        value: 'MCU',
+        libraryId: 'Device:MCU',
+        position: point(0, 0),
+        source: { path: 'main.kicad_sch', uuid: 'u1' },
+        pins: [
+          {
+            number: '1',
+            name: 'RST',
+            electricalType: 'input',
+            position: point(10, 10),
+          },
+        ],
+      },
+      {
+        id: 'r1',
+        reference: 'R1',
+        value: '10k',
+        libraryId: 'Device:R',
+        position: point(0, 0),
+        source: { path: 'main.kicad_sch', uuid: 'r1' },
+        pins: [
+          {
+            number: '2',
+            name: 'B',
+            electricalType: 'passive',
+            position: r1Pin,
+          },
+        ],
+      },
+    ],
+    wires: [
+      {
+        id: 'wire:rst',
+        points: [point(10, 10), point(30, 10)],
+        source: { path: 'main.kicad_sch', uuid: 'wire:rst' },
+      },
+    ],
+    labels: [
+      {
+        id: 'label:rst',
+        name: 'RST',
+        kind: 'global',
+        position: point(10, 10),
+        source: { path: 'main.kicad_sch', uuid: 'label:rst' },
+      },
+    ],
+    junctions: [],
+    diagnostics: [],
+  };
+}
+
+function passedErc(): CheckReport {
+  return {
+    kind: 'erc',
+    source: 'main.kicad_sch',
+    passed: true,
+    findings: [],
+    generatedAt: '2026-07-13T00:00:00.000Z',
+  };
+}
+
+function failedErc(): CheckReport {
+  return {
+    kind: 'erc',
+    source: 'main.kicad_sch',
+    passed: false,
+    findings: [
+      {
+        id: 'erc:1',
+        code: 'ERC_UNCONNECTED_INPUT',
+        severity: 'error',
+        message: 'Input pin is not driven.',
+      },
+    ],
+    generatedAt: '2026-07-13T00:00:00.000Z',
+  };
+}
+
+function asset(assetId: string) {
+  return {
+    assetId,
+    revision: '1',
+    fingerprint,
+    validationManifestId: `manifest:${assetId}`,
+  };
+}
+
+class FakeDocuments implements StructuredDocumentPort {
+  constructor(private readonly value: unknown) {}
+  load(): Promise<unknown> {
+    return Promise.resolve(this.value);
+  }
+}
+
+class MemoryWriter implements AssetWriterPort {
+  readonly files = new Map<string, string>();
+  writeText(path: string, content: string): Promise<void> {
+    this.files.set(path, content);
+    return Promise.resolve();
+  }
+}

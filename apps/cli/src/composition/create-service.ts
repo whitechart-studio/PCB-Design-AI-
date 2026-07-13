@@ -10,13 +10,16 @@ import {
   ComponentSelectionService,
   BoardService,
   EngineeringErcService,
+  GeneratedSchematicValidationService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
   RequirementsPolicyService,
   RoutingRuleService,
   ManufacturingDrcService,
+  BundleService,
   SchematicIntentService,
+  SchematicDeveloperService,
   SchematicKnowledgeService,
   SchematicPatternService,
   SchematicResolverService,
@@ -27,6 +30,7 @@ import {
   WorkspaceService,
 } from '@pcb/core';
 import {
+  FileBundleStore,
   FileSchematicKnowledgeStore,
   FileKnowledgeStore,
   FileGovernanceStore,
@@ -50,6 +54,14 @@ export function createWorkspaceService(): WorkspaceService {
 export function createKnowledgeService(): KnowledgeService {
   const root = process.env['PCB_KNOWLEDGE_ROOT'] ?? '.pcb/knowledge';
   return new KnowledgeService(new FileKnowledgeStore(createWorkspaceBoundary(), root));
+}
+
+export function createBundleService(): BundleService {
+  const workspace = createWorkspaceBoundary();
+  return new BundleService(
+    new StructuredDocumentLoader(workspace),
+    new FileBundleStore(workspace, process.env['PCB_BUNDLE_ROOT'] ?? '.pcb/bundles'),
+  );
 }
 
 export function createRequirementsPolicyService(): RequirementsPolicyService {
@@ -86,6 +98,10 @@ export function createComponentSelectionService(): ComponentSelectionService {
 export function createSchematicService(): SchematicService {
   const workspace = createWorkspaceBoundary();
   return new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace)));
+}
+
+export function createSchematicDeveloperService(): SchematicDeveloperService {
+  return new SchematicDeveloperService();
 }
 
 export function createSchematicKnowledgeService(): SchematicKnowledgeService {
@@ -128,6 +144,16 @@ export function createSchematicWriteService(): SchematicWriteService {
   return new SchematicWriteService(
     new StructuredDocumentLoader(workspace),
     new KicadSchematicWriter(new WorkspaceAssetWriter(workspace)),
+  );
+}
+
+export function createGeneratedSchematicValidationService(): GeneratedSchematicValidationService {
+  const workspace = createWorkspaceBoundary();
+  return new GeneratedSchematicValidationService(
+    new StructuredDocumentLoader(workspace),
+    new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
+    new WorkspaceAssetWriter(workspace),
+    new PcbService(new KicadCliAdapter(new SafeProcessRunner(), { workspace })),
   );
 }
 
@@ -176,6 +202,7 @@ function createWorkspaceBoundary(): WorkspaceBoundary {
     writeRoots: [
       process.env['PCB_OUTPUT_ROOT'] ?? 'artifacts',
       process.env['PCB_KNOWLEDGE_ROOT'] ?? '.pcb/knowledge',
+      process.env['PCB_BUNDLE_ROOT'] ?? '.pcb/bundles',
       process.env['PCB_GOVERNANCE_ROOT'] ?? '.pcb/governance',
       process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb',
     ],

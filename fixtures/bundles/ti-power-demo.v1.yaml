@@ -1,0 +1,39 @@
+schemaVersion: '1.0'
+id: bundle:ti-power-demo
+name: TI Power Demo Bundle
+version: 2026.07.13
+vendor: Texas Instruments
+description: Minimal governed TI-style power bundle fixture for CLI and lockfile tests.
+domains: [power-regulators, schematic-patterns]
+trustState: reviewed
+createdAt: 2026-07-13T00:00:00.000Z
+sources:
+  - id: source:tps-demo-datasheet
+    kind: datasheet
+    title: TPS demo regulator datasheet
+    version: Rev A
+    url: https://www.ti.com/
+    license: TI public documentation
+    access: public
+    checksum: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    trustState: reviewed
+components:
+  - id: component:tps-demo
+    name: TPS demo buck regulator
+    manufacturer: Texas Instruments
+    category: buck-regulator
+    sourceIds: [source:tps-demo-datasheet]
+    trustState: reviewed
+    maturity: support-circuits
+patterns:
+  - id: pattern:buck-regulator
+    name: Buck regulator
+    category: power-regulator
+    sourceIds: [source:tps-demo-datasheet]
+    trustState: reviewed
+rules:
+  - id: rule:input-cap-close
+    name: Input capacitor near VIN and GND
+    kind: layout
+    sourceIds: [source:tps-demo-datasheet]
+    trustState: reviewed

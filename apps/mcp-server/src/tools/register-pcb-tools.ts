@@ -2,10 +2,12 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
 import type {
+  BundleService,
   ComponentGovernanceService,
   ComponentSelectionService,
   BoardService,
   EngineeringErcService,
+  GeneratedSchematicValidationService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -13,7 +15,13 @@ import type {
   RoutingRuleService,
   ManufacturingDrcService,
   BoardAnalysisService,
+  SchematicDeveloperService,
+  SchematicIntentService,
+  SchematicKnowledgeService,
+  SchematicPatternService,
+  SchematicResolverService,
   SchematicService,
+  SchematicWriteService,
   SystemArchitectureService,
 } from '@pcb/core';
 
@@ -25,10 +33,18 @@ export function registerPcbTools(
   server: McpServer,
   service: PcbService,
   knowledgeService: KnowledgeService,
+  bundleService: BundleService,
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
+  schematicDeveloperService: SchematicDeveloperService,
+  schematicKnowledgeService: SchematicKnowledgeService,
+  schematicIntentService: SchematicIntentService,
+  schematicResolverService: SchematicResolverService,
+  schematicPatternService: SchematicPatternService,
+  schematicWriteService: SchematicWriteService,
+  generatedSchematicValidationService: GeneratedSchematicValidationService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -81,6 +97,24 @@ export function registerPcbTools(
         'Read the governed source and decision catalog. This tool cannot ingest or mutate records.',
     },
     async () => result(await knowledgeService.catalog()),
+  );
+  server.registerTool(
+    'list_bundles',
+    {
+      title: 'List installed knowledge bundles',
+      description:
+        'Read installed schematic knowledge bundles, versions, hashes, domains, and trust states.',
+    },
+    async () => result(await bundleService.list()),
+  );
+  server.registerTool(
+    'inspect_bundle',
+    {
+      title: 'Inspect installed knowledge bundle',
+      description: 'Inspect one installed schematic knowledge bundle by ID.',
+      inputSchema: { bundleId: z.string().min(1) },
+    },
+    async ({ bundleId }) => result(await bundleService.inspect(bundleId)),
   );
   server.registerTool(
     'validate_design_specification',
@@ -164,6 +198,111 @@ export function registerPcbTools(
       inputSchema: { requestPath: z.string().min(1) },
     },
     async ({ requestPath }) => result(await componentSelectionService.rank(requestPath)),
+  );
+  server.registerTool(
+    'get_schematic_developer_capabilities',
+    {
+      title: 'Get schematic developer capabilities',
+      description: 'Return the no-GUI schematic command surface and recommended agent workflow.',
+    },
+    () => result(schematicDeveloperService.capabilities()),
+  );
+  server.registerTool(
+    'inspect_component_knowledge',
+    {
+      title: 'Inspect schematic component knowledge',
+      description: 'Read one ingested schematic symbol record by catalog ID or KiCad library ID.',
+      inputSchema: { symbolId: z.string().min(1) },
+    },
+    async ({ symbolId }) => result(await schematicKnowledgeService.inspectSymbol(symbolId)),
+  );
+  server.registerTool(
+    'resolve_schematic_reference',
+    {
+      title: 'Resolve schematic reference',
+      description:
+        'Resolve an agent connection expression into endpoint and net references from the schematic knowledge base.',
+      inputSchema: { expression: z.string().min(1) },
+    },
+    async ({ expression }) => result(await schematicResolverService.resolve(expression)),
+  );
+  server.registerTool(
+    'draft_schematic_intent',
+    {
+      title: 'Draft schematic intent',
+      description:
+        'Draft SchematicIntent JSON from a supported support-circuit pattern without writing KiCad files.',
+      inputSchema: {
+        pattern: z.string().min(1),
+        target: z.string().min(1),
+        rail: z.string().min(1).optional(),
+        value: z.string().min(1).optional(),
+      },
+    },
+    async (input) =>
+      result(
+        await schematicPatternService.draft({
+          pattern: input.pattern,
+          target: input.target,
+          ...(input.rail ? { rail: input.rail } : {}),
+          ...(input.value ? { value: input.value } : {}),
+        }),
+      ),
+  );
+  server.registerTool(
+    'validate_schematic_intent',
+    {
+      title: 'Validate schematic intent',
+      description: 'Validate workspace-confined SchematicIntent before schematic file generation.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await schematicIntentService.validate(path)),
+  );
+  server.registerTool(
+    'write_kicad_schematic_preview',
+    {
+      title: 'Write KiCad schematic preview',
+      description:
+        'Write deterministic KiCad schematic files from valid intent to an approved output root.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        outputDirectory: z.string().min(1),
+      },
+    },
+    async ({ intentPath, outputDirectory }) =>
+      result(await schematicWriteService.writeKicad(intentPath, outputDirectory)),
+  );
+  server.registerTool(
+    'validate_generated_schematic',
+    {
+      title: 'Validate generated schematic',
+      description:
+        'Gate a generated KiCad schematic against SchematicIntent, ERC, netlist comparison, and review artifacts.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        schematicPath: z.string().min(1),
+        artifactsDirectory: z.string().min(1),
+      },
+    },
+    async ({ intentPath, schematicPath, artifactsDirectory }) =>
+      result(
+        await generatedSchematicValidationService.validate(
+          intentPath,
+          schematicPath,
+          artifactsDirectory,
+        ),
+      ),
+  );
+  server.registerTool(
+    'read_generated_schematic_artifacts',
+    {
+      title: 'Read generated schematic artifacts',
+      description:
+        'Read a generated schematic validation manifest and its review artifact references.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) =>
+      result(await generatedSchematicValidationService.readManifest(manifestPath)),
   );
   server.registerTool(
     'inspect_schematic',
