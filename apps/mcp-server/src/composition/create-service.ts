@@ -10,6 +10,7 @@ import {
   RequirementsPolicyService,
   RoutingRuleService,
   ManufacturingDrcService,
+  BoardAnalysisService,
   SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
@@ -95,6 +96,14 @@ export function createRoutingRuleService(): RoutingRuleService {
 export function createManufacturingDrcService(): ManufacturingDrcService {
   const workspace = createWorkspace();
   return new ManufacturingDrcService(
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
+    new StructuredDocumentLoader(workspace),
+  );
+}
+
+export function createBoardAnalysisService(): BoardAnalysisService {
+  const workspace = createWorkspace();
+  return new BoardAnalysisService(
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
   );
