@@ -139,8 +139,33 @@ export const schematicIntentValidationReportSchema = z.object({
   findings: z.array(schematicIntentFindingSchema),
 });
 
+export const schematicPatternSummarySchema = z.object({
+  id,
+  name: z.string().min(1),
+  description: z.string().min(1),
+  requiredOptions: z.array(z.string().min(1)),
+});
+
+export const schematicPatternDraftResultSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  patternId: id,
+  intent: schematicIntentSchema,
+  validation: schematicIntentValidationReportSchema,
+});
+
+export const schematicWriteResultSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  rootPath: z.string().min(1),
+  writtenFiles: z.array(z.string().min(1)),
+  deterministic: z.boolean(),
+});
+
 export type SchematicIntentEndpoint = z.infer<typeof schematicIntentEndpointSchema>;
 export type SchematicIntentPinBinding = z.infer<typeof schematicIntentPinBindingSchema>;
 export type SchematicIntent = z.infer<typeof schematicIntentSchema>;
 export type SchematicIntentFinding = z.infer<typeof schematicIntentFindingSchema>;
 export type SchematicIntentValidationReport = z.infer<typeof schematicIntentValidationReportSchema>;
+export type SchematicPatternSummary = z.infer<typeof schematicPatternSummarySchema>;
+export type SchematicPatternDraftResult = z.infer<typeof schematicPatternDraftResultSchema>;
+export type SchematicWriteResult = z.infer<typeof schematicWriteResultSchema>;

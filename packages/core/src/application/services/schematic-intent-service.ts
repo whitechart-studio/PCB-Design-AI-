@@ -13,8 +13,8 @@ export class SchematicIntentService {
   constructor(private readonly documents: StructuredDocumentPort) {}
 
   async validate(path: string): Promise<SchematicIntentValidationReport> {
-    const intent = parseIntent(await this.documents.load(path));
-    const findings = validateIntent(intent);
+    const intent = parseSchematicIntent(await this.documents.load(path));
+    const findings = validateSchematicIntent(intent);
     return schematicIntentValidationReportSchema.parse({
       schemaVersion: '1.0',
       intentId: intent.id,
@@ -24,7 +24,7 @@ export class SchematicIntentService {
   }
 }
 
-function parseIntent(input: unknown): SchematicIntent {
+export function parseSchematicIntent(input: unknown): SchematicIntent {
   try {
     return schematicIntentSchema.parse(input);
   } catch (error) {
@@ -39,7 +39,7 @@ function parseIntent(input: unknown): SchematicIntent {
   }
 }
 
-function validateIntent(intent: SchematicIntent): SchematicIntentFinding[] {
+export function validateSchematicIntent(intent: SchematicIntent): SchematicIntentFinding[] {
   const findings: SchematicIntentFinding[] = [];
   const objectIds = [
     ['intent', intent.id],

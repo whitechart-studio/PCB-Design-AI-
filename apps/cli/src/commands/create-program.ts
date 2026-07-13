@@ -13,6 +13,9 @@ import {
   type ManufacturingDrcService,
   type SchematicIntentService,
   type SchematicKnowledgeService,
+  type SchematicPatternService,
+  type SchematicResolverService,
+  type SchematicWriteService,
   type BoardAnalysisService,
   type SchematicService,
   type SystemArchitectureService,
@@ -30,6 +33,9 @@ export function createProgram(
   componentGovernanceService: ComponentGovernanceService,
   schematicKnowledgeService: SchematicKnowledgeService,
   schematicIntentService: SchematicIntentService,
+  schematicResolverService: SchematicResolverService,
+  schematicPatternService: SchematicPatternService,
+  schematicWriteService: SchematicWriteService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -271,6 +277,41 @@ export function createProgram(
     .command('summary')
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
+  schematic
+    .command('resolve')
+    .description('Resolve user connection intent against the schematic knowledge base')
+    .argument('<expression>')
+    .action(async (expression: string) => {
+      const result = await schematicResolverService.resolve(expression);
+      printJson(result);
+      if (result.status !== 'resolved') process.exitCode = 5;
+    });
+  const schematicPatterns = schematic
+    .command('patterns')
+    .description('Discover reusable schematic support-circuit patterns');
+  schematicPatterns.command('list').action(() => printJson(schematicPatternService.list()));
+  schematicPatterns
+    .command('explain')
+    .argument('<pattern>')
+    .action((pattern: string) => printJson(schematicPatternService.explain(pattern)));
+  schematic
+    .command('draft')
+    .description('Draft schematic intent from a reusable support-circuit pattern')
+    .requiredOption('--pattern <pattern>', 'pattern ID such as pull-up')
+    .requiredOption('--target <target>', 'target endpoint such as MCU.EN')
+    .option('--rail <rail>', 'rail net such as 3V3')
+    .option('--value <value>', 'component value such as 10k')
+    .action(async (options: { pattern: string; target: string; rail?: string; value?: string }) =>
+      printJson(await schematicPatternService.draft(options)),
+    );
+  schematic
+    .command('write-kicad')
+    .description('Write deterministic KiCad schematic files from valid schematic intent')
+    .argument('<intent>')
+    .requiredOption('--out <dir>', 'workspace output directory')
+    .action(async (intent: string, options: { out: string }) =>
+      printJson(await schematicWriteService.writeKicad(intent, options.out)),
+    );
   const schematicIntent = schematic
     .command('intent')
     .description('Validate write-side schematic intent before KiCad generation');

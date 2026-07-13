@@ -3,6 +3,7 @@ import {
   KicadCliAdapter,
   KicadLibraryCatalogReader,
   KicadSchematicReader,
+  KicadSchematicWriter,
 } from '@pcb/adapter-kicad';
 import {
   ComponentGovernanceService,
@@ -17,6 +18,9 @@ import {
   ManufacturingDrcService,
   SchematicIntentService,
   SchematicKnowledgeService,
+  SchematicPatternService,
+  SchematicResolverService,
+  SchematicWriteService,
   BoardAnalysisService,
   SchematicService,
   SystemArchitectureService,
@@ -29,6 +33,7 @@ import {
   SafeProcessRunner,
   StructuredDocumentLoader,
   WorkspaceAssetReader,
+  WorkspaceAssetWriter,
   WorkspaceBoundary,
 } from '@pcb/infrastructure';
 
@@ -96,6 +101,34 @@ export function createSchematicKnowledgeService(): SchematicKnowledgeService {
 
 export function createSchematicIntentService(): SchematicIntentService {
   return new SchematicIntentService(new StructuredDocumentLoader(createWorkspaceBoundary()));
+}
+
+export function createSchematicResolverService(): SchematicResolverService {
+  const workspace = createWorkspaceBoundary();
+  return new SchematicResolverService(
+    new FileSchematicKnowledgeStore(
+      workspace,
+      `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
+  );
+}
+
+export function createSchematicPatternService(): SchematicPatternService {
+  const workspace = createWorkspaceBoundary();
+  return new SchematicPatternService(
+    new FileSchematicKnowledgeStore(
+      workspace,
+      `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
+  );
+}
+
+export function createSchematicWriteService(): SchematicWriteService {
+  const workspace = createWorkspaceBoundary();
+  return new SchematicWriteService(
+    new StructuredDocumentLoader(workspace),
+    new KicadSchematicWriter(new WorkspaceAssetWriter(workspace)),
+  );
 }
 
 export function createEngineeringErcService(): EngineeringErcService {
