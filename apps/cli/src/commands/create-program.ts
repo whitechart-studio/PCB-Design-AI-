@@ -398,6 +398,11 @@ export function createProgram(
       }) => printJson(await schematicPatternService.draft(options)),
     );
   schematic
+    .command('preview-kicad')
+    .description('Preview deterministic KiCad schematic generation without writing files')
+    .argument('<intent>')
+    .action(async (intent: string) => printJson(await schematicWriteService.previewKicad(intent)));
+  schematic
     .command('write-kicad')
     .description('Write deterministic KiCad schematic files from valid schematic intent')
     .argument('<intent>')

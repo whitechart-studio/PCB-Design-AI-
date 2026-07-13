@@ -52,6 +52,7 @@ Missing support-circuit intelligence or ambiguous component identity blocks gene
 
 ```bash
 pcb schematic intent validate fixtures/schematic-intent/valid.v1.yaml
+pcb schematic preview-kicad fixtures/schematic-intent/valid.v1.yaml
 pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifacts/generated
 pcb schematic inspect artifacts/generated/main.kicad_sch
 ```
@@ -59,3 +60,11 @@ pcb schematic inspect artifacts/generated/main.kicad_sch
 The writer is intentionally conservative. It emits simple symbol placements, global labels, and
 wire-to-label segments that are easy to parse and diff. Layout aesthetics can improve later, but
 connectivity must remain the authority.
+
+`preview-kicad` returns the sheet hierarchy, component/net/connection counts, and structural
+findings before any file write. `write-kicad` uses the same preview internally and refuses invalid
+intent or unsafe sheet structure before creating files.
+
+Hierarchical intent writes one `.kicad_sch` per sheet. Each parent sheet contains deterministic
+child-sheet declarations for its immediate children, so nested designs remain editable in KiCad and
+parse back through the schematic read model for generated netlist validation.

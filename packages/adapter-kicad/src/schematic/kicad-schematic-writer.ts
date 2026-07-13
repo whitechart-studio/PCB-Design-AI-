@@ -14,7 +14,7 @@ export class KicadSchematicWriter implements SchematicWriterPort {
     const writtenFiles: string[] = [];
     for (const sheet of intent.sheets) {
       const filePath = join(outputDirectory, sheet.file);
-      await this.writer.writeText(filePath, renderSheet(intent, sheet.id, root.id));
+      await this.writer.writeText(filePath, renderSheet(intent, sheet.id));
       writtenFiles.push(filePath);
     }
     return {
@@ -27,7 +27,7 @@ export class KicadSchematicWriter implements SchematicWriterPort {
   }
 }
 
-function renderSheet(intent: SchematicIntent, sheetId: string, rootSheetId: string): string {
+function renderSheet(intent: SchematicIntent, sheetId: string): string {
   const sheet = intent.sheets.find((candidate) => candidate.id === sheetId)!;
   const components = intent.components
     .filter((component) => component.sheetId === sheetId)
@@ -43,13 +43,10 @@ function renderSheet(intent: SchematicIntent, sheetId: string, rootSheetId: stri
     renderComponent(component, placements.get(component.id)!),
   );
   const wiresAndLabels = renderConnections(intent, sheetId, placements);
-  const childSheets =
-    sheetId === rootSheetId
-      ? intent.sheets
-          .filter((candidate) => candidate.parentId === rootSheetId)
-          .sort((left, right) => left.id.localeCompare(right.id))
-          .map((child, index) => renderChildSheet(child, index))
-      : [];
+  const childSheets = intent.sheets
+    .filter((candidate) => candidate.parentId === sheetId)
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((child, index) => renderChildSheet(child, index));
   return `${[
     '(kicad_sch',
     '  (version 20250114)',

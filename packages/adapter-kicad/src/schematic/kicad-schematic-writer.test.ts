@@ -155,4 +155,62 @@ describe('KicadSchematicWriter', () => {
       assets.files.get('out/main.kicad_sch'),
     );
   });
+
+  it('writes nested hierarchical sheets that the reader parses recursively', async () => {
+    const hierarchicalIntent: SchematicIntent = {
+      ...intent,
+      id: 'intent:hierarchical-writer-test',
+      sheets: [
+        {
+          id: 'sheet:root',
+          name: 'Root',
+          file: 'main.kicad_sch',
+          requirementIds: [],
+          evidenceIds: [],
+        },
+        {
+          id: 'sheet:power',
+          name: 'Power',
+          file: 'power.kicad_sch',
+          parentId: 'sheet:root',
+          requirementIds: [],
+          evidenceIds: [],
+        },
+        {
+          id: 'sheet:regulator',
+          name: 'Regulator',
+          file: 'regulator.kicad_sch',
+          parentId: 'sheet:power',
+          requirementIds: [],
+          evidenceIds: [],
+        },
+      ],
+      components: intent.components.map((component) => ({
+        ...component,
+        sheetId: 'sheet:regulator',
+      })),
+    };
+
+    const assets = new MemoryAssets();
+    const result = await new KicadSchematicWriter(assets).write(hierarchicalIntent, 'out');
+    expect(result.writtenFiles.sort()).toEqual([
+      'out/main.kicad_sch',
+      'out/power.kicad_sch',
+      'out/regulator.kicad_sch',
+    ]);
+    expect(assets.files.get('out/main.kicad_sch')).toContain(
+      '(property "Sheetfile" "power.kicad_sch")',
+    );
+    expect(assets.files.get('out/power.kicad_sch')).toContain(
+      '(property "Sheetfile" "regulator.kicad_sch")',
+    );
+
+    const service = new SchematicService(new KicadSchematicReader(assets));
+    const model = await service.inspect('out/main.kicad_sch');
+    expect(model.sheets.map((sheet) => sheet.name)).toEqual(
+      expect.arrayContaining(['Power', 'Regulator']),
+    );
+    const netlist = await service.netlist('out/main.kicad_sch');
+    expect(netlist.nets.find((net) => net.name === 'RST')?.endpoints).toHaveLength(2);
+  });
 });

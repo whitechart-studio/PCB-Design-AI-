@@ -10,6 +10,7 @@ describe('SchematicDeveloperService', () => {
         'pcb bundle install <manifest>',
         'pcb kb inspect-intelligence <symbol>',
         'pcb schematic intent validate <intent>',
+        'pcb schematic preview-kicad <intent>',
         'pcb schematic write-kicad <intent> --out <dir>',
         'pcb schematic validate-generated <intent> <schematic>',
         'pcb schematic artifacts <validation-manifest>',
