@@ -23,6 +23,7 @@ import {
   type ManufacturingExportService,
   type ManufacturingJobsetService,
   type MechanicalReviewService,
+  type OperationsService,
   type PlacementService,
   type ProjectSessionService,
   type QualityGateService,
@@ -59,6 +60,7 @@ export function createProgram(
   manufacturingExportService: ManufacturingExportService,
   manufacturingJobsetService: ManufacturingJobsetService,
   mechanicalReviewService: MechanicalReviewService,
+  operationsService: OperationsService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
   qualityGateService: QualityGateService,
@@ -656,6 +658,38 @@ export function createProgram(
     .argument('<manifest>')
     .action(async (manifest: string) => {
       const report = await qualityGateService.performanceBudgets(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  const ops = program
+    .command('ops')
+    .description('Run redacted diagnostics and distribution release readiness checks');
+  ops
+    .command('diagnostics')
+    .description('Return protocol-clean diagnostics with secret and path redaction')
+    .option('--correlation-id <id>', 'correlation ID for logs and traces')
+    .option('--env <keys>', 'comma-separated environment keys to report in redacted form')
+    .action(async (options: { correlationId?: string; env?: string }) =>
+      printJson(
+        await operationsService.diagnostics({
+          ...(options.correlationId ? { correlationId: options.correlationId } : {}),
+          ...(options.env
+            ? {
+                environmentKeys: options.env
+                  .split(',')
+                  .map((item) => item.trim())
+                  .filter(Boolean),
+              }
+            : {}),
+        }),
+      ),
+    );
+  ops
+    .command('release-plan')
+    .description('Validate reproducible package, SBOM, provenance, smoke, and rollback evidence')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await operationsService.releasePlan(manifest);
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });

@@ -83,6 +83,10 @@ describe('registerPcbTools', () => {
       service({ export: {} }),
       service({ plan: {}, run: {}, bundle: {} }),
       service({ review: {} }),
+      service({
+        diagnostics: { schemaVersion: '1.0', correlationId: 'test' },
+        releasePlan: { schemaVersion: '1.0', releaseId: 'test', passed: true },
+      }),
       service({ analyze: {}, propose: {} }),
       service({
         surface: { schemaVersion: '1.0' },
@@ -121,6 +125,8 @@ describe('registerPcbTools', () => {
         'validate_quality_fixture_matrix',
         'validate_reference_design_workflow',
         'check_performance_budgets',
+        'collect_operations_diagnostics',
+        'validate_distribution_release_plan',
       ]),
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
