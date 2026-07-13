@@ -1,10 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { MCP_MAX_TEXT_BYTES, mcpToolSurface } from '@pcb/contracts';
 import { registerPcbTools } from './register-pcb-tools.js';
 
 type RegisteredTool = {
-  config: { inputSchema?: unknown };
-  handler: (input: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
+  config: {
+    inputSchema?: unknown;
+    description?: string;
+    annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean };
+  };
+  handler: (
+    input: Record<string, unknown>,
+    extra?: {
+      _meta?: { progressToken?: string | number };
+      sendNotification: (notification: unknown) => Promise<void>;
+    },
+  ) => Promise<{ content: Array<{ text: string }> }>;
 };
 
 describe('registerPcbTools', () => {
@@ -35,7 +46,10 @@ describe('registerPcbTools', () => {
 
     registerPcbTools(
       server,
-      service({ discoverCapabilities: {} }),
+      service({
+        discoverCapabilities: {},
+        inspectProject: { data: 'x'.repeat(MCP_MAX_TEXT_BYTES) },
+      }),
       service({ catalog: {} }),
       service({
         list: { schemaVersion: '1.0', bundles: [] },
@@ -69,6 +83,10 @@ describe('registerPcbTools', () => {
       service({ export: {} }),
       service({ review: {} }),
       service({ analyze: {}, propose: {} }),
+      service({
+        surface: { schemaVersion: '1.0' },
+        open: { schemaVersion: '1.0', sessionId: 'test' },
+      }),
     );
 
     expect([...tools.keys()]).toEqual(
@@ -92,12 +110,44 @@ describe('registerPcbTools', () => {
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
     expect(tools.get('validate_generated_schematic')?.config.inputSchema).toBeDefined();
+    expect([...tools.keys()].sort()).toEqual(mcpToolSurface.map((item) => item.name).sort());
+    for (const descriptor of mcpToolSurface) {
+      const config = tools.get(descriptor.name)?.config;
+      expect(config?.description).toContain(descriptor.description);
+      expect(config?.annotations).toMatchObject({
+        readOnlyHint: descriptor.effect === 'read-only',
+        destructiveHint: false,
+        openWorldHint: false,
+      });
+    }
 
-    await tools.get('write_kicad_schematic_preview')!.handler({
-      intentPath: 'intent.yaml',
-      outputDirectory: 'artifacts/preview',
-    });
+    const sendNotification = vi.fn().mockResolvedValue(undefined);
+    await tools.get('write_kicad_schematic_preview')!.handler(
+      {
+        intentPath: 'intent.yaml',
+        outputDirectory: 'artifacts/preview',
+      },
+      { _meta: { progressToken: 'write-1' }, sendNotification },
+    );
     expect(writeKicad).toHaveBeenCalledWith('intent.yaml', 'artifacts/preview');
+    expect(sendNotification).toHaveBeenNthCalledWith(1, {
+      method: 'notifications/progress',
+      params: {
+        progressToken: 'write-1',
+        progress: 0,
+        total: 1,
+        message: 'Operation started',
+      },
+    });
+    expect(sendNotification).toHaveBeenNthCalledWith(2, {
+      method: 'notifications/progress',
+      params: {
+        progressToken: 'write-1',
+        progress: 1,
+        total: 1,
+        message: 'Operation completed',
+      },
+    });
 
     await tools.get('validate_generated_schematic')!.handler({
       intentPath: 'intent.yaml',
@@ -109,6 +159,11 @@ describe('registerPcbTools', () => {
       'artifacts/preview/main.kicad_sch',
       'artifacts/review',
     );
+    await expect(
+      tools.get('inspect_project')!.handler({ path: 'large.kicad_pro' }),
+    ).rejects.toMatchObject({
+      code: 'OUTPUT_LIMIT_EXCEEDED',
+    });
   });
 });
 

@@ -23,6 +23,7 @@ import {
   type ManufacturingExportService,
   type MechanicalReviewService,
   type PlacementService,
+  type ProjectSessionService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -55,6 +56,7 @@ export function createProgram(
   manufacturingExportService: ManufacturingExportService,
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
+  projectSessionService: ProjectSessionService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -547,6 +549,17 @@ export function createProgram(
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });
+  const mcp = program.command('mcp').description('Inspect the governed MCP capability surface');
+  mcp
+    .command('surface')
+    .description('Return tool effects, output bounds, transport policy, and resource template')
+    .action(() => printJson(projectSessionService.surface()));
+  mcp
+    .command('session')
+    .description('Validate a project resource session')
+    .command('inspect')
+    .argument('<manifest>')
+    .action(async (manifest: string) => printJson(await projectSessionService.open(manifest)));
   return program;
 }
 

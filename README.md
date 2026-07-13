@@ -71,3 +71,5 @@ Atomic Gerber, drill, documentation, model, BOM, and placement releases with ind
 Controlled headless renders, normalized model inventory, versioned enclosure inputs, collision evidence, and STEP review are documented in [3D mechanical review](docs/engineering/3d-mechanical-review.md).
 
 Component-linked placement metrics and deterministic approval-gated semantic proposals are documented in [placement review](docs/engineering/placement-review.md).
+
+Versioned MCP tool effects, bounded outputs, progress, project-session manifests, stable resource URIs, and safe binary references are documented in the [governed MCP surface](docs/engineering/mcp-surface-and-resources.md).

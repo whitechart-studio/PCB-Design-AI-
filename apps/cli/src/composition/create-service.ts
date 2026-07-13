@@ -30,6 +30,7 @@ import {
   ManufacturingExportService,
   MechanicalReviewService,
   PlacementService,
+  ProjectSessionService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
@@ -44,6 +45,7 @@ import {
   WorkspaceAssetReader,
   WorkspaceAssetWriter,
   WorkspaceBoundary,
+  WorkspaceResourceReader,
 } from '@pcb/infrastructure';
 
 export function createPcbService(): PcbService {
@@ -225,6 +227,14 @@ export function createPlacementService(): PlacementService {
   return new PlacementService(
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
+  );
+}
+
+export function createProjectSessionService(): ProjectSessionService {
+  const workspace = createWorkspaceBoundary();
+  return new ProjectSessionService(
+    new StructuredDocumentLoader(workspace),
+    new WorkspaceResourceReader(workspace),
   );
 }
 

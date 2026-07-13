@@ -23,3 +23,4 @@ export * from './board/signal-analysis.js';
 export * from './board/placement.js';
 export * from './manufacturing/export.js';
 export * from './mechanical/review.js';
+export * from './mcp/surface.js';

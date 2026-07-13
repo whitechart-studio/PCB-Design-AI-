@@ -1,0 +1,25 @@
+schemaVersion: '1.0'
+sessionId: controller-review
+project: controller-fixture
+sourceRevision: fixture-rev-1
+resources:
+  - id: overview
+    kind: summary
+    title: Controller project summary
+    path: fixtures/mcp/session/project-summary.json
+    mimeType: application/json
+    media: text
+    sha256: sha256:fcb6599dcd21b22b3c754ba0dd9e358a94c57cfd58cb7ebfe2cd5ff7b7bcb22d
+    bytes: 125
+    sourceRevision: fixture-rev-1
+    toolVersion: pcb-cli-0.1.0
+  - id: board-step
+    kind: release
+    title: Controller STEP reference
+    path: fixtures/kicad/9.0/library-good/regulator.step
+    mimeType: model/step
+    media: binary
+    sha256: sha256:3f6973df45d4d021192cc3427a1999d03e3ca42fe59f50fe1606ad13d23cd252
+    bytes: 58
+    sourceRevision: fixture-rev-1
+    toolVersion: kicad-cli-9.0.7

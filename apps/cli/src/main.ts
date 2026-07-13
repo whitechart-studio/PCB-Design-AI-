@@ -24,6 +24,7 @@ import {
   createManufacturingExportService,
   createMechanicalReviewService,
   createPlacementService,
+  createProjectSessionService,
   createSchematicService,
   createSystemArchitectureService,
   createWorkspaceService,
@@ -55,6 +56,7 @@ const program = createProgram(
   createManufacturingExportService(),
   createMechanicalReviewService(),
   createPlacementService(),
+  createProjectSessionService(),
 );
 
 program.parseAsync().catch((error: unknown) => {
