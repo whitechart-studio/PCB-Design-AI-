@@ -1,0 +1,86 @@
+schemaVersion: '1.0'
+id: bundle:ti-power-demo
+name: TI Power Demo Bundle
+version: 2026.08.01
+vendor: Texas Instruments
+description: Updated governed TI-style power bundle fixture for diff and impact tests.
+domains: [power-regulators, schematic-patterns]
+trustState: reviewed
+createdAt: 2026-08-01T00:00:00.000Z
+sources:
+  - id: source:tps-demo-datasheet
+    kind: datasheet
+    title: TPS demo regulator datasheet
+    version: Rev B
+    publisher: Texas Instruments
+    documentId: SLVS-DEMO
+    url: https://www.ti.com/
+    localPath: fixtures/vendor/ti/tps-demo-datasheet-rev-b.pdf
+    retrievedAt: 2026-08-01T00:00:00.000Z
+    license: TI public documentation
+    access: public
+    checksum: sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    trustState: reviewed
+  - id: source:tps-demo-evm-guide
+    kind: evm-guide
+    title: TPS demo EVM guide
+    version: Rev A
+    publisher: Texas Instruments
+    documentId: SLVU-DEMO
+    url: https://www.ti.com/
+    localPath: fixtures/vendor/ti/tps-demo-evm-guide.pdf
+    retrievedAt: 2026-07-13T00:00:00.000Z
+    license: TI public documentation
+    access: public
+    checksum: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    trustState: reviewed
+components:
+  - id: component:tps-demo
+    name: TPS demo buck regulator
+    manufacturer: Texas Instruments
+    category: buck-regulator
+    sourceIds: [source:tps-demo-datasheet]
+    trustState: reviewed
+    maturity: equation-aware
+    pinRoles:
+      vin: [VIN]
+      ground: [GND, PGND]
+      switch: [SW, PH]
+      feedback: [FB]
+      enable: [EN]
+      bootstrap: [BOOT]
+    supportCircuits:
+      - kind: buck-regulator
+        sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
+        requiredPinRoles: [vin, ground, switch, feedback]
+        optionalPinRoles: [enable, bootstrap, power-good]
+    layoutCautions:
+      - objectRole: input-capacitor
+        severity: warning
+        message: Place input capacitor close to VIN and GND to minimize the hot loop.
+        sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
+  - id: component:tps-demo-alt
+    name: TPS demo alternate buck regulator
+    manufacturer: Texas Instruments
+    category: buck-regulator
+    sourceIds: [source:tps-demo-datasheet]
+    trustState: reviewed
+    maturity: pin-roles
+patterns:
+  - id: pattern:buck-regulator
+    name: Buck regulator
+    category: power-regulator
+    sourceIds: [source:tps-demo-datasheet]
+    trustState: reviewed
+rules:
+  - id: rule:input-cap-close
+    name: Input capacitor near VIN and GND
+    kind: layout
+    sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
+    trustState: reviewed
+changelog:
+  - version: 2026.08.01
+    date: 2026-08-01T00:00:00.000Z
+    summary: Refresh datasheet evidence and add alternate regulator metadata.
+    breaking: false
+    sourceIds: [source:tps-demo-datasheet]

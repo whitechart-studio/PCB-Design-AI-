@@ -12,10 +12,27 @@ sources:
     kind: datasheet
     title: TPS demo regulator datasheet
     version: Rev A
+    publisher: Texas Instruments
+    documentId: SLVS-DEMO
     url: https://www.ti.com/
+    localPath: fixtures/vendor/ti/tps-demo-datasheet.pdf
+    retrievedAt: 2026-07-13T00:00:00.000Z
     license: TI public documentation
     access: public
     checksum: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    trustState: reviewed
+  - id: source:tps-demo-evm-guide
+    kind: evm-guide
+    title: TPS demo EVM guide
+    version: Rev A
+    publisher: Texas Instruments
+    documentId: SLVU-DEMO
+    url: https://www.ti.com/
+    localPath: fixtures/vendor/ti/tps-demo-evm-guide.pdf
+    retrievedAt: 2026-07-13T00:00:00.000Z
+    license: TI public documentation
+    access: public
+    checksum: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     trustState: reviewed
 components:
   - id: component:tps-demo
@@ -34,14 +51,14 @@ components:
       bootstrap: [BOOT]
     supportCircuits:
       - kind: buck-regulator
-        sourceIds: [source:tps-demo-datasheet]
+        sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
         requiredPinRoles: [vin, ground, switch, feedback]
         optionalPinRoles: [enable, bootstrap, power-good]
     layoutCautions:
       - objectRole: input-capacitor
         severity: warning
         message: Place input capacitor close to VIN and GND to minimize the hot loop.
-        sourceIds: [source:tps-demo-datasheet]
+        sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
 patterns:
   - id: pattern:buck-regulator
     name: Buck regulator
@@ -54,3 +71,9 @@ rules:
     kind: layout
     sourceIds: [source:tps-demo-datasheet]
     trustState: reviewed
+changelog:
+  - version: 2026.07.13
+    date: 2026-07-13T00:00:00.000Z
+    summary: Initial governed TI demo bundle with datasheet and EVM guide citations.
+    breaking: false
+    sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]

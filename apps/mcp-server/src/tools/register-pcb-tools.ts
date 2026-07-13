@@ -163,6 +163,46 @@ export function registerPcbTools(
     async ({ bundleId }) => result(await bundleService.inspect(bundleId)),
   );
   server.registerTool(
+    'list_bundle_sources',
+    {
+      title: 'List bundle source citations',
+      description:
+        'Return governed source records, content-addressing status, and component/pattern/rule citations for an installed bundle.',
+      inputSchema: { bundleId: z.string().min(1) },
+    },
+    async ({ bundleId }) => result(await bundleService.sources(bundleId)),
+  );
+  server.registerTool(
+    'diff_bundles',
+    {
+      title: 'Diff installed bundle versions',
+      description:
+        'Compare two installed bundle refs and report added, removed, changed, and breaking source/component/pattern/rule changes.',
+      inputSchema: { oldRef: z.string().min(1), newRef: z.string().min(1) },
+    },
+    async ({ oldRef, newRef }) => result(await bundleService.diff(oldRef, newRef)),
+  );
+  server.registerTool(
+    'update_bundle',
+    {
+      title: 'Preview or approve a bundle update',
+      description:
+        'Load a local bundle manifest, produce a diff against the installed version, and install only when approve is true.',
+      inputSchema: { manifestPath: z.string().min(1), approve: z.boolean().default(false) },
+    },
+    async ({ manifestPath, approve }) => result(await bundleService.update(manifestPath, approve)),
+  );
+  server.registerTool(
+    'analyze_bundle_impact',
+    {
+      title: 'Analyze bundle update impact',
+      description:
+        'Report which component IDs, pattern IDs, source IDs, and schematic intents are affected by an installed bundle.',
+      inputSchema: { bundleId: z.string().min(1), projectPath: z.string().min(1).optional() },
+    },
+    async ({ bundleId, projectPath }) => result(await bundleService.impact(bundleId, projectPath)),
+  );
+  server.registerTool(
     'validate_design_specification',
     {
       title: 'Validate PCB design specification',

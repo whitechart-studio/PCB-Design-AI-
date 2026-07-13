@@ -20,6 +20,7 @@ const manifest: KnowledgeBundleManifest = {
   components: [],
   patterns: [],
   rules: [],
+  changelog: [],
 };
 
 describe('FileBundleStore', () => {

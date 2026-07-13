@@ -21,8 +21,26 @@ state and project policy.
 pcb bundle install fixtures/bundles/ti-power-demo.v1.yaml
 pcb bundle list
 pcb bundle inspect bundle:ti-power-demo
+pcb bundle sources bundle:ti-power-demo
+pcb bundle update fixtures/bundles/ti-power-demo.v2.yaml
+pcb bundle update fixtures/bundles/ti-power-demo.v2.yaml --approve
+pcb bundle diff bundle:ti-power-demo@2026.07.13 bundle:ti-power-demo@2026.08.01
+pcb bundle impact bundle:ti-power-demo@2026.08.01 --project fixtures/schematic-intent/valid.v1.yaml
 pcb bundle lock
 ```
 
 The lockfile pins installed bundle IDs, versions, trust states, domains, and manifest hashes. Future
-bundle update/diff work should never mutate a project's lockfile silently.
+bundle update/diff work must never mutate a project's lockfile silently.
+
+## TI source provenance
+
+TI power bundles use ordinary bundle source records with vendor-specific metadata: `publisher`,
+`documentId`, `url`, optional `localPath`, retrieval time, license/access, trust state, and a
+`sha256:` checksum. Component, pattern, rule, layout, support-circuit, and changelog claims cite
+source IDs. Production-approved bundles fail closed when cited sources are missing or not
+content-addressed.
+
+`pcb bundle sources` shows each governed source and the components, patterns, and rules citing it.
+`pcb bundle update` previews a diff by default; `--approve` is required before the update is
+installed. `pcb bundle impact` scans an intent or project manifest for affected component IDs,
+pattern IDs, source IDs, and schematic intent IDs.
