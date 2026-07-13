@@ -69,3 +69,5 @@ Read-only routing, power, thermal, EMC, and return-path screening with geometry-
 Atomic Gerber, drill, documentation, model, BOM, and placement releases with independent validation and deterministic manifests are documented in [manufacturing exports](docs/engineering/manufacturing-exports.md).
 
 Controlled headless renders, normalized model inventory, versioned enclosure inputs, collision evidence, and STEP review are documented in [3D mechanical review](docs/engineering/3d-mechanical-review.md).
+
+Component-linked placement metrics and deterministic approval-gated semantic proposals are documented in [placement review](docs/engineering/placement-review.md).

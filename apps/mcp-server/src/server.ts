@@ -20,6 +20,7 @@ import type {
   SchematicResolverService,
   ManufacturingExportService,
   MechanicalReviewService,
+  PlacementService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -50,6 +51,7 @@ export function createServer(
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
   mechanicalReviewService: MechanicalReviewService,
+  placementService: PlacementService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -77,6 +79,7 @@ export function createServer(
     boardAnalysisService,
     manufacturingExportService,
     mechanicalReviewService,
+    placementService,
   );
   return server;
 }

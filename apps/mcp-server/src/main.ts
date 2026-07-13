@@ -22,6 +22,7 @@ import {
   createSchematicResolverService,
   createManufacturingExportService,
   createMechanicalReviewService,
+  createPlacementService,
   createSchematicService,
   createSchematicWriteService,
   createSystemArchitectureService,
@@ -52,6 +53,7 @@ const server = createServer(
   createBoardAnalysisService(),
   createManufacturingExportService(),
   createMechanicalReviewService(),
+  createPlacementService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

@@ -22,6 +22,7 @@ import type {
   SchematicResolverService,
   ManufacturingExportService,
   MechanicalReviewService,
+  PlacementService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -56,6 +57,7 @@ export function registerPcbTools(
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
   mechanicalReviewService: MechanicalReviewService,
+  placementService: PlacementService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -482,5 +484,27 @@ export function registerPcbTools(
     },
     async ({ boardPath, profilePath, outputDirectory }) =>
       result(await mechanicalReviewService.review(boardPath, profilePath, outputDirectory)),
+  );
+  server.registerTool(
+    'analyze_component_placement',
+    {
+      title: 'Analyze component placement quality',
+      description:
+        'Read-only component-linked analysis of grouping, flow, decoupling, connector access, orientation, envelope clearance, rework, thermal, height, and noise isolation.',
+      inputSchema: { boardPath: z.string().min(1), profilePath: z.string().min(1) },
+    },
+    async ({ boardPath, profilePath }) =>
+      result(await placementService.analyze(boardPath, profilePath)),
+  );
+  server.registerTool(
+    'propose_component_placement',
+    {
+      title: 'Create a guarded component placement proposal',
+      description:
+        'Create a deterministic read-only semantic placement proposal with fixed-constraint enforcement, collision checks, rationale, confidence, and explicit approval requirement. This tool cannot apply changes.',
+      inputSchema: { boardPath: z.string().min(1), profilePath: z.string().min(1) },
+    },
+    async ({ boardPath, profilePath }) =>
+      result(await placementService.propose(boardPath, profilePath)),
   );
 }
