@@ -8,3 +8,5 @@ export * from './board/kicad-board-reader.js';
 export * from './library/kicad-library-catalog-reader.js';
 export * from './ipc/kicad-ipc-adapter.js';
 export * from './ipc/kicad-ipc-query-adapter.js';
+export * from './ipc/kicad-ipc-bridge-transport.js';
+export * from './ipc/production-kicad-ipc-adapter.js';

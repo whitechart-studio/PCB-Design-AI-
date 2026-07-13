@@ -6,3 +6,5 @@ coverage/
 .DS_Store
 artifacts/
 *.log
+__pycache__/
+*.py[cod]

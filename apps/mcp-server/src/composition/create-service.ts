@@ -1,12 +1,13 @@
 import {
   KicadBoardReader,
   KicadCliAdapter,
-  KicadIpcAdapter,
+  ProductionKicadIpcAdapter,
   KicadLibraryCatalogReader,
   KicadManufacturingExporter,
   KicadMechanicalArtifactExporter,
   KicadIpcQueryAdapter,
   ProcessKicadIpcTransport,
+  ProcessKicadIpcBridgeTransport,
   KicadSchematicReader,
   KicadSchematicWriter,
 } from '@pcb/adapter-kicad';
@@ -174,7 +175,12 @@ export function createGeneratedSchematicValidationService(): GeneratedSchematicV
 export function createGuardedEditService(): GuardedEditService {
   return new GuardedEditService(
     new StructuredDocumentLoader(createWorkspace()),
-    new KicadIpcAdapter(),
+    new ProductionKicadIpcAdapter(
+      new ProcessKicadIpcBridgeTransport(
+        new SafeProcessRunner(),
+        process.env['KICAD_IPC_HELPER'] ?? 'pcb-kicad-ipc-bridge',
+      ),
+    ),
   );
 }
 
