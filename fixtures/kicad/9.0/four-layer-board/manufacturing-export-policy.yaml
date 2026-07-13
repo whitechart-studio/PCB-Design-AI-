@@ -1,0 +1,38 @@
+schemaVersion: '1.0'
+name: Industrial fabrication and assembly release
+requiredArtifacts:
+  - gerber
+  - drill
+  - fabrication-pdf
+  - assembly-svg
+  - step
+  - bom
+  - placement
+  - stackup-notes
+  - impedance-notes
+  - test-points
+gerber:
+  layers: [F.Cu, B.Cu, F.Mask, B.Mask, F.SilkS, B.SilkS, Edge.Cuts]
+  useProtelExtensions: true
+drill:
+  units: mm
+  zeroSuppression: decimal
+placement:
+  rotationConvention: counter-clockwise-degrees-viewed-from-top
+procurement:
+  - reference: H1
+    manufacturer: Würth Elektronik
+    manufacturerPartNumber: 9774025151R
+    dnp: false
+    variants: [production]
+  - reference: TP1
+    manufacturer: Keystone Electronics
+    manufacturerPartNumber: '5015'
+    dnp: false
+    variants: [production, debug]
+  - reference: TP2
+    manufacturer: Keystone Electronics
+    manufacturerPartNumber: '5015'
+    dnp: false
+    variants: [production, debug]
+failOnMissingProcurement: true

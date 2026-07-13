@@ -17,6 +17,7 @@ import {
   type SchematicResolverService,
   type SchematicWriteService,
   type BoardAnalysisService,
+  type ManufacturingExportService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -43,6 +44,7 @@ export function createProgram(
   routingRuleService: RoutingRuleService,
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
+  manufacturingExportService: ManufacturingExportService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -370,6 +372,30 @@ export function createProgram(
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });
+  const manufacturing = program
+    .command('manufacturing')
+    .description('Create verified, source-traceable manufacturing artifacts');
+  manufacturing
+    .command('export')
+    .argument('<board>')
+    .requiredOption('--policy <path>', 'manufacturing export policy JSON/YAML')
+    .requiredOption('--output <path>', 'approved artifact output directory')
+    .option('--schematic <path>', 'schematic source for required documentation')
+    .action(
+      async (
+        boardPath: string,
+        options: { policy: string; output: string; schematic?: string },
+      ) => {
+        const report = await manufacturingExportService.export(
+          boardPath,
+          options.policy,
+          options.output,
+          options.schematic,
+        );
+        printJson(report);
+        if (!report.passed) process.exitCode = 5;
+      },
+    );
   return program;
 }
 

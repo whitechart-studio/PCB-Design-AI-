@@ -80,6 +80,7 @@ export class KicadBoardReader implements BoardReaderPort {
         value: properties.get('Value') ?? '',
         layer: atom(child(node, 'layer')?.items[1]) ?? '',
         position: mm(placement.x, placement.y),
+        rotationDeg: placement.angle,
         source: source(footprintId),
         pads,
       };

@@ -13,6 +13,7 @@ import {
   createRoutingRuleService,
   createManufacturingDrcService,
   createBoardAnalysisService,
+  createManufacturingExportService,
   createSchematicService,
   createSystemArchitectureService,
 } from './composition/create-service.js';
@@ -32,6 +33,7 @@ const server = createServer(
   createRoutingRuleService(),
   createManufacturingDrcService(),
   createBoardAnalysisService(),
+  createManufacturingExportService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

@@ -16,6 +16,8 @@ export * from './application/services/board-service.js';
 export * from './application/services/routing-rule-service.js';
 export * from './application/services/manufacturing-drc-service.js';
 export * from './application/services/board-analysis-service.js';
+export * from './application/services/manufacturing-export-service.js';
+export type * from './application/ports/manufacturing-exporter-port.js';
 export type * from './application/ports/schematic-reader-port.js';
 export type * from './application/ports/board-reader-port.js';
 export * from './application/services/schematic-service.js';
