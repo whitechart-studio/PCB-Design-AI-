@@ -6,4 +6,5 @@ export * from './knowledge/file-schematic-knowledge-store.js';
 export * from './documents/structured-document-loader.js';
 export * from './documents/workspace-asset-reader.js';
 export * from './documents/workspace-asset-writer.js';
+export * from './documents/workspace-resource-reader.js';
 export * from './governance/file-governance-store.js';

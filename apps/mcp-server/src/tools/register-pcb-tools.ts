@@ -1,6 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { inspectProjectInputSchema, runCheckInputSchema } from '@pcb/contracts';
+import {
+  MCP_MAX_TEXT_BYTES,
+  inspectProjectInputSchema,
+  mcpToolSurface,
+  runCheckInputSchema,
+} from '@pcb/contracts';
+import { PcbError } from '@pcb/core';
 import type {
   BundleService,
   ComponentGovernanceService,
@@ -23,17 +29,49 @@ import type {
   ManufacturingExportService,
   MechanicalReviewService,
   PlacementService,
+  ProjectSessionService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
 } from '@pcb/core';
 
 function result(value: unknown) {
-  return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
+  const output = JSON.stringify(value, null, 2);
+  if (Buffer.byteLength(output) > MCP_MAX_TEXT_BYTES)
+    throw new PcbError(
+      'OUTPUT_LIMIT_EXCEEDED',
+      `MCP tool result exceeds the ${MCP_MAX_TEXT_BYTES}-byte output limit.`,
+      'Use a bounded query or expose the artifact through a project-session resource.',
+    );
+  return { content: [{ type: 'text' as const, text: output }] };
+}
+
+type ProgressExtra = {
+  _meta?: { progressToken?: string | number | undefined };
+  sendNotification: (notification: {
+    method: 'notifications/progress';
+    params: { progressToken: string | number; progress: number; total: number; message: string };
+  }) => Promise<void>;
+};
+
+async function trackedResult(extra: ProgressExtra | undefined, operation: () => Promise<unknown>) {
+  await notifyProgress(extra, 0, 'Operation started');
+  const value = await operation();
+  await notifyProgress(extra, 1, 'Operation completed');
+  return result(value);
+}
+
+async function notifyProgress(extra: ProgressExtra | undefined, progress: number, message: string) {
+  const token = extra?._meta?.progressToken;
+  if (!extra || token === undefined) return;
+  await extra.sendNotification({
+    method: 'notifications/progress',
+    params: { progressToken: token, progress, total: 1, message },
+  });
 }
 
 export function registerPcbTools(
-  server: McpServer,
+  targetServer: McpServer,
   service: PcbService,
   knowledgeService: KnowledgeService,
   bundleService: BundleService,
@@ -58,7 +96,9 @@ export function registerPcbTools(
   manufacturingExportService: ManufacturingExportService,
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
+  projectSessionService: ProjectSessionService,
 ): void {
+  const server = governedToolServer(targetServer);
   server.registerTool(
     'discover_capabilities',
     {
@@ -275,8 +315,8 @@ export function registerPcbTools(
         outputDirectory: z.string().min(1),
       },
     },
-    async ({ intentPath, outputDirectory }) =>
-      result(await schematicWriteService.writeKicad(intentPath, outputDirectory)),
+    async ({ intentPath, outputDirectory }, extra) =>
+      trackedResult(extra, () => schematicWriteService.writeKicad(intentPath, outputDirectory)),
   );
   server.registerTool(
     'validate_generated_schematic',
@@ -290,13 +330,9 @@ export function registerPcbTools(
         artifactsDirectory: z.string().min(1),
       },
     },
-    async ({ intentPath, schematicPath, artifactsDirectory }) =>
-      result(
-        await generatedSchematicValidationService.validate(
-          intentPath,
-          schematicPath,
-          artifactsDirectory,
-        ),
+    async ({ intentPath, schematicPath, artifactsDirectory }, extra) =>
+      trackedResult(extra, () =>
+        generatedSchematicValidationService.validate(intentPath, schematicPath, artifactsDirectory),
       ),
   );
   server.registerTool(
@@ -434,14 +470,9 @@ export function registerPcbTools(
         schematicPath: z.string().min(1).optional(),
       },
     },
-    async ({ boardPath, policyPath, outputDirectory, schematicPath }) =>
-      result(
-        await manufacturingExportService.export(
-          boardPath,
-          policyPath,
-          outputDirectory,
-          schematicPath,
-        ),
+    async ({ boardPath, policyPath, outputDirectory, schematicPath }, extra) =>
+      trackedResult(extra, () =>
+        manufacturingExportService.export(boardPath, policyPath, outputDirectory, schematicPath),
       ),
   );
   server.registerTool(
@@ -456,8 +487,10 @@ export function registerPcbTools(
         outputDirectory: z.string().min(1),
       },
     },
-    async ({ boardPath, profilePath, outputDirectory }) =>
-      result(await mechanicalReviewService.review(boardPath, profilePath, outputDirectory)),
+    async ({ boardPath, profilePath, outputDirectory }, extra) =>
+      trackedResult(extra, () =>
+        mechanicalReviewService.review(boardPath, profilePath, outputDirectory),
+      ),
   );
   server.registerTool(
     'analyze_component_placement',
@@ -481,4 +514,46 @@ export function registerPcbTools(
     async ({ boardPath, profilePath }) =>
       result(await placementService.propose(boardPath, profilePath)),
   );
+  server.registerTool(
+    'get_mcp_surface',
+    {
+      title: 'Get governed MCP surface',
+      description: 'Return the versioned tool effects, output limits, and resource policy.',
+    },
+    () => result(projectSessionService.surface()),
+  );
+  server.registerTool(
+    'open_project_session',
+    {
+      title: 'Open a read-only project resource session',
+      description:
+        'Validate a workspace-confined session manifest and activate its immutable resource URIs in server memory. This does not modify workspace files.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await projectSessionService.open(manifestPath)),
+  );
+}
+
+function governedToolServer(target: McpServer): McpServer {
+  const registerTool: McpServer['registerTool'] = (name, config, handler) => {
+    const descriptor = mcpToolSurface.find((item) => item.name === name);
+    if (!descriptor)
+      throw new PcbError('INTERNAL_ERROR', `MCP tool ${name} is missing from the surface.`);
+    return target.registerTool(
+      name,
+      {
+        ...config,
+        description: `${descriptor.description} ${config.description ?? ''}`.trim(),
+        annotations: {
+          ...config.annotations,
+          readOnlyHint: descriptor.effect === 'read-only',
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+      handler,
+    );
+  };
+  return { registerTool } as unknown as McpServer;
 }

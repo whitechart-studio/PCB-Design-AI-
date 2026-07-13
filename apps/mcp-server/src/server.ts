@@ -21,11 +21,14 @@ import type {
   ManufacturingExportService,
   MechanicalReviewService,
   PlacementService,
+  ProjectSessionService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
 } from '@pcb/core';
 import { registerPcbTools } from './tools/register-pcb-tools.js';
+import { registerPcbResources } from './resources/register-pcb-resources.js';
+import { registerPcbPrompts } from './prompts/register-pcb-prompts.js';
 
 export function createServer(
   service: PcbService,
@@ -52,6 +55,7 @@ export function createServer(
   manufacturingExportService: ManufacturingExportService,
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
+  projectSessionService: ProjectSessionService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -80,6 +84,9 @@ export function createServer(
     manufacturingExportService,
     mechanicalReviewService,
     placementService,
+    projectSessionService,
   );
+  registerPcbResources(server, projectSessionService);
+  registerPcbPrompts(server);
   return server;
 }

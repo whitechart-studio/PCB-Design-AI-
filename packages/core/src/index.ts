@@ -22,6 +22,8 @@ export * from './application/services/manufacturing-export-service.js';
 export type * from './application/ports/manufacturing-exporter-port.js';
 export * from './application/services/mechanical-review-service.js';
 export * from './application/services/placement-service.js';
+export * from './application/services/project-session-service.js';
+export type * from './application/ports/resource-content-port.js';
 export type * from './application/ports/mechanical-artifact-exporter-port.js';
 export type * from './application/ports/schematic-reader-port.js';
 export type * from './application/ports/board-reader-port.js';
