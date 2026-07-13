@@ -10,6 +10,7 @@ import {
   createLibraryValidationService,
   createPcbService,
   createRequirementsPolicyService,
+  createRoutingRuleService,
   createSchematicService,
   createSystemArchitectureService,
 } from './composition/create-service.js';
@@ -26,6 +27,7 @@ const server = createServer(
   createEngineeringErcService(),
   createComponentSelectionService(),
   createBoardService(),
+  createRoutingRuleService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

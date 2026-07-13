@@ -13,6 +13,7 @@ export type * from './application/ports/governance-store-port.js';
 export * from './application/services/component-governance-service.js';
 export * from './application/services/component-selection-service.js';
 export * from './application/services/board-service.js';
+export * from './application/services/routing-rule-service.js';
 export type * from './application/ports/schematic-reader-port.js';
 export type * from './application/ports/board-reader-port.js';
 export * from './application/services/schematic-service.js';

@@ -9,6 +9,7 @@ import {
   type LibraryValidationService,
   type PcbService,
   type RequirementsPolicyService,
+  type RoutingRuleService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -27,6 +28,7 @@ export function createProgram(
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
+  routingRuleService: RoutingRuleService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -247,6 +249,16 @@ export function createProgram(
     .option('--profile <path>', 'optional fabricator capability profile JSON/YAML')
     .action(async (path: string, options: { intent?: string; profile?: string }) => {
       const report = await boardService.stackup(path, options.intent, options.profile);
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
+    });
+  board
+    .command('rules')
+    .description('Synthesize deterministic KiCad routing rules from governed constraints')
+    .argument('<board>')
+    .argument('<constraints>')
+    .action(async (boardPath: string, constraintsPath: string) => {
+      const report = await routingRuleService.synthesize(boardPath, constraintsPath);
       printJson(report);
       if (!report.valid) process.exitCode = 5;
     });

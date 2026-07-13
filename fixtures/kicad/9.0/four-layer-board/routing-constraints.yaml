@@ -1,0 +1,35 @@
+schemaVersion: '1.0'
+id: controller.routing.production
+fabrication:
+  minimumTrackWidthMm: 0.1
+  minimumClearanceMm: 0.1
+  minimumViaDrillMm: 0.2
+  minimumAnnularRingMm: 0.1
+  maximumViaDrillMm: 0.8
+netMetadata:
+  - net: GND
+    signalType: ground
+    voltageV: 0
+    currentA: 1
+rules:
+  - id: ground.return
+    sourcePolicyId: organization.routing
+    priority: 100
+    selector:
+      nets: [GND]
+      signalTypes: [ground]
+    width:
+      minimumMm: 0.25
+      preferredMm: 0.4
+      maximumMm: 1
+    clearanceMm: 0.2
+    maximumCurrentA: 2
+    viaLimits:
+      maximumCount: 8
+      minimumDrillMm: 0.3
+      maximumDrillMm: 0.6
+      minimumAnnularRingMm: 0.1
+    topology: multidrop
+    allowedLayers: [F.Cu, In1.Cu, In2.Cu, B.Cu]
+    forbiddenLayers: []
+    rationale: Production ground routing and return-plane policy.
