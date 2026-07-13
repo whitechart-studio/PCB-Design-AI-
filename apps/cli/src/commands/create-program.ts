@@ -13,6 +13,7 @@ import {
   type PcbService,
   type RequirementsPolicyService,
   type RoutingRuleService,
+  type SecurityHardeningService,
   type ManufacturingDrcService,
   type SchematicIntentService,
   type SchematicDeveloperService,
@@ -57,6 +58,7 @@ export function createProgram(
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
+  securityHardeningService: SecurityHardeningService,
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
@@ -724,6 +726,18 @@ export function createProgram(
     .argument('<manifest>')
     .action(async (manifest: string) => {
       const report = await operationsService.releasePlan(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  const security = program
+    .command('security')
+    .description('Validate threat models, container hardening, and release gates');
+  security
+    .command('harden')
+    .description('Validate the reviewed security hardening manifest')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await securityHardeningService.validate(manifest);
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });

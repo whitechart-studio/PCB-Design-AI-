@@ -1,0 +1,1 @@
+pcb-design-platform/kicad-gui container image placeholder for reproducible release validation.

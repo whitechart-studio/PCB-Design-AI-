@@ -20,6 +20,7 @@ import {
   PcbService,
   RequirementsPolicyService,
   RoutingRuleService,
+  SecurityHardeningService,
   ManufacturingDrcService,
   BundleService,
   SchematicIntentService,
@@ -251,6 +252,14 @@ export function createQualityGateService(): QualityGateService {
 export function createOperationsService(): OperationsService {
   const workspace = createWorkspaceBoundary();
   return new OperationsService(
+    new StructuredDocumentLoader(workspace),
+    new WorkspaceAssetReader(workspace),
+  );
+}
+
+export function createSecurityHardeningService(): SecurityHardeningService {
+  const workspace = createWorkspaceBoundary();
+  return new SecurityHardeningService(
     new StructuredDocumentLoader(workspace),
     new WorkspaceAssetReader(workspace),
   );

@@ -25,6 +25,30 @@ services:
       - /home/kicad/.local:rw,mode=1777
       - /home/kicad/.config/kicad/9.0/colors:rw,mode=1777
     command: ['version']
+  kicad-gui:
+    image: pcb-design-platform/kicad-gui:9.0.7
+    platform: ${KICAD_GUI_PLATFORM:-linux/amd64}
+    build:
+      context: ../..
+      dockerfile: infra/docker/kicad-gui/Dockerfile
+      args:
+        KICAD_IMAGE: kicad/kicad:9.0.7
+    ports:
+      - '127.0.0.1:${KICAD_GUI_PORT:-6080}:6080'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace
+      - kicad-gui-tmp:/tmp
+    tmpfs:
+      - /run:rw,mode=1777
+      - /var/tmp:rw,mode=1777
+    environment:
+      DISPLAY: ':1'
 
 volumes:
   kicad-tmp:
+  kicad-gui-tmp:

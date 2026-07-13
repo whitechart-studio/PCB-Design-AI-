@@ -20,6 +20,7 @@ import type {
   PcbService,
   RequirementsPolicyService,
   RoutingRuleService,
+  SecurityHardeningService,
   ManufacturingDrcService,
   BoardAnalysisService,
   SchematicDeveloperService,
@@ -97,6 +98,7 @@ export function registerPcbTools(
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
+  securityHardeningService: SecurityHardeningService,
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
@@ -770,6 +772,16 @@ export function registerPcbTools(
       inputSchema: { manifestPath: z.string().min(1) },
     },
     async ({ manifestPath }) => result(await operationsService.releasePlan(manifestPath)),
+  );
+  server.registerTool(
+    'validate_security_hardening',
+    {
+      title: 'Validate security hardening manifest',
+      description:
+        'Validate untrusted-file, container, MCP, IPC-token, browser-GUI, and supply-chain hardening evidence without mutating workspace state.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await securityHardeningService.validate(manifestPath)),
   );
   server.registerTool(
     'open_project_session',

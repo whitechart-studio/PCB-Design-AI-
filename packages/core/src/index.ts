@@ -29,6 +29,7 @@ export * from './application/services/guarded-edit-service.js';
 export * from './application/services/quality-gate-service.js';
 export type * from './application/ports/kicad-ipc-port.js';
 export * from './application/services/operations-service.js';
+export * from './application/services/security-hardening-service.js';
 export type * from './application/ports/resource-content-port.js';
 export type * from './application/ports/mechanical-artifact-exporter-port.js';
 export type * from './application/ports/schematic-reader-port.js';

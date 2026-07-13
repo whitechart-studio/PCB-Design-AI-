@@ -1,0 +1,50 @@
+schemaVersion: '1.0'
+sourceRevision: security-hardening-v1
+remoteMcpEnabled: false
+browserGui:
+  composeService: kicad-gui
+  url: http://127.0.0.1:6080
+  localOnly: true
+  remoteAccessRequiresAuth: true
+ipc:
+  tokenOutputPolicy: fingerprint-only
+  multipleInstanceSelection: explicit
+containers:
+  - service: kicad
+    composePath: infra/docker/compose.yaml
+    dockerfilePath: infra/docker/kicad/Dockerfile
+    networkMode: none
+    noNewPrivileges: true
+    publicPorts: []
+  - service: kicad-gui
+    composePath: infra/docker/compose.yaml
+    dockerfilePath: infra/docker/kicad-gui/Dockerfile
+    networkMode: localhost-only
+    noNewPrivileges: true
+    publicPorts: []
+releasePlanPath: fixtures/distribution/release-plan.v1.yaml
+abuseCases:
+  - id: untrusted-pcb-file
+    threat: Untrusted PCB files attempt parser confusion or path traversal.
+    mitigation: Workspace authorizers and typed parsers gate file access.
+    test: packages/infrastructure/src/workspace/workspace-boundary.test.ts
+  - id: subprocess-argument-injection
+    threat: Subprocess arguments attempt shell injection.
+    mitigation: Process runner uses argv arrays and shell false.
+    test: packages/infrastructure/src/process/process-runner.test.ts
+  - id: public-browser-gui
+    threat: Browser KiCad GUI is exposed on LAN without auth.
+    mitigation: Compose binds noVNC to 127.0.0.1 and docs require auth for remote use.
+    test: packages/core/src/application/services/security-hardening-service.test.ts
+  - id: remote-mcp-client
+    threat: Remote MCP client reaches local filesystem before auth controls exist.
+    mitigation: MCP transport remains stdio-only and remote transport is disabled.
+    test: apps/mcp-server/src/tools/register-pcb-tools.test.ts
+  - id: ipc-token-leak
+    threat: IPC authentication token leaks through diagnostics or tool output.
+    mitigation: IPC discovery reports only SHA-256 token fingerprints.
+    test: packages/adapter-kicad/src/ipc/kicad-ipc-adapter.test.ts
+  - id: supply-chain-artifact-tamper
+    threat: Package, image, or SBOM provenance is missing or tampered with.
+    mitigation: Release plan requires checksums, SBOM, provenance, and signed artifacts.
+    test: packages/core/src/application/services/operations-service.test.ts
