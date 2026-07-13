@@ -31,7 +31,11 @@ export const bundleSourceSchema = z.object({
   ]),
   title: z.string().min(1),
   version: z.string().min(1),
+  publisher: z.string().min(1).optional(),
+  documentId: z.string().min(1).optional(),
   url: z.string().url().optional(),
+  localPath: z.string().min(1).optional(),
+  retrievedAt: z.iso.datetime({ offset: true }).optional(),
   license: z.string().min(1),
   access: z.enum(['public', 'restricted', 'proprietary', 'internal']),
   checksum: fingerprint.optional(),
@@ -103,6 +107,17 @@ export const knowledgeBundleManifestSchema = z.object({
       }),
     )
     .default([]),
+  changelog: z
+    .array(
+      z.object({
+        version: z.string().min(1),
+        date: z.iso.datetime({ offset: true }).optional(),
+        summary: z.string().min(1),
+        breaking: z.boolean().default(false),
+        sourceIds: z.array(id).default([]),
+      }),
+    )
+    .default([]),
 });
 
 export const installedKnowledgeBundleSchema = knowledgeBundleManifestSchema.extend({
@@ -130,6 +145,77 @@ export const knowledgeBundleLockfileSchema = z.object({
   ),
 });
 
+export const bundleChangeItemSchema = z.object({
+  id,
+  status: z.enum(['added', 'removed', 'changed']),
+  breaking: z.boolean(),
+  beforeHash: fingerprint.optional(),
+  afterHash: fingerprint.optional(),
+  summary: z.string().min(1),
+});
+
+export const bundleDiffReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  oldBundle: z.object({ id, version: z.string().min(1), manifestHash: fingerprint.optional() }),
+  newBundle: z.object({ id, version: z.string().min(1), manifestHash: fingerprint.optional() }),
+  breaking: z.boolean(),
+  changes: z.object({
+    sources: z.array(bundleChangeItemSchema),
+    components: z.array(bundleChangeItemSchema),
+    patterns: z.array(bundleChangeItemSchema),
+    rules: z.array(bundleChangeItemSchema),
+  }),
+  findings: z.array(
+    z.object({
+      code: id,
+      severity: z.enum(['info', 'warning', 'error']),
+      message: z.string().min(1),
+      remediation: z.string().min(1),
+    }),
+  ),
+});
+
+export const bundleUpdateReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  approved: z.boolean(),
+  installed: z.boolean(),
+  diff: bundleDiffReportSchema,
+  installedBundle: installedKnowledgeBundleSchema.optional(),
+});
+
+export const bundleImpactReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  bundle: z.object({ id, version: z.string().min(1), manifestHash: fingerprint.optional() }),
+  projectPath: z.string().min(1).optional(),
+  affectedComponentIds: z.array(id),
+  affectedPatternIds: z.array(id),
+  affectedSourceIds: z.array(id),
+  affectedIntentIds: z.array(id),
+  findings: z.array(
+    z.object({
+      code: id,
+      severity: z.enum(['info', 'warning', 'error']),
+      message: z.string().min(1),
+      remediation: z.string().min(1),
+    }),
+  ),
+});
+
+export const bundleSourceCitationReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  bundle: z.object({ id, version: z.string().min(1), manifestHash: fingerprint.optional() }),
+  sources: z.array(
+    bundleSourceSchema.extend({
+      contentAddressed: z.boolean(),
+      citedBy: z.object({
+        components: z.array(id),
+        patterns: z.array(id),
+        rules: z.array(id),
+      }),
+    }),
+  ),
+});
+
 export type BundleTrustState = z.infer<typeof bundleTrustStateSchema>;
 export type BundleSource = z.infer<typeof bundleSourceSchema>;
 export type BundleComponentSummary = z.infer<typeof bundleComponentSummarySchema>;
@@ -138,3 +224,8 @@ export type KnowledgeBundleManifest = z.infer<typeof knowledgeBundleManifestSche
 export type InstalledKnowledgeBundle = z.infer<typeof installedKnowledgeBundleSchema>;
 export type KnowledgeBundleRegistry = z.infer<typeof knowledgeBundleRegistrySchema>;
 export type KnowledgeBundleLockfile = z.infer<typeof knowledgeBundleLockfileSchema>;
+export type BundleChangeItem = z.infer<typeof bundleChangeItemSchema>;
+export type BundleDiffReport = z.infer<typeof bundleDiffReportSchema>;
+export type BundleUpdateReport = z.infer<typeof bundleUpdateReportSchema>;
+export type BundleImpactReport = z.infer<typeof bundleImpactReportSchema>;
+export type BundleSourceCitationReport = z.infer<typeof bundleSourceCitationReportSchema>;

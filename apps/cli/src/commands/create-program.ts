@@ -187,6 +187,35 @@ export function createProgram(
     .argument('<bundle>')
     .action(async (bundleId: string) => printJson(await bundleService.inspect(bundleId)));
   bundle
+    .command('sources')
+    .description('List governed bundle sources and citation coverage')
+    .argument('<bundle>')
+    .action(async (bundleId: string) => printJson(await bundleService.sources(bundleId)));
+  bundle
+    .command('diff')
+    .description('Compare two installed bundle versions')
+    .argument('<old>')
+    .argument('<next>')
+    .action(async (oldRef: string, newRef: string) =>
+      printJson(await bundleService.diff(oldRef, newRef)),
+    );
+  bundle
+    .command('update')
+    .description('Preview or approve a local bundle manifest update')
+    .argument('<manifest>')
+    .option('--approve', 'install the update after producing the diff report')
+    .action(async (manifest: string, options: { approve?: boolean }) =>
+      printJson(await bundleService.update(manifest, !!options.approve)),
+    );
+  bundle
+    .command('impact')
+    .description('Analyze which project/intents are affected by an installed bundle')
+    .argument('<bundle>')
+    .option('--project <path>', 'SchematicIntent, bundle lockfile, or project manifest')
+    .action(async (bundleId: string, options: { project?: string }) =>
+      printJson(await bundleService.impact(bundleId, options.project)),
+    );
+  bundle
     .command('lock')
     .description('Write a reproducible bundle lockfile for installed bundles')
     .action(async () => printJson(await bundleService.lock()));
