@@ -20,6 +20,7 @@ import type {
   SchematicKnowledgeService,
   SchematicPatternService,
   SchematicResolverService,
+  ManufacturingExportService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -52,6 +53,7 @@ export function registerPcbTools(
   routingRuleService: RoutingRuleService,
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
+  manufacturingExportService: ManufacturingExportService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -414,5 +416,28 @@ export function registerPcbTools(
     },
     async ({ boardPath, profilePath }) =>
       result(await boardAnalysisService.analyze(boardPath, profilePath)),
+  );
+  server.registerTool(
+    'export_manufacturing_package',
+    {
+      title: 'Export a verified manufacturing package',
+      description:
+        'Write deterministic KiCad manufacturing outputs only inside approved artifact roots, validate every required file, and publish atomically with a source-traceable manifest.',
+      inputSchema: {
+        boardPath: z.string().min(1),
+        policyPath: z.string().min(1),
+        outputDirectory: z.string().min(1),
+        schematicPath: z.string().min(1).optional(),
+      },
+    },
+    async ({ boardPath, policyPath, outputDirectory, schematicPath }) =>
+      result(
+        await manufacturingExportService.export(
+          boardPath,
+          policyPath,
+          outputDirectory,
+          schematicPath,
+        ),
+      ),
   );
 }

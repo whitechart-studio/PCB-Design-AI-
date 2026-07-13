@@ -56,6 +56,7 @@ describe('registerPcbTools', () => {
       service({ synthesize: {} }),
       service({ run: {} }),
       service({ analyze: {} }),
+      service({ export: {} }),
     );
 
     expect([...tools.keys()]).toEqual(
