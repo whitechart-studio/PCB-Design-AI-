@@ -1,0 +1,27 @@
+schemaVersion: '1.0'
+id: intent:missing-asset
+title: Missing asset example
+sheets:
+  - id: sheet:root
+    name: Root
+    file: main.kicad_sch
+components:
+  - id: component:u1
+    reference: U1
+    value: MCU
+    sheetId: sheet:root
+    symbol: {}
+    footprint: {}
+    pins:
+      - number: '1'
+        requiredNetId: net:rst
+nets:
+  - id: net:rst
+    name: RST
+    required: true
+connections:
+  - id: connection:rst
+    netId: net:rst
+    endpoints:
+      - componentId: component:u1
+        pinNumber: '1'
