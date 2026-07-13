@@ -11,6 +11,7 @@ import {
   createPcbService,
   createRequirementsPolicyService,
   createRoutingRuleService,
+  createManufacturingDrcService,
   createSchematicService,
   createSystemArchitectureService,
   createWorkspaceService,
@@ -29,6 +30,7 @@ const program = createProgram(
   createComponentSelectionService(),
   createBoardService(),
   createRoutingRuleService(),
+  createManufacturingDrcService(),
 );
 
 program.parseAsync().catch((error: unknown) => {

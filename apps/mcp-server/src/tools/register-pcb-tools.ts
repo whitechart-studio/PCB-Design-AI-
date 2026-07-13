@@ -11,6 +11,7 @@ import type {
   PcbService,
   RequirementsPolicyService,
   RoutingRuleService,
+  ManufacturingDrcService,
   SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
@@ -32,6 +33,7 @@ export function registerPcbTools(
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
+  manufacturingDrcService: ManufacturingDrcService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -249,5 +251,16 @@ export function registerPcbTools(
     },
     async ({ boardPath, constraintsPath }) =>
       result(await routingRuleService.synthesize(boardPath, constraintsPath)),
+  );
+  server.registerTool(
+    'run_manufacturing_drc',
+    {
+      title: 'Run manufacturing design-rule analysis',
+      description:
+        'Run read-only profile-driven fabrication, assembly, electrical, and mechanical checks with traceable waivers.',
+      inputSchema: { boardPath: z.string().min(1), profilePath: z.string().min(1) },
+    },
+    async ({ boardPath, profilePath }) =>
+      result(await manufacturingDrcService.run(boardPath, profilePath)),
   );
 }

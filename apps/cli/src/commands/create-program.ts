@@ -10,6 +10,7 @@ import {
   type PcbService,
   type RequirementsPolicyService,
   type RoutingRuleService,
+  type ManufacturingDrcService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -29,6 +30,7 @@ export function createProgram(
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
+  manufacturingDrcService: ManufacturingDrcService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -72,6 +74,16 @@ export function createProgram(
     .option('--policy <path>', 'optional engineering ERC policy JSON/YAML')
     .action(async (path: string, options: { policy?: string }) => {
       const report = await engineeringErcService.run(path, options.policy);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  check
+    .command('manufacturing-drc')
+    .description('Run profile-driven fabrication and assembly checks')
+    .argument('<board>')
+    .requiredOption('--profile <path>', 'manufacturing DRC profile JSON/YAML')
+    .action(async (boardPath: string, options: { profile: string }) => {
+      const report = await manufacturingDrcService.run(boardPath, options.profile);
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });

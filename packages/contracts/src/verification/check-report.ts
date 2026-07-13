@@ -14,12 +14,15 @@ export const checkFindingSchema = z.object({
   message: z.string(),
   rule: z.string().optional(),
   sheetPath: z.string().optional(),
+  category: z.enum(['electrical', 'fabrication', 'assembly', 'mechanical']).optional(),
+  layers: z.array(z.string()).optional(),
   excluded: z.boolean().optional(),
   objects: z
     .array(
       z.object({
         uuid: z.string().optional(),
         description: z.string(),
+        layer: z.string().optional(),
         position: z.object({ x: z.number(), y: z.number(), unit: z.literal('mm') }).optional(),
       }),
     )
@@ -46,6 +49,11 @@ export const checkReportSchema = z.object({
       kicadVersion: z.string(),
       coordinateUnits: z.literal('mm'),
       reportSource: z.string(),
+      reportHash: z
+        .string()
+        .regex(/^sha256:[a-f0-9]{64}$/)
+        .optional(),
+      parserVersion: z.string().optional(),
     })
     .optional(),
   generatedAt: z.string().datetime(),

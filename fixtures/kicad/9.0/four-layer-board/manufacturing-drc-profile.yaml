@@ -1,0 +1,22 @@
+schemaVersion: '1.0'
+name: Industrial Assembly Class 2
+failOn: error
+limits:
+  minimumTrackWidthMm: 0.15
+  minimumDrillMm: 0.2
+  maximumDrillMm: 3.5
+  minimumAnnularRingMm: 0.1
+  minimumEdgeClearanceMm: 0.2
+  minimumMaskSliverMm: 0.1
+  minimumPasteApertureMm: 0.15
+  minimumSilkscreenClearanceMm: 0.15
+  minimumCourtyardClearanceMm: 0.25
+  minimumTestPointDiameterMm: 1
+  maximumCopperImbalancePercent: 25
+requireTestAccess: true
+waivers:
+  - id: assembly-evidence-native-kicad
+    code: DRC_MASK_EVIDENCE_UNAVAILABLE
+    scope: board
+    justification: Native KiCad DRC report is retained in the release evidence bundle.
+    approvedBy: manufacturing-engineering

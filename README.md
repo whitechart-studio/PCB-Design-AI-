@@ -61,3 +61,5 @@ Hard-constraint component ranking, score explanations, lifecycle risk, package c
 KiCad board parsing, mechanical dimensions and contours, enclosure checks, physical stack-up, impedance intent, and fabricator compatibility are documented in the [PCB foundation](docs/engineering/pcb-foundation.md).
 
 Deterministic rule precedence, electrical routing constraints, KiCad rule generation, and CLI/MCP usage are documented in [governed routing rules](docs/engineering/routing-rules.md).
+
+Complete KiCad DRC normalization, manufacturing profiles, release policy, categorized findings, evidence gaps, and traceable waivers are documented in [DRC and manufacturing verification](docs/engineering/drc-verification.md).

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schemas.kicad.org/drc.v1.json",
+  "coordinate_units": "mm",
+  "date": "2026-07-13T10:00:00+0000",
+  "kicad_version": "9.0.7",
+  "source": "controller.kicad_pcb",
+  "violations": [
+    {
+      "description": "Track clearance violation",
+      "items": [
+        {
+          "description": "Track USB_D+",
+          "uuid": "track-1",
+          "layer": "F.Cu",
+          "pos": { "x": 12.5, "y": 20.25 }
+        },
+        {
+          "description": "Track USB_D-",
+          "uuid": "track-2",
+          "layer": "F.Cu",
+          "pos": { "x": 12.7, "y": 20.25 }
+        }
+      ],
+      "severity": "error",
+      "type": "clearance",
+      "rule": "usb_clearance"
+    },
+    {
+      "description": "Silkscreen overlaps solder mask",
+      "items": [{ "description": "Reference U1", "uuid": "text-1", "layer": "F.SilkS" }],
+      "severity": "excluded",
+      "type": "silk_over_copper",
+      "excluded": true
+    }
+  ],
+  "unconnected_items": [
+    {
+      "description": "Pad is unconnected",
+      "items": [{ "description": "U1 pad 4", "uuid": "pad-4", "layer": "F.Cu" }],
+      "severity": "warning",
+      "type": "unconnected_items"
+    }
+  ]
+}
