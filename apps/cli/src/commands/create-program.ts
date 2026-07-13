@@ -13,6 +13,7 @@ import {
   type ManufacturingDrcService,
   type SchematicIntentService,
   type SchematicKnowledgeService,
+  type SchematicResolverService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -29,6 +30,7 @@ export function createProgram(
   componentGovernanceService: ComponentGovernanceService,
   schematicKnowledgeService: SchematicKnowledgeService,
   schematicIntentService: SchematicIntentService,
+  schematicResolverService: SchematicResolverService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -269,6 +271,15 @@ export function createProgram(
     .command('summary')
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
+  schematic
+    .command('resolve')
+    .description('Resolve user connection intent against the schematic knowledge base')
+    .argument('<expression>')
+    .action(async (expression: string) => {
+      const result = await schematicResolverService.resolve(expression);
+      printJson(result);
+      if (result.status !== 'resolved') process.exitCode = 5;
+    });
   const schematicIntent = schematic
     .command('intent')
     .description('Validate write-side schematic intent before KiCad generation');

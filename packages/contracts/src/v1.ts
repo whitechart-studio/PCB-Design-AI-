@@ -13,5 +13,6 @@ export * from './components/components.js';
 export * from './schematic/schematic.js';
 export * from './schematic/catalog.js';
 export * from './schematic/intent.js';
+export * from './schematic/resolver.js';
 export * from './board/board.js';
 export * from './board/routing.js';

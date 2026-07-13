@@ -21,6 +21,7 @@ export * from './application/services/schematic-service.js';
 export * from './application/services/engineering-erc-service.js';
 export * from './application/services/schematic-knowledge-service.js';
 export * from './application/services/schematic-intent-service.js';
+export * from './application/services/schematic-resolver-service.js';
 export type * from './application/ports/library-catalog-reader-port.js';
 export type * from './application/ports/schematic-knowledge-store-port.js';
 export * from './domain/errors.js';

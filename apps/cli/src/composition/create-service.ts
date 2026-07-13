@@ -17,6 +17,7 @@ import {
   ManufacturingDrcService,
   SchematicIntentService,
   SchematicKnowledgeService,
+  SchematicResolverService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
@@ -95,6 +96,16 @@ export function createSchematicKnowledgeService(): SchematicKnowledgeService {
 
 export function createSchematicIntentService(): SchematicIntentService {
   return new SchematicIntentService(new StructuredDocumentLoader(createWorkspaceBoundary()));
+}
+
+export function createSchematicResolverService(): SchematicResolverService {
+  const workspace = createWorkspaceBoundary();
+  return new SchematicResolverService(
+    new FileSchematicKnowledgeStore(
+      workspace,
+      `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
+  );
 }
 
 export function createEngineeringErcService(): EngineeringErcService {
