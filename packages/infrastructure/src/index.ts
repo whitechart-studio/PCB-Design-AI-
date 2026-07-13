@@ -1,6 +1,7 @@
 export * from './process/process-runner.js';
 export * from './workspace/workspace-boundary.js';
 export * from './knowledge/file-knowledge-store.js';
+export * from './bundles/file-bundle-store.js';
 export * from './knowledge/file-schematic-knowledge-store.js';
 export * from './documents/structured-document-loader.js';
 export * from './documents/workspace-asset-reader.js';

@@ -1,0 +1,53 @@
+# Agent-first schematic CLI
+
+The schematic developer is a headless CLI workflow for AI agents, CI, and engineers. It avoids GUI
+automation for schematic creation. KiCad remains the file format, validation, export, and optional
+human editing environment.
+
+## Command Surface
+
+```bash
+pcb schematic capabilities
+pcb bundle install fixtures/bundles/ti-power-demo.v1.yaml
+pcb bundle list
+pcb bundle inspect bundle:ti-power-demo
+pcb bundle lock
+pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
+pcb schematic intent validate intent.yaml
+pcb schematic write-kicad intent.yaml --out artifacts/design
+pcb schematic validate-generated intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
+pcb schematic artifacts artifacts/review/validation-manifest.json
+```
+
+All commands return JSON. Mutating commands write only through the workspace boundary and approved
+write roots. `validate-generated` runs the generated schematic through intent validation, normalized
+netlist comparison, KiCad ERC, review artifact creation, and an approval manifest.
+
+## Agent Flow
+
+1. Install or inspect locked knowledge bundles.
+2. Resolve component and pin references through the knowledge base.
+3. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
+4. Validate intent before writing schematic files.
+5. Write deterministic KiCad schematic files.
+6. Validate generated schematics and review exported artifacts.
+
+The CLI is the deterministic execution layer. MCP tools should call the same services rather than
+duplicating schematic logic.
+
+## MCP Parity
+
+The MCP server exposes the same agent-safe operations for connected agents:
+
+- `list_bundles`
+- `inspect_bundle`
+- `inspect_component_knowledge`
+- `resolve_schematic_reference`
+- `draft_schematic_intent`
+- `validate_schematic_intent`
+- `write_kicad_schematic_preview`
+- `validate_generated_schematic`
+- `read_generated_schematic_artifacts`
+
+Write-capable tools are confined to approved output roots. Validation tools return structured JSON
+with stable findings, fingerprints, and artifact paths.

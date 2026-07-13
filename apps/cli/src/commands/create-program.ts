@@ -5,6 +5,8 @@ import {
   type ComponentSelectionService,
   type BoardService,
   type EngineeringErcService,
+  type GeneratedSchematicValidationService,
+  type BundleService,
   type KnowledgeService,
   type LibraryValidationService,
   type PcbService,
@@ -12,6 +14,7 @@ import {
   type RoutingRuleService,
   type ManufacturingDrcService,
   type SchematicIntentService,
+  type SchematicDeveloperService,
   type SchematicKnowledgeService,
   type SchematicPatternService,
   type SchematicResolverService,
@@ -28,15 +31,18 @@ export function createProgram(
   service: PcbService,
   workspaceService: WorkspaceService,
   knowledgeService: KnowledgeService,
+  bundleService: BundleService,
   requirementsPolicyService: RequirementsPolicyService,
   systemArchitectureService: SystemArchitectureService,
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
+  schematicDeveloperService: SchematicDeveloperService,
   schematicKnowledgeService: SchematicKnowledgeService,
   schematicIntentService: SchematicIntentService,
   schematicResolverService: SchematicResolverService,
   schematicPatternService: SchematicPatternService,
   schematicWriteService: SchematicWriteService,
+  generatedSchematicValidationService: GeneratedSchematicValidationService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -159,6 +165,27 @@ export function createProgram(
       }
       printJson(await knowledgeService.recordDecision(input));
     });
+  const bundle = program
+    .command('bundle')
+    .description('Manage versioned schematic knowledge bundles');
+  bundle
+    .command('install')
+    .description('Install a local knowledge bundle manifest into the workspace registry')
+    .argument('<manifest>')
+    .action(async (manifest: string) => printJson(await bundleService.install(manifest)));
+  bundle
+    .command('list')
+    .description('List installed knowledge bundles')
+    .action(async () => printJson(await bundleService.list()));
+  bundle
+    .command('inspect')
+    .description('Inspect one installed knowledge bundle')
+    .argument('<bundle>')
+    .action(async (bundleId: string) => printJson(await bundleService.inspect(bundleId)));
+  bundle
+    .command('lock')
+    .description('Write a reproducible bundle lockfile for installed bundles')
+    .action(async () => printJson(await bundleService.lock()));
   const kb = program.command('kb').description('Build and query schematic symbol knowledge');
   kb.command('ingest-symbols')
     .description('Ingest KiCad symbol libraries into the schematic knowledge base')
@@ -268,6 +295,10 @@ export function createProgram(
     .command('schematic')
     .description('Inspect KiCad schematic engineering data');
   schematic
+    .command('capabilities')
+    .description('Return the no-GUI schematic developer command surface for agents')
+    .action(() => printJson(schematicDeveloperService.capabilities()));
+  schematic
     .command('inspect')
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.inspect(path)));
@@ -313,6 +344,28 @@ export function createProgram(
     .requiredOption('--out <dir>', 'workspace output directory')
     .action(async (intent: string, options: { out: string }) =>
       printJson(await schematicWriteService.writeKicad(intent, options.out)),
+    );
+  schematic
+    .command('validate-generated')
+    .description('Validate generated KiCad schematic files against SchematicIntent')
+    .argument('<intent>')
+    .argument('<schematic>')
+    .requiredOption('--artifacts <dir>', 'workspace artifact directory')
+    .action(async (intent: string, schematicPath: string, options: { artifacts: string }) => {
+      const manifest = await generatedSchematicValidationService.validate(
+        intent,
+        schematicPath,
+        options.artifacts,
+      );
+      printJson(manifest);
+      if (!manifest.valid) process.exitCode = 5;
+    });
+  schematic
+    .command('artifacts')
+    .description('Read a generated schematic validation manifest')
+    .argument('<manifest>')
+    .action(async (manifest: string) =>
+      printJson(await generatedSchematicValidationService.readManifest(manifest)),
     );
   const schematicIntent = schematic
     .command('intent')

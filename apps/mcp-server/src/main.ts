@@ -2,10 +2,12 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { errorMessage } from '@pcb/core';
 import {
+  createBundleService,
   createComponentGovernanceService,
   createComponentSelectionService,
   createBoardService,
   createEngineeringErcService,
+  createGeneratedSchematicValidationService,
   createKnowledgeService,
   createLibraryValidationService,
   createPcbService,
@@ -13,8 +15,14 @@ import {
   createRoutingRuleService,
   createManufacturingDrcService,
   createBoardAnalysisService,
+  createSchematicDeveloperService,
+  createSchematicIntentService,
+  createSchematicKnowledgeService,
+  createSchematicPatternService,
+  createSchematicResolverService,
   createManufacturingExportService,
   createSchematicService,
+  createSchematicWriteService,
   createSystemArchitectureService,
 } from './composition/create-service.js';
 import { createServer } from './server.js';
@@ -22,10 +30,18 @@ import { createServer } from './server.js';
 const server = createServer(
   createPcbService(),
   createKnowledgeService(),
+  createBundleService(),
   createRequirementsPolicyService(),
   createSystemArchitectureService(),
   createLibraryValidationService(),
   createComponentGovernanceService(),
+  createSchematicDeveloperService(),
+  createSchematicKnowledgeService(),
+  createSchematicIntentService(),
+  createSchematicResolverService(),
+  createSchematicPatternService(),
+  createSchematicWriteService(),
+  createGeneratedSchematicValidationService(),
   createSchematicService(),
   createEngineeringErcService(),
   createComponentSelectionService(),
