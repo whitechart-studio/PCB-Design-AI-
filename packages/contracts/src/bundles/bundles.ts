@@ -48,6 +48,27 @@ export const bundleComponentSummarySchema = z.object({
   maturity: z
     .enum(['symbol-only', 'pin-roles', 'support-circuits', 'equation-aware', 'layout-aware'])
     .default('symbol-only'),
+  pinRoles: z.record(z.string(), z.array(z.string().min(1))).default({}),
+  supportCircuits: z
+    .array(
+      z.object({
+        kind: z.string().min(1),
+        sourceIds: z.array(id).min(1),
+        requiredPinRoles: z.array(z.string().min(1)).default([]),
+        optionalPinRoles: z.array(z.string().min(1)).default([]),
+      }),
+    )
+    .default([]),
+  layoutCautions: z
+    .array(
+      z.object({
+        objectRole: z.string().min(1),
+        severity: z.enum(['info', 'warning', 'error']).default('warning'),
+        message: z.string().min(1),
+        sourceIds: z.array(id).min(1),
+      }),
+    )
+    .default([]),
 });
 
 export const bundlePatternSummarySchema = z.object({

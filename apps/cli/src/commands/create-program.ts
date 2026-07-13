@@ -216,6 +216,12 @@ export function createProgram(
     .action(async (symbol: string) =>
       printJson(await schematicKnowledgeService.inspectSymbol(symbol)),
     );
+  kb.command('inspect-intelligence')
+    .description('Return governed pin roles, support-circuit requirements, and layout cautions')
+    .argument('<symbol>')
+    .action(async (symbol: string) =>
+      printJson(await schematicKnowledgeService.inspectIntelligence(symbol)),
+    );
   program
     .command('requirements')
     .description('Validate normalized PCB design requirements')
@@ -336,8 +342,29 @@ export function createProgram(
     .requiredOption('--target <target>', 'target endpoint such as MCU.EN')
     .option('--rail <rail>', 'rail net such as 3V3')
     .option('--value <value>', 'component value such as 10k')
-    .action(async (options: { pattern: string; target: string; rail?: string; value?: string }) =>
-      printJson(await schematicPatternService.draft(options)),
+    .option('--vin <value>', 'buck regulator minimum input voltage such as 24V')
+    .option('--vin-max <value>', 'buck regulator maximum input voltage such as 36V')
+    .option('--vout <value>', 'buck regulator output voltage such as 5V')
+    .option('--iout <value>', 'buck regulator output current such as 2A')
+    .option('--frequency <value>', 'buck regulator switching frequency such as 1MHz')
+    .option('--ripple-current <value>', 'buck inductor ripple current ratio such as 30%')
+    .option('--ripple-voltage <value>', 'buck output ripple target such as 50mV')
+    .option('--feedback-reference <value>', 'buck feedback reference voltage such as 0.8V')
+    .action(
+      async (options: {
+        pattern: string;
+        target: string;
+        rail?: string;
+        value?: string;
+        vin?: string;
+        vinMax?: string;
+        vout?: string;
+        iout?: string;
+        frequency?: string;
+        rippleCurrent?: string;
+        rippleVoltage?: string;
+        feedbackReference?: string;
+      }) => printJson(await schematicPatternService.draft(options)),
     );
   schematic
     .command('write-kicad')

@@ -16,9 +16,30 @@ export const symbolCatalogPinSchema = z.object({
   number: z.string().min(1),
   name: z.string(),
   electricalType: z.string().min(1),
+  role: z.string().min(1).optional(),
+  aliases: z.array(z.string().min(1)).optional(),
   unit: z.number().int().positive().default(1),
   hidden: z.boolean().default(false),
   source: sourceLocationSchema,
+});
+
+export const componentIntelligenceClaimSchema = z.object({
+  id,
+  sourceIds: z.array(id).min(1),
+  rationale: z.string().min(1),
+});
+
+export const supportCircuitRequirementSchema = componentIntelligenceClaimSchema.extend({
+  kind: z.string().min(1),
+  requiredPinRoles: z.array(z.string().min(1)).default([]),
+  optionalPinRoles: z.array(z.string().min(1)).default([]),
+  generatedComponentKinds: z.array(z.string().min(1)).default([]),
+});
+
+export const layoutCautionSchema = componentIntelligenceClaimSchema.extend({
+  severity: z.enum(['info', 'warning', 'error']).default('warning'),
+  objectRole: z.string().min(1),
+  message: z.string().min(1),
 });
 
 export const symbolCatalogRecordSchema = z.object({
@@ -30,7 +51,14 @@ export const symbolCatalogRecordSchema = z.object({
   sourceHash: fingerprint,
   aliases: z.array(z.string().min(1)).default([]),
   properties: z.record(z.string(), z.string()).default({}),
+  sourceIds: z.array(id).optional(),
+  maturity: z
+    .enum(['symbol-only', 'pin-roles', 'support-circuits', 'equation-aware', 'layout-aware'])
+    .optional(),
+  ratings: z.record(z.string(), z.string()).optional(),
   pins: z.array(symbolCatalogPinSchema),
+  supportCircuits: z.array(supportCircuitRequirementSchema).optional(),
+  layoutCautions: z.array(layoutCautionSchema).optional(),
 });
 
 export const footprintCatalogPadSchema = z.object({
@@ -74,9 +102,46 @@ export const catalogQueryResultSchema = z.object({
   ),
 });
 
+export const componentIntelligenceReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  symbolId: id,
+  libraryId: z.string().min(1),
+  maturity: z.enum([
+    'symbol-only',
+    'pin-roles',
+    'support-circuits',
+    'equation-aware',
+    'layout-aware',
+  ]),
+  sourceIds: z.array(id),
+  pins: z.array(
+    z.object({
+      number: z.string().min(1),
+      name: z.string(),
+      role: z.string().min(1).optional(),
+      aliases: z.array(z.string().min(1)),
+      electricalType: z.string().min(1),
+    }),
+  ),
+  supportCircuits: z.array(supportCircuitRequirementSchema),
+  layoutCautions: z.array(layoutCautionSchema),
+  findings: z.array(
+    z.object({
+      code: id,
+      severity: z.enum(['info', 'warning', 'error']),
+      message: z.string().min(1),
+      remediation: z.string().min(1),
+    }),
+  ),
+});
+
 export type SymbolCatalogPin = z.infer<typeof symbolCatalogPinSchema>;
+export type ComponentIntelligenceClaim = z.infer<typeof componentIntelligenceClaimSchema>;
+export type SupportCircuitRequirement = z.infer<typeof supportCircuitRequirementSchema>;
+export type LayoutCaution = z.infer<typeof layoutCautionSchema>;
 export type SymbolCatalogRecord = z.infer<typeof symbolCatalogRecordSchema>;
 export type FootprintCatalogPad = z.infer<typeof footprintCatalogPadSchema>;
 export type FootprintCatalogRecord = z.infer<typeof footprintCatalogRecordSchema>;
 export type SchematicKnowledgeCatalog = z.infer<typeof schematicKnowledgeCatalogSchema>;
 export type CatalogQueryResult = z.infer<typeof catalogQueryResultSchema>;
+export type ComponentIntelligenceReport = z.infer<typeof componentIntelligenceReportSchema>;

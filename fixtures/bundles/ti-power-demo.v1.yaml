@@ -24,7 +24,24 @@ components:
     category: buck-regulator
     sourceIds: [source:tps-demo-datasheet]
     trustState: reviewed
-    maturity: support-circuits
+    maturity: equation-aware
+    pinRoles:
+      vin: [VIN]
+      ground: [GND, PGND]
+      switch: [SW, PH]
+      feedback: [FB]
+      enable: [EN]
+      bootstrap: [BOOT]
+    supportCircuits:
+      - kind: buck-regulator
+        sourceIds: [source:tps-demo-datasheet]
+        requiredPinRoles: [vin, ground, switch, feedback]
+        optionalPinRoles: [enable, bootstrap, power-good]
+    layoutCautions:
+      - objectRole: input-capacitor
+        severity: warning
+        message: Place input capacitor close to VIN and GND to minimize the hot loop.
+        sourceIds: [source:tps-demo-datasheet]
 patterns:
   - id: pattern:buck-regulator
     name: Buck regulator

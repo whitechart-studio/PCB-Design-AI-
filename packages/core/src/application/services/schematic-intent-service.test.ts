@@ -120,6 +120,25 @@ describe('SchematicIntentService', () => {
     );
   });
 
+  it('reports declared support-circuit requirements that are missing from intent', async () => {
+    const intent = {
+      ...validIntent,
+      components: [
+        {
+          ...validIntent.components[0]!,
+          fields: { RequiredSupportCircuits: 'buck-regulator' },
+        },
+      ],
+    };
+    const report = await new SchematicIntentService(new FakeDocuments(intent)).validate(
+      'intent.yaml',
+    );
+    expect(report.valid).toBe(false);
+    expect(report.findings.map(({ code }) => code)).toContain(
+      'SCH_INTENT_REQUIRED_SUPPORT_CIRCUIT_MISSING',
+    );
+  });
+
   it('reports duplicate IDs, missing sheets, and unallocated requirements', async () => {
     const intent = {
       ...validIntent,

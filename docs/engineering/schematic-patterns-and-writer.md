@@ -8,6 +8,7 @@ then turns valid intent into deterministic `.kicad_sch` files for review and dow
 ```bash
 pcb schematic patterns list
 pcb schematic patterns explain pull-up
+pcb schematic patterns explain buck-regulator
 ```
 
 ## Draft a pull-up
@@ -26,6 +27,26 @@ pcb schematic draft --pattern pull-up --target MCU:ESP32.EN --rail 3V3 --value 1
 
 Pattern drafting returns `SchematicIntent` plus the same validation report used by
 `pcb schematic intent validate`.
+
+## Draft a buck regulator
+
+Equation-aware regulator drafting requires component intelligence, not only a KiCad symbol. Agents
+should first query the governed pin roles and support-circuit requirements:
+
+```bash
+pcb kb inspect-intelligence Regulator:TPS62933
+```
+
+Then draft the support circuit with explicit units:
+
+```bash
+pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A --frequency 1MHz
+```
+
+The first power slice generates the regulator, input and output capacitors, inductor, feedback
+divider, optional bootstrap capacitor, and enable tying when those pin roles are present. The draft
+includes equation IDs, source IDs, assumptions, component values, layout hints, and approval gates.
+Missing support-circuit intelligence or ambiguous component identity blocks generation.
 
 ## Write KiCad
 
