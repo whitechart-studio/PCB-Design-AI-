@@ -1,0 +1,69 @@
+schemaVersion: '1.0'
+sourceRevision: quality-fixtures-v1
+docker:
+  image: pcb-design-platform/kicad-cli@sha256:1111111111111111111111111111111111111111111111111111111111111111
+  composeFile: infra/docker/compose.yaml
+  reproducible: true
+fixtures:
+  - id: kicad-90-hierarchical-schematic
+    kicadVersion: 9.0.7
+    platform: any
+    kind: schematic
+    path: fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+    expectation: valid
+    license:
+      spdx: Apache-2.0
+      source: repo-authored
+      reviewedBy: pcb-quality
+    regeneration:
+      command: pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifacts/generated
+      requiresReview: true
+    driftChecks:
+      - pcb schematic inspect fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+      - pcb schematic netlist fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+  - id: kicad-90-four-layer-board
+    kicadVersion: 9.0.7
+    platform: container
+    kind: board
+    path: fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+    expectation: valid
+    license:
+      spdx: Apache-2.0
+      source: repo-authored
+      reviewedBy: pcb-quality
+    regeneration:
+      command: docker compose -f infra/docker/compose.yaml run --rm kicad pcb drc fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+      requiresReview: true
+    driftChecks:
+      - pcb board inspect fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+      - pcb board analyze fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb --profile fixtures/kicad/9.0/four-layer-board/board-analysis-profile.yaml
+  - id: kicad-90-defective-erc
+    kicadVersion: 9.0.7
+    platform: native
+    kind: report
+    path: fixtures/kicad/defective/erc-errors/report.json
+    expectation: defective
+    license:
+      spdx: Apache-2.0
+      source: repo-authored
+      reviewedBy: pcb-quality
+    regeneration:
+      command: pcb check erc fixtures/kicad/defective/erc-errors/report.json --fail-on never
+      requiresReview: true
+    driftChecks:
+      - pcb check engineering-erc fixtures/kicad/defective/erc-errors/report.json --policy fixtures/kicad/defective/erc-errors/engineering-policy.yaml
+  - id: kicad-90-library-good
+    kicadVersion: 9.0.7
+    platform: any
+    kind: library
+    path: fixtures/kicad/9.0/library-good/asset.yaml
+    expectation: valid
+    license:
+      spdx: Apache-2.0
+      source: repo-authored
+      reviewedBy: pcb-quality
+    regeneration:
+      command: pcb library validate fixtures/kicad/9.0/library-good/asset.yaml
+      requiresReview: true
+    driftChecks:
+      - pcb library validate fixtures/kicad/9.0/library-good/asset.yaml

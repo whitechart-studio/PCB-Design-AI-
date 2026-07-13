@@ -23,6 +23,7 @@ import type {
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
+  QualityGateService,
   RevisionDiffService,
   SchematicService,
   SchematicWriteService,
@@ -59,6 +60,7 @@ export function createServer(
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
+  qualityGateService: QualityGateService,
   revisionDiffService: RevisionDiffService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
@@ -90,6 +92,7 @@ export function createServer(
     mechanicalReviewService,
     placementService,
     projectSessionService,
+    qualityGateService,
     revisionDiffService,
   );
   registerPcbResources(server, projectSessionService);

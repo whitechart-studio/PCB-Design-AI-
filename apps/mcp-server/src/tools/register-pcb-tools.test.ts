@@ -88,6 +88,11 @@ describe('registerPcbTools', () => {
         surface: { schemaVersion: '1.0' },
         open: { schemaVersion: '1.0', sessionId: 'test' },
       }),
+      service({
+        fixtureMatrix: { schemaVersion: '1.0', gate: 'fixture-matrix', passed: true },
+        referenceDesign: { schemaVersion: '1.0', gate: 'reference-design', passed: true },
+        performanceBudgets: { schemaVersion: '1.0', gate: 'performance-budgets', passed: true },
+      }),
       service({ diff: { schemaVersion: '1.0', summary: { added: 0, removed: 0, changed: 0 } } }),
     );
 
@@ -113,6 +118,9 @@ describe('registerPcbTools', () => {
         'plan_manufacturing_jobset',
         'run_manufacturing_jobset',
         'bundle_manufacturing_release',
+        'validate_quality_fixture_matrix',
+        'validate_reference_design_workflow',
+        'check_performance_budgets',
       ]),
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();

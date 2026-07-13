@@ -25,6 +25,7 @@ import {
   type MechanicalReviewService,
   type PlacementService,
   type ProjectSessionService,
+  type QualityGateService,
   type RevisionDiffService,
   type SchematicService,
   type SystemArchitectureService,
@@ -60,6 +61,7 @@ export function createProgram(
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
+  qualityGateService: QualityGateService,
   revisionDiffService: RevisionDiffService,
 ): Command {
   const program = new Command()
@@ -630,6 +632,33 @@ export function createProgram(
     .command('inspect')
     .argument('<manifest>')
     .action(async (manifest: string) => printJson(await projectSessionService.open(manifest)));
+  const quality = program
+    .command('quality')
+    .description('Run deterministic fixture, reference, and performance gates');
+  quality
+    .command('fixture-matrix')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await qualityGateService.fixtureMatrix(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  quality
+    .command('reference-design')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await qualityGateService.referenceDesign(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  quality
+    .command('performance-budgets')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await qualityGateService.performanceBudgets(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
   return program;
 }
 

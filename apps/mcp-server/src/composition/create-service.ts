@@ -31,6 +31,7 @@ import {
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
+  QualityGateService,
   RevisionDiffService,
   SchematicService,
   SchematicWriteService,
@@ -220,6 +221,14 @@ export function createManufacturingJobsetService(): ManufacturingJobsetService {
     ),
     new WorkspaceAssetReader(workspace),
     new WorkspaceAssetWriter(workspace),
+  );
+}
+
+export function createQualityGateService(): QualityGateService {
+  const workspace = createWorkspace();
+  return new QualityGateService(
+    new StructuredDocumentLoader(workspace),
+    new WorkspaceAssetReader(workspace),
   );
 }
 

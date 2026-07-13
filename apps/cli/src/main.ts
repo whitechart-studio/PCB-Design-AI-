@@ -26,6 +26,7 @@ import {
   createMechanicalReviewService,
   createPlacementService,
   createProjectSessionService,
+  createQualityGateService,
   createRevisionDiffService,
   createSchematicService,
   createSystemArchitectureService,
@@ -60,6 +61,7 @@ const program = createProgram(
   createMechanicalReviewService(),
   createPlacementService(),
   createProjectSessionService(),
+  createQualityGateService(),
   createRevisionDiffService(),
 );
 

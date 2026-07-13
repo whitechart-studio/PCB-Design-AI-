@@ -1,0 +1,15 @@
+schemaVersion: '1.0'
+name: controller-reference-release
+sourceRevision: reference-design-v1
+jobs:
+  - id: controller
+    kind: manufacturing-export
+    boardPath: fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb
+    schematicPath: fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+    policyPath: fixtures/kicad/9.0/four-layer-board/manufacturing-export-policy.yaml
+    outputDirectory: artifacts/reference/manufacturing/controller
+release:
+  outputDirectory: artifacts/reference/release
+  signing:
+    mode: hash-only
+    signer: pcb-cli
