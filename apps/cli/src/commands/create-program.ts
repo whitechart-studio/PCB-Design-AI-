@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import { productVersion } from '../version.js';
 import {
   PcbError,
   type ComponentGovernanceService,
@@ -79,7 +80,7 @@ export function createProgram(
   const program = new Command()
     .name('pcb')
     .description('Professional KiCad automation CLI')
-    .version('0.1.0');
+    .version(productVersion);
   program
     .command('doctor')
     .description('Verify the local PCB automation environment')

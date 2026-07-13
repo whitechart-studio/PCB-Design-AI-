@@ -1,0 +1,100 @@
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    environment: production-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: write
+    env:
+      RELEASE_VERSION: ${{ github.ref_name }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/pcb-kicad-cli
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.6.2
+      - run: npm ci --ignore-scripts
+      - name: Validate immutable release identity
+        run: |
+          test "$(git tag --points-at HEAD)" = "${GITHUB_REF_NAME}"
+          node -e "const v=process.env.GITHUB_REF_NAME.slice(1); if(!/^\\d+\\.\\d+\\.\\d+$/.test(v)) process.exit(1)"
+          test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
+      - run: npm run check
+      - run: npm run package:distribution
+      - run: npm run test:distribution
+      - uses: actions/attest@a1948c3f048ba23858d222213b7c278aabede763 # v4
+        with:
+          subject-path: |
+            artifacts/distribution/tarballs/*
+            artifacts/distribution/sbom.spdx.json
+            artifacts/distribution/checksums.sha256
+            artifacts/distribution/provenance.intoto.jsonl
+            artifacts/distribution/release-manifest.json
+      - name: Publish npm packages with trusted publishing
+        run: |
+          npm publish artifacts/distribution/tarballs/whitechart-studio-pcb-cli-*.tgz --access public --provenance
+          npm publish artifacts/distribution/tarballs/whitechart-studio-pcb-mcp-server-*.tgz --access public --provenance
+      - uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4
+      - id: container
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: .
+          file: infra/docker/kicad/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.ref_name }}
+            ${{ env.IMAGE }}:latest
+          build-args: RELEASE_VERSION=${{ github.ref_name }}
+      - uses: actions/attest@a1948c3f048ba23858d222213b7c278aabede763 # v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.container.outputs.digest }}
+          push-to-registry: true
+      - name: Create immutable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "${GITHUB_REF_NAME}"
+          artifacts/distribution/tarballs/*
+          artifacts/distribution/checksums.sha256
+          artifacts/distribution/sbom.spdx.json
+          artifacts/distribution/provenance.intoto.jsonl
+          artifacts/distribution/release-manifest.json
+          --verify-tag --generate-notes --title "${GITHUB_REF_NAME}"
+
+  public-smoke:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node tests/distribution/smoke-public.mjs "${GITHUB_REF_NAME#v}"
