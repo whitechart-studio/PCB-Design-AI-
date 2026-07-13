@@ -39,6 +39,17 @@ netlist comparison, KiCad ERC, review artifact creation, and an approval manifes
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
 
+## Completion Checklist
+
+- The design starts from a requirements or explicit schematic-intent input.
+- Vendor/library knowledge comes from an installed bundle or ingested library catalog.
+- Component pin roles, support-circuit requirements, assumptions, and layout cautions are inspectable.
+- `pcb schematic intent validate` passes before any write.
+- `pcb schematic preview-kicad` is reviewed before generated KiCad files are written.
+- `pcb schematic validate-generated` creates a validation manifest and review artifacts.
+- Bundle locks and source fingerprints are retained with the project.
+- Human GUI review uses browser KiCad only as an optional local review surface, not as the primary agent workflow.
+
 ## MCP Parity
 
 The MCP server exposes the same agent-safe operations for connected agents:
