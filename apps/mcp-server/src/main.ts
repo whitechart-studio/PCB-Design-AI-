@@ -14,6 +14,7 @@ import {
   createManufacturingDrcService,
   createBoardAnalysisService,
   createManufacturingExportService,
+  createMechanicalReviewService,
   createSchematicService,
   createSystemArchitectureService,
 } from './composition/create-service.js';
@@ -34,6 +35,7 @@ const server = createServer(
   createManufacturingDrcService(),
   createBoardAnalysisService(),
   createManufacturingExportService(),
+  createMechanicalReviewService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

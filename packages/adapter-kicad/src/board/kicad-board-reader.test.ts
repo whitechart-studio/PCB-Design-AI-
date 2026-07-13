@@ -26,6 +26,10 @@ describe('KicadBoardReader', () => {
     expect(board.graphics.filter((graphic) => graphic.layer === 'Edge.Cuts')).toHaveLength(2);
     expect(board.zones[0]).toMatchObject({ keepout: true });
     expect(board.footprints[0]).toMatchObject({ reference: 'H1' });
+    expect(board.footprints[0]?.models?.[0]).toMatchObject({
+      path: '../library-good/regulator.step',
+      scale: { x: 1, y: 1, z: 1 },
+    });
     expect(board.footprints[0]?.pads[0]).toMatchObject({ type: 'np_thru_hole', drillMm: 3.2 });
     expect(board.tracks).toHaveLength(2);
     expect(board.vias).toHaveLength(1);

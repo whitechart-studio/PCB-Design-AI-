@@ -18,6 +18,7 @@ import {
   type SchematicWriteService,
   type BoardAnalysisService,
   type ManufacturingExportService,
+  type MechanicalReviewService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -45,6 +46,7 @@ export function createProgram(
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
+  mechanicalReviewService: MechanicalReviewService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -396,6 +398,23 @@ export function createProgram(
         if (!report.passed) process.exitCode = 5;
       },
     );
+  const mechanical = program
+    .command('mechanical')
+    .description('Create deterministic 3D review artifacts and validate mechanical fit');
+  mechanical
+    .command('review')
+    .argument('<board>')
+    .requiredOption('--profile <path>', 'versioned mechanical review profile JSON/YAML')
+    .requiredOption('--output <path>', 'approved artifact output directory')
+    .action(async (boardPath: string, options: { profile: string; output: string }) => {
+      const report = await mechanicalReviewService.review(
+        boardPath,
+        options.profile,
+        options.output,
+      );
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
   return program;
 }
 
