@@ -43,7 +43,10 @@ describe('registerPcbTools', () => {
       service({ validate: {} }),
       service({ inspect: {}, eligibility: {}, registry: {} }),
       service({ capabilities: { schemaVersion: '1.0' } }),
-      service({ inspectSymbol: { id: 'symbol:r' } }),
+      service({
+        inspectSymbol: { id: 'symbol:r' },
+        inspectIntelligence: { schemaVersion: '1.0', symbolId: 'symbol:r' },
+      }),
       service({ validate: { schemaVersion: '1.0', valid: true, findings: [] } }),
       service({ resolve: { schemaVersion: '1.0', status: 'resolved', references: [] } }),
       service({ draft: { schemaVersion: '1.0', patternId: 'pull-up' } }),
@@ -65,6 +68,7 @@ describe('registerPcbTools', () => {
       expect.arrayContaining([
         'list_bundles',
         'inspect_component_knowledge',
+        'inspect_component_intelligence',
         'resolve_schematic_reference',
         'draft_schematic_intent',
         'validate_schematic_intent',

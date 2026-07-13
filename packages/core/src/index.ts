@@ -32,6 +32,7 @@ export * from './application/services/schematic-knowledge-service.js';
 export * from './application/services/schematic-intent-service.js';
 export * from './application/services/schematic-resolver-service.js';
 export * from './application/services/schematic-pattern-service.js';
+export * from './application/services/power-design-engine.js';
 export * from './application/services/schematic-write-service.js';
 export * from './application/services/generated-schematic-validation-service.js';
 export type * from './application/ports/asset-writer-port.js';

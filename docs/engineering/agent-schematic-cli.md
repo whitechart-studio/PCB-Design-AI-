@@ -12,7 +12,9 @@ pcb bundle install fixtures/bundles/ti-power-demo.v1.yaml
 pcb bundle list
 pcb bundle inspect bundle:ti-power-demo
 pcb bundle lock
+pcb kb inspect-intelligence Regulator:TPS62933
 pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
+pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
 pcb schematic intent validate intent.yaml
 pcb schematic write-kicad intent.yaml --out artifacts/design
 pcb schematic validate-generated intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
@@ -42,6 +44,7 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `list_bundles`
 - `inspect_bundle`
 - `inspect_component_knowledge`
+- `inspect_component_intelligence`
 - `resolve_schematic_reference`
 - `draft_schematic_intent`
 - `validate_schematic_intent`

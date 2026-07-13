@@ -8,6 +8,7 @@ describe('SchematicDeveloperService', () => {
     expect(capabilities.commands.map(({ command }) => command)).toEqual(
       expect.arrayContaining([
         'pcb bundle install <manifest>',
+        'pcb kb inspect-intelligence <symbol>',
         'pcb schematic intent validate <intent>',
         'pcb schematic write-kicad <intent> --out <dir>',
         'pcb schematic validate-generated <intent> <schematic>',
