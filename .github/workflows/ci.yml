@@ -33,3 +33,20 @@ jobs:
       - run: npm run crg:check
       - run: npm run check
       - run: npm run build
+  kicad-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:e2e:kicad
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: kicad-e2e-evidence
+          path: artifacts/e2e/kicad
+          if-no-files-found: error

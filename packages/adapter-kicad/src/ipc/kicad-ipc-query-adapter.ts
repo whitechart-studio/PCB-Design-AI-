@@ -33,10 +33,11 @@ export class ProcessKicadIpcTransport implements KicadIpcTransport {
     operation: KicadIpcQueryOperation;
     timeoutMs: number;
   }): Promise<KicadIpcTransportResponse> {
-    const result = await this.runner.run(this.helperExecutable, [request.operation], {
+    const result = await this.runner.run(this.helperExecutable, [], {
       timeoutMs: request.timeoutMs,
       maxStdoutBytes: 256 * 1024,
       maxStderrBytes: 8 * 1024,
+      stdin: JSON.stringify({ operation: request.operation }),
       env: {
         ...process.env,
         KICAD_API_SOCKET: request.endpoint,

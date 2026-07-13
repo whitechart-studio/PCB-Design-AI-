@@ -65,6 +65,32 @@ export class GuardedEditService {
 
     const selectedInstanceId = await this.selectInstance(request);
     await this.ipc.negotiate(selectedInstanceId, request.ipc.timeoutMs);
+    if (this.ipc.executeTransaction) {
+      const transaction = await this.ipc.executeTransaction(
+        selectedInstanceId,
+        request.target.path,
+        request.operations,
+        request.idempotencyKey,
+        request.ipc.timeoutMs,
+      );
+      if (!transaction.validation.passed)
+        return this.finish(request, selectedInstanceId, transaction.snapshotRef, {
+          phase: 'rolled-back',
+          applied: false,
+          validationPassed: false,
+          rolledBack: transaction.rolledBack,
+          findings: transaction.validation.findings,
+        });
+      const result = this.finish(request, selectedInstanceId, transaction.snapshotRef, {
+        phase: 'applied',
+        applied: true,
+        validationPassed: true,
+        rolledBack: false,
+        findings: transaction.validation.findings,
+      });
+      this.completed.set(request.idempotencyKey, result);
+      return result;
+    }
     const snapshot = await this.ipc.snapshot(selectedInstanceId, request.target.path);
     await this.ipc.applyOperations(
       selectedInstanceId,

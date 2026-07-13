@@ -104,8 +104,10 @@ describe('ProcessKicadIpcTransport', () => {
     expect(captured).toBeDefined();
     if (!captured) throw new Error('Runner was not invoked.');
     expect(captured.command).toBe('trusted-helper');
-    expect(captured.args).toEqual(['get-version']);
+    expect(captured.args).toEqual([]);
+    expect(captured.options?.stdin).toBe(JSON.stringify({ operation: 'get-version' }));
     expect(captured.options?.env?.['KICAD_API_TOKEN']).toBe('top-secret');
     expect(JSON.stringify(captured.args)).not.toContain('top-secret');
+    expect(captured.options?.stdin).not.toContain('top-secret');
   });
 });

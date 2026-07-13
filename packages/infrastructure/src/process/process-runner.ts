@@ -10,6 +10,7 @@ export interface ProcessRunOptions {
   readonly maxStderrBytes?: number;
   readonly cwd?: string;
   readonly env?: NodeJS.ProcessEnv;
+  readonly stdin?: string;
 }
 
 export interface ProcessResult {
@@ -51,7 +52,7 @@ export class SafeProcessRunner implements ProcessRunner {
         shell: false,
         cwd: options.cwd,
         env: options.env,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe'],
       });
       const stdout: Buffer[] = [];
       const stderr: Buffer[] = [];
@@ -81,6 +82,8 @@ export class SafeProcessRunner implements ProcessRunner {
 
       if (options.signal?.aborted) abort();
       else options.signal?.addEventListener('abort', abort, { once: true });
+
+      child.stdin.end(options.stdin ?? '', 'utf8');
 
       child.stdout.on('data', (chunk: Buffer) => {
         stdoutBytes += chunk.byteLength;

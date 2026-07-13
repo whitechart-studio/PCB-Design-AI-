@@ -1,0 +1,128 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const root = resolve(import.meta.dirname, '../..');
+const evidence = resolve(root, 'artifacts/e2e/kicad');
+const uid = process.getuid ? process.getuid() : 1000;
+const gid = process.getgid ? process.getgid() : 1000;
+const containerHome = `/tmp/pcb-e2e-home-${uid}`;
+await rm(evidence, { recursive: true, force: true });
+await mkdir(evidence, { recursive: true });
+const cleanBoard = await readFile(
+  resolve(root, 'fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb'),
+  'utf8',
+);
+const invalidBoard = cleanBoard
+  .replace('(net 1 "GND")', '(net 1 "GND")\n  (net 2 "INTENTIONAL_DRC_SHORT")')
+  .replace(
+    '(segment (start 50 40) (end 55 40) (width 0.25) (layer "F.Cu") (net 1)',
+    '(segment (start 52 35) (end 52 45) (width 0.25) (layer "F.Cu") (net 2) (uuid "20000000-0000-0000-0000-000000000020"))\n  (segment (start 50 40) (end 55 40) (width 0.25) (layer "F.Cu") (net 1)',
+  );
+if (invalidBoard === cleanBoard) throw new Error('Unable to construct the negative DRC fixture.');
+await writeFile(resolve(evidence, 'intentional-drc-failure.kicad_pcb'), invalidBoard);
+
+const command = [
+  'set -eu',
+  `mkdir -p /evidence/gerbers /evidence/drill ${containerHome}/.config ${containerHome}/.cache ${containerHome}/.local`,
+  'kicad-cli version > /evidence/version.txt',
+  'kicad-cli pcb drc --format json --output /evidence/drc.json /workspace/fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb',
+  'kicad-cli pcb drc --format json --output /evidence/invalid-drc.json /evidence/intentional-drc-failure.kicad_pcb',
+  'kicad-cli sch erc --format json --output /evidence/erc.json /workspace/fixtures/kicad/9.0/hierarchical-schematic/conformance.kicad_sch',
+  'kicad-cli pcb export gerbers --output /evidence/gerbers --layers F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,Edge.Cuts /workspace/fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb',
+  'kicad-cli pcb export drill --output /evidence/drill --format excellon --excellon-units mm --excellon-zeros-format decimal /workspace/fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb',
+].join('\n');
+
+const result = spawnSync(
+  'docker',
+  [
+    'compose',
+    '-f',
+    'infra/docker/compose.yaml',
+    'run',
+    '--rm',
+    '--volume',
+    `${evidence}:/evidence`,
+    '--env',
+    `HOME=${containerHome}`,
+    '--env',
+    `XDG_CONFIG_HOME=${containerHome}/.config`,
+    '--env',
+    `XDG_CACHE_HOME=${containerHome}/.cache`,
+    '--env',
+    `XDG_DATA_HOME=${containerHome}/.local`,
+    '--entrypoint',
+    'sh',
+    'kicad',
+    '-ec',
+    command,
+  ],
+  {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 4 * 1024 * 1024,
+    env: {
+      ...process.env,
+      LOCAL_UID: String(uid),
+      LOCAL_GID: String(gid),
+    },
+  },
+);
+await writeFile(resolve(evidence, 'container.stdout.log'), result.stdout ?? '');
+await writeFile(resolve(evidence, 'container.stderr.log'), result.stderr ?? '');
+if (result.error) throw result.error;
+if (result.status !== 0)
+  throw new Error(`KiCad E2E container failed with exit code ${result.status}.`);
+
+const drc = JSON.parse(await readFile(resolve(evidence, 'drc.json'), 'utf8'));
+if (!drc || typeof drc !== 'object') throw new Error('KiCad DRC did not produce a JSON object.');
+for (const key of ['violations', 'unconnected_items', 'schematic_parity'])
+  if (!Array.isArray(drc[key]) || drc[key].length !== 0)
+    throw new Error(`Reference board failed KiCad DRC gate: ${key}.`);
+const invalidDrc = JSON.parse(await readFile(resolve(evidence, 'invalid-drc.json'), 'utf8'));
+if (!Array.isArray(invalidDrc.violations) || invalidDrc.violations.length === 0)
+  throw new Error('Deliberately invalid board did not fail the real KiCad DRC gate.');
+const erc = JSON.parse(await readFile(resolve(evidence, 'erc.json'), 'utf8'));
+if (
+  !erc ||
+  typeof erc !== 'object' ||
+  !Array.isArray(erc.sheets) ||
+  erc.sheets.length === 0 ||
+  erc.sheets.some((sheet) => !Array.isArray(sheet.violations) || sheet.violations.length !== 0)
+)
+  throw new Error('KiCad ERC did not produce a valid JSON report.');
+const files = await walk(evidence);
+for (const required of ['version.txt', 'drc.json', 'invalid-drc.json', 'erc.json'])
+  if (!files.some((file) => file.endsWith(required)))
+    throw new Error(`Missing E2E evidence: ${required}`);
+if (!files.some((file) => file.includes('/gerbers/') && /\.(gbr|gtl|gbl|g\d+)$/i.test(file)))
+  throw new Error('KiCad did not produce Gerber evidence.');
+if (!files.some((file) => file.includes('/drill/') && /\.(drl|xln)$/i.test(file)))
+  throw new Error('KiCad did not produce drill evidence.');
+
+const artifacts = await Promise.all(
+  files.sort().map(async (path) => {
+    const data = await readFile(path);
+    return {
+      path: path.slice(evidence.length + 1),
+      bytes: data.length,
+      sha256: createHash('sha256').update(data).digest('hex'),
+    };
+  }),
+);
+await writeFile(
+  resolve(evidence, 'manifest.json'),
+  `${JSON.stringify({ schemaVersion: '1.0', runtime: 'kicad/kicad:9.0.7', artifacts }, null, 2)}\n`,
+);
+process.stdout.write(`KiCad E2E passed with ${artifacts.length} evidence artifacts.\n`);
+
+async function walk(directory) {
+  const result = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) result.push(...(await walk(path)));
+    else if (entry.isFile() && (await stat(path)).size > 0) result.push(path);
+  }
+  return result;
+}

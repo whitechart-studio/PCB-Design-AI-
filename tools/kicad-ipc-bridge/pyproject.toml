@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pcb-kicad-ipc-bridge"
+version = "0.1.0"
+description = "Authenticated KiCad IPC bridge for PCB Design AI"
+requires-python = ">=3.11"
+dependencies = ["kicad-python==0.7.1"]
+
+[project.scripts]
+pcb-kicad-ipc-bridge = "pcb_kicad_ipc_bridge:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pcb_kicad_ipc_bridge"]

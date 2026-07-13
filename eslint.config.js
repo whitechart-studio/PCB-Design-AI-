@@ -8,7 +8,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['vitest.config.ts', 'tools/validation/*.mjs'],
+          allowDefaultProject: ['vitest.config.ts', 'tools/validation/*.mjs', 'tests/e2e/*.mjs'],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -20,7 +20,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tools/**/*.mjs'],
+    files: ['tools/**/*.mjs', 'tests/e2e/*.mjs'],
     languageOptions: { globals: { process: 'readonly' } },
     rules: {
       '@typescript-eslint/no-unsafe-argument': 'off',

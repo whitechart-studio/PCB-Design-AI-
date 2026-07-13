@@ -29,6 +29,15 @@ describe('SafeProcessRunner', () => {
     expect(result).toMatchObject({ exitCode: 7, outcome: 'failure' });
   });
 
+  it('writes bounded request data to child stdin', async () => {
+    const result = await new SafeProcessRunner().run(
+      process.execPath,
+      ['-e', "process.stdin.on('data', value => process.stdout.write(value))"],
+      { stdin: '{"operation":"probe"}' },
+    );
+    expect(result.stdout).toBe('{"operation":"probe"}');
+  });
+
   it('wraps executable start failures in a stable error', async () => {
     await expect(
       new SafeProcessRunner().run('/definitely/missing/pcb-command', []),

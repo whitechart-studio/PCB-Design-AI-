@@ -26,6 +26,12 @@ export type KicadIpcValidation = {
   }>;
 };
 
+export type KicadIpcTransactionResult = {
+  snapshotRef: string;
+  validation: KicadIpcValidation;
+  rolledBack: boolean;
+};
+
 export interface KicadIpcPort {
   discover(request: KicadIpcDiscoveryRequest): Promise<KicadIpcDiscoveryReport>;
   negotiate(instanceId: string, timeoutMs: number): Promise<KicadIpcNegotiation>;
@@ -38,4 +44,11 @@ export interface KicadIpcPort {
   ): Promise<void>;
   validate(instanceId: string, targetPath: string): Promise<KicadIpcValidation>;
   rollback(instanceId: string, snapshotRef: string): Promise<void>;
+  executeTransaction?(
+    instanceId: string,
+    targetPath: string,
+    operations: GuardedEditOperation[],
+    idempotencyKey: string,
+    timeoutMs: number,
+  ): Promise<KicadIpcTransactionResult>;
 }
