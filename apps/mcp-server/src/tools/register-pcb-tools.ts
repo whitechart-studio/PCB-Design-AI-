@@ -27,6 +27,7 @@ import type {
   SchematicPatternService,
   SchematicResolverService,
   ManufacturingExportService,
+  ManufacturingJobsetService,
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
@@ -95,6 +96,7 @@ export function registerPcbTools(
   manufacturingDrcService: ManufacturingDrcService,
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
+  manufacturingJobsetService: ManufacturingJobsetService,
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
@@ -579,6 +581,41 @@ export function registerPcbTools(
       trackedResult(extra, () =>
         manufacturingExportService.export(boardPath, policyPath, outputDirectory, schematicPath),
       ),
+  );
+  server.registerTool(
+    'plan_manufacturing_jobset',
+    {
+      title: 'Plan manufacturing jobset',
+      description:
+        'Validate a workspace-confined manufacturing jobset and return the deterministic job execution plan without writing files.',
+      inputSchema: { jobsetPath: z.string().min(1) },
+    },
+    async ({ jobsetPath }) => result(await manufacturingJobsetService.plan(jobsetPath)),
+  );
+  server.registerTool(
+    'run_manufacturing_jobset',
+    {
+      title: 'Run manufacturing jobset',
+      description:
+        'Execute a validated KiCad manufacturing jobset inside approved workspace roots while retaining structured partial failure results.',
+      inputSchema: { jobsetPath: z.string().min(1) },
+    },
+    async ({ jobsetPath }, extra) =>
+      trackedResult(extra, () => manufacturingJobsetService.run(jobsetPath)),
+  );
+  server.registerTool(
+    'bundle_manufacturing_release',
+    {
+      title: 'Bundle manufacturing release',
+      description:
+        'Create a signed, hash-verified manufacturing release manifest only after all jobset exports and artifact checks pass.',
+      inputSchema: {
+        jobsetPath: z.string().min(1),
+        outputDirectory: z.string().min(1).optional(),
+      },
+    },
+    async ({ jobsetPath, outputDirectory }, extra) =>
+      trackedResult(extra, () => manufacturingJobsetService.bundle(jobsetPath, outputDirectory)),
   );
   server.registerTool(
     'review_board_mechanics_3d',

@@ -43,12 +43,15 @@ const readOnlyTools = [
   'analyze_board_signals',
   'analyze_component_placement',
   'propose_component_placement',
+  'plan_manufacturing_jobset',
 ] as const;
 const artifactWriteTools = [
   'update_bundle',
   'write_kicad_schematic_preview',
   'validate_generated_schematic',
   'export_manufacturing_package',
+  'run_manufacturing_jobset',
+  'bundle_manufacturing_release',
   'review_board_mechanics_3d',
 ] as const;
 
