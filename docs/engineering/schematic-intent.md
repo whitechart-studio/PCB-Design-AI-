@@ -38,3 +38,6 @@ the rest of the engineering-validation CLI surface.
 - `SchematicReadModel` is post-generation or existing-design inspection.
 - Future validation should compare the normalized netlist from the read model against the endpoint
   bindings in the intent model.
+
+Reusable support-circuit expansion and KiCad writing are documented in
+[schematic patterns and writer](schematic-patterns-and-writer.md).

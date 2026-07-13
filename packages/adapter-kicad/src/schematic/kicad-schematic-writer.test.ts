@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { SchematicIntent } from '@pcb/contracts';
+import type { AssetReaderPort, AssetWriterPort } from '@pcb/core';
+import { SchematicService } from '@pcb/core';
+import { KicadSchematicReader } from './kicad-schematic-reader.js';
+import { KicadSchematicWriter } from './kicad-schematic-writer.js';
+
+class MemoryAssets implements AssetReaderPort, AssetWriterPort {
+  files = new Map<string, string>();
+  readText(path: string): Promise<string> {
+    const value = this.files.get(path);
+    if (value === undefined) throw new Error(`missing ${path}`);
+    return Promise.resolve(value);
+  }
+  exists(path: string): Promise<boolean> {
+    return Promise.resolve(this.files.has(path));
+  }
+  writeText(path: string, content: string): Promise<void> {
+    this.files.set(path, content);
+    return Promise.resolve();
+  }
+}
+
+const intent: SchematicIntent = {
+  schemaVersion: '1.0',
+  id: 'intent:writer-test',
+  title: 'Writer test',
+  unallocatedRequirementIds: [],
+  sheets: [
+    { id: 'sheet:root', name: 'Root', file: 'main.kicad_sch', requirementIds: [], evidenceIds: [] },
+  ],
+  components: [
+    {
+      id: 'component:u1',
+      reference: 'U1',
+      value: 'MCU',
+      sheetId: 'sheet:root',
+      symbol: {
+        assetId: 'MCU:ESP32',
+        revision: '1',
+        fingerprint: `sha256:${'a'.repeat(64)}`,
+        validationManifestId: 'manifest:mcu',
+      },
+      footprint: {
+        assetId: 'footprint:mcu',
+        revision: '1',
+        fingerprint: `sha256:${'b'.repeat(64)}`,
+        validationManifestId: 'manifest:mcu-footprint',
+      },
+      fields: { KiCadSymbol: 'MCU:ESP32' },
+      pins: [
+        {
+          number: '1',
+          name: 'EN',
+          electricalType: 'input',
+          requiredNetId: 'net:rst',
+          noConnect: false,
+        },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:r1',
+      reference: 'R1',
+      value: '10k',
+      sheetId: 'sheet:root',
+      symbol: {
+        assetId: 'Device:R',
+        revision: '1',
+        fingerprint: `sha256:${'c'.repeat(64)}`,
+        validationManifestId: 'manifest:r',
+      },
+      footprint: {
+        assetId: 'footprint:0402',
+        revision: '1',
+        fingerprint: `sha256:${'d'.repeat(64)}`,
+        validationManifestId: 'manifest:r-footprint',
+      },
+      fields: { KiCadSymbol: 'Device:R' },
+      pins: [
+        {
+          number: '1',
+          name: 'A',
+          electricalType: 'passive',
+          requiredNetId: 'net:3v3',
+          noConnect: false,
+        },
+        {
+          number: '2',
+          name: 'B',
+          electricalType: 'passive',
+          requiredNetId: 'net:rst',
+          noConnect: false,
+        },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  nets: [
+    {
+      id: 'net:3v3',
+      name: '3V3',
+      domain: 'power',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:rst',
+      name: 'RST',
+      domain: 'reset',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  connections: [
+    {
+      id: 'connection:rail',
+      netId: 'net:3v3',
+      endpoints: [{ componentId: 'component:r1', pinNumber: '1' }],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:rst',
+      netId: 'net:rst',
+      endpoints: [
+        { componentId: 'component:u1', pinNumber: '1' },
+        { componentId: 'component:r1', pinNumber: '2' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  supportCircuits: [],
+  layoutHints: [],
+  approvalGates: [],
+};
+
+describe('KicadSchematicWriter', () => {
+  it('writes deterministic KiCad schematics that the reader can parse into nets', async () => {
+    const assets = new MemoryAssets();
+    const result = await new KicadSchematicWriter(assets).write(intent, 'out');
+    expect(result).toMatchObject({ rootPath: 'out/main.kicad_sch', deterministic: true });
+    const service = new SchematicService(new KicadSchematicReader(assets));
+    const netlist = await service.netlist('out/main.kicad_sch');
+    expect(netlist.nets.map((net) => net.name).sort()).toEqual(['3V3', 'RST']);
+    expect(netlist.nets.find((net) => net.name === 'RST')?.endpoints).toHaveLength(2);
+    const secondAssets = new MemoryAssets();
+    await new KicadSchematicWriter(secondAssets).write(intent, 'out');
+    expect(secondAssets.files.get('out/main.kicad_sch')).toEqual(
+      assets.files.get('out/main.kicad_sch'),
+    );
+  });
+});
