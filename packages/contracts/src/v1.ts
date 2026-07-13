@@ -26,5 +26,6 @@ export * from './manufacturing/jobset.js';
 export * from './mechanical/review.js';
 export * from './mcp/surface.js';
 export * from './editing/revision-diff.js';
+export * from './editing/guarded-edit.js';
 export * from './quality/quality.js';
 export * from './operations/operations.js';

@@ -1,6 +1,7 @@
 import {
   KicadBoardReader,
   KicadCliAdapter,
+  KicadIpcAdapter,
   KicadLibraryCatalogReader,
   KicadManufacturingExporter,
   KicadMechanicalArtifactExporter,
@@ -14,6 +15,7 @@ import {
   BoardService,
   EngineeringErcService,
   GeneratedSchematicValidationService,
+  GuardedEditService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -159,6 +161,13 @@ export function createGeneratedSchematicValidationService(): GeneratedSchematicV
     new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
     new WorkspaceAssetWriter(workspace),
     new PcbService(new KicadCliAdapter(new SafeProcessRunner(), { workspace })),
+  );
+}
+
+export function createGuardedEditService(): GuardedEditService {
+  return new GuardedEditService(
+    new StructuredDocumentLoader(createWorkspace()),
+    new KicadIpcAdapter(),
   );
 }
 

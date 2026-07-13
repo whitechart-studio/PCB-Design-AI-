@@ -6,6 +6,7 @@ import {
   type BoardService,
   type EngineeringErcService,
   type GeneratedSchematicValidationService,
+  type GuardedEditService,
   type BundleService,
   type KnowledgeService,
   type LibraryValidationService,
@@ -50,6 +51,7 @@ export function createProgram(
   schematicPatternService: SchematicPatternService,
   schematicWriteService: SchematicWriteService,
   generatedSchematicValidationService: GeneratedSchematicValidationService,
+  guardedEditService: GuardedEditService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -120,6 +122,38 @@ export function createProgram(
         );
       },
     );
+  const edit = program
+    .command('edit')
+    .description('Preview, approve, apply, validate, and recover guarded KiCad edits');
+  edit
+    .command('ipc-discover')
+    .description('Discover configured KiCad IPC instances without leaking tokens')
+    .option('--instance-id <id>', 'explicit KiCad IPC instance ID')
+    .option('--project <path>', 'project path to match during discovery')
+    .option('--token <token>', 'authentication token; output includes only a fingerprint')
+    .action(async (options: { instanceId?: string; project?: string; token?: string }) =>
+      printJson(
+        await guardedEditService.discover({
+          ...(options.instanceId ? { instanceId: options.instanceId } : {}),
+          ...(options.project ? { projectPath: options.project } : {}),
+          ...(options.token ? { token: options.token } : {}),
+        }),
+      ),
+    );
+  edit
+    .command('preview')
+    .description('Preview a guarded edit transaction without mutating the workspace')
+    .argument('<request>')
+    .action(async (request: string) => printJson(await guardedEditService.preview(request)));
+  edit
+    .command('apply')
+    .description('Apply an explicitly approved guarded edit transaction and roll back on failure')
+    .argument('<request>')
+    .action(async (request: string) => {
+      const report = await guardedEditService.apply(request);
+      printJson(report);
+      if (!report.validationPassed || report.rolledBack) process.exitCode = 5;
+    });
   const check = program.command('check').description('Run electrical or design-rule validation');
   check
     .command('erc')
