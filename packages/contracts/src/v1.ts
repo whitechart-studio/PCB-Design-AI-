@@ -32,3 +32,4 @@ export * from './operations/operations.js';
 export * from './security/security.js';
 export * from './editing/transaction.js';
 export * from './editing/ipc.js';
+export * from './lifecycle/lifecycle.js';

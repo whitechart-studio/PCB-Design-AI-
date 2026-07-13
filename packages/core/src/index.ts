@@ -48,6 +48,7 @@ export * from './application/services/schematic-pattern-service.js';
 export * from './application/services/power-design-engine.js';
 export * from './application/services/schematic-write-service.js';
 export * from './application/services/generated-schematic-validation-service.js';
+export * from './application/services/lifecycle-readiness-service.js';
 export type * from './application/ports/asset-writer-port.js';
 export type * from './application/ports/library-catalog-reader-port.js';
 export type * from './application/ports/schematic-writer-port.js';

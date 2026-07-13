@@ -35,6 +35,7 @@ import {
   type WorkspaceService,
   type EditTransactionService,
   type KicadIpcQueryService,
+  type LifecycleReadinessService,
 } from '@pcb/core';
 import { printJson } from '../presenters/json-presenter.js';
 
@@ -73,6 +74,7 @@ export function createProgram(
   revisionDiffService: RevisionDiffService,
   editTransactionService: EditTransactionService,
   kicadIpcQueryService: KicadIpcQueryService,
+  lifecycleReadinessService: LifecycleReadinessService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -698,6 +700,17 @@ export function createProgram(
     .argument('<manifest>')
     .action(async (manifest: string) => {
       const report = await qualityGateService.performanceBudgets(manifest);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  const lifecycle = program
+    .command('lifecycle')
+    .description('Validate end-to-end CLI, MCP, evidence, and release readiness');
+  lifecycle
+    .command('readiness')
+    .argument('<manifest>')
+    .action(async (manifest: string) => {
+      const report = await lifecycleReadinessService.validate(manifest);
       printJson(report);
       if (!report.passed) process.exitCode = 5;
     });
