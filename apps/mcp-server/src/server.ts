@@ -9,6 +9,7 @@ import type {
   PcbService,
   RequirementsPolicyService,
   RoutingRuleService,
+  ManufacturingDrcService,
   SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
@@ -26,6 +27,7 @@ export function createServer(
   componentSelectionService: ComponentSelectionService,
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
+  manufacturingDrcService: ManufacturingDrcService,
 ): McpServer {
   const server = new McpServer({ name: 'pcb-design-mcp', version: '0.1.0' });
   registerPcbTools(
@@ -41,6 +43,7 @@ export function createServer(
     componentSelectionService,
     boardService,
     routingRuleService,
+    manufacturingDrcService,
   );
   return server;
 }

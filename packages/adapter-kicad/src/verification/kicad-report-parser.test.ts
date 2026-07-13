@@ -54,4 +54,20 @@ describe('parseKicadCheckReport', () => {
     ]);
     expect(report.counts).toMatchObject({ error: 1, warning: 1 });
   });
+
+  it('parses the golden DRC variant with layers, rules, categories, and hash provenance', async () => {
+    const raw = await readFile('fixtures/kicad/defective/drc-errors/report.json', 'utf8');
+    const report = parseKicadCheckReport('drc', 'controller.kicad_pcb', raw, 'warning');
+    expect(report.passed).toBe(false);
+    expect(report.counts).toEqual({ total: 3, error: 1, warning: 1, info: 0, excluded: 1 });
+    expect(report.findings[0]).toMatchObject({
+      rule: 'usb_clearance',
+      category: 'fabrication',
+      layers: ['F.Cu'],
+    });
+    expect(report.findings[0]?.objects?.[0]).toMatchObject({ layer: 'F.Cu' });
+    expect(report.findings[1]).toMatchObject({ category: 'assembly', excluded: true });
+    expect(report.provenance).toMatchObject({ parserVersion: '1.0' });
+    expect(report.provenance?.reportHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+  });
 });

@@ -9,6 +9,7 @@ import {
   PcbService,
   RequirementsPolicyService,
   RoutingRuleService,
+  ManufacturingDrcService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
@@ -92,6 +93,14 @@ export function createBoardService(): BoardService {
 export function createRoutingRuleService(): RoutingRuleService {
   const workspace = createWorkspaceBoundary();
   return new RoutingRuleService(
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
+    new StructuredDocumentLoader(workspace),
+  );
+}
+
+export function createManufacturingDrcService(): ManufacturingDrcService {
+  const workspace = createWorkspaceBoundary();
+  return new ManufacturingDrcService(
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
   );

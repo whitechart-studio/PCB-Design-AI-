@@ -17,6 +17,7 @@ export default defineConfig({
         'packages/core/src/application/services/schematic-service.ts',
         'packages/core/src/application/services/engineering-erc-service.ts',
         'packages/core/src/application/services/routing-rule-service.ts',
+        'packages/core/src/application/services/manufacturing-drc-service.ts',
         'packages/core/src/domain/errors.ts',
         'packages/adapter-kicad/src/cli/kicad-cli-adapter.ts',
         'packages/adapter-kicad/src/schematic/kicad-schematic-reader.ts',

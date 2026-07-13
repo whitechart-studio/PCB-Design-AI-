@@ -3,32 +3,40 @@ import { z } from 'zod';
 import type { CheckFailurePolicy, CheckFinding, CheckReport } from '@pcb/contracts';
 import { PcbError } from '@pcb/core';
 
-const itemSchema = z.object({
-  description: z.string(),
-  pos: z.object({ x: z.number(), y: z.number() }).optional(),
-  uuid: z.string().optional(),
-});
-const violationSchema = z.object({
-  description: z.string(),
-  items: z.array(itemSchema).default([]),
-  severity: z.enum(['error', 'warning', 'ignore', 'excluded']),
-  type: z.string(),
-  excluded: z.boolean().optional(),
-});
-const reportSchema = z.object({
-  $schema: z.string(),
-  coordinate_units: z.literal('mm'),
-  date: z.string(),
-  kicad_version: z.string(),
-  source: z.string(),
-  sheets: z
-    .array(
-      z.object({ path: z.string(), uuid_path: z.string(), violations: z.array(violationSchema) }),
-    )
-    .default([]),
-  violations: z.array(violationSchema).default([]),
-  unconnected_items: z.array(violationSchema).default([]),
-});
+const itemSchema = z
+  .object({
+    description: z.string(),
+    pos: z.object({ x: z.number(), y: z.number() }).optional(),
+    uuid: z.string().optional(),
+    layer: z.string().optional(),
+  })
+  .passthrough();
+const violationSchema = z
+  .object({
+    description: z.string(),
+    items: z.array(itemSchema).default([]),
+    severity: z.enum(['error', 'warning', 'ignore', 'excluded']),
+    type: z.string(),
+    excluded: z.boolean().optional(),
+    rule: z.string().optional(),
+  })
+  .passthrough();
+const reportSchema = z
+  .object({
+    $schema: z.string(),
+    coordinate_units: z.literal('mm'),
+    date: z.string(),
+    kicad_version: z.string(),
+    source: z.string(),
+    sheets: z
+      .array(
+        z.object({ path: z.string(), uuid_path: z.string(), violations: z.array(violationSchema) }),
+      )
+      .default([]),
+    violations: z.array(violationSchema).default([]),
+    unconnected_items: z.array(violationSchema).default([]),
+  })
+  .passthrough();
 
 const remediation: Record<string, string> = {
   power_pin_not_driven: 'Connect a power-output source or add a justified power flag.',
@@ -89,6 +97,8 @@ export function parseKicadCheckReport(
       kicadVersion: parsed.data.kicad_version,
       coordinateUnits: 'mm',
       reportSource: parsed.data.source,
+      reportHash: `sha256:${createHash('sha256').update(raw).digest('hex')}`,
+      parserVersion: '1.0',
     },
     generatedAt: new Date(parsed.data.date.replace(/([+-]\d{2})(\d{2})$/, '$1:$2')).toISOString(),
   };
@@ -113,19 +123,33 @@ function normalizeViolation(
     violation.type,
     ...violation.items.map((item) => item.uuid ?? item.description),
   ].join('|');
+  const layers = [
+    ...new Set(violation.items.flatMap((item) => (item.layer ? [item.layer] : []))),
+  ].sort();
   return {
     id: `finding:${createHash('sha256').update(identity).digest('hex').slice(0, 20)}`,
     code: `KICAD_${violation.type.toUpperCase()}`,
     severity,
     message: violation.description,
-    rule: violation.type,
+    rule: violation.rule ?? violation.type,
+    category: category(violation.type),
+    ...(layers.length ? { layers } : {}),
     sheetPath,
     excluded,
     objects: violation.items.map((item) => ({
       description: item.description,
+      ...(item.layer ? { layer: item.layer } : {}),
       ...(item.uuid ? { uuid: item.uuid } : {}),
       ...(item.pos ? { position: { ...item.pos, unit: 'mm' as const } } : {}),
     })),
     remediation: remediation[violation.type] ?? 'Review the cited KiCad rule and affected objects.',
   };
+}
+
+function category(type: string): CheckFinding['category'] {
+  const normalized = type.toLowerCase();
+  if (/courtyard|silk|paste|mask|assembly|footprint/.test(normalized)) return 'assembly';
+  if (/edge|outline|hole|dimension/.test(normalized)) return 'mechanical';
+  if (/clearance|track|via|drill|annular|copper/.test(normalized)) return 'fabrication';
+  return 'electrical';
 }
