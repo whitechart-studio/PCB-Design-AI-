@@ -51,6 +51,7 @@ const readOnlyTools = [
   'check_performance_budgets',
   'collect_operations_diagnostics',
   'validate_distribution_release_plan',
+  'validate_security_hardening',
 ] as const;
 const artifactWriteTools = [
   'update_bundle',

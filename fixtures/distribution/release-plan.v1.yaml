@@ -23,6 +23,10 @@ packages:
     manifestPath: infra/docker/kicad/Dockerfile
     binary: kicad-cli
     platform: container
+  - name: pcb-design-platform/kicad-gui
+    manifestPath: infra/docker/kicad-gui/Dockerfile
+    binary: kicad
+    platform: container
 artifacts:
   - id: cli-package
     path: fixtures/distribution/release-evidence/cli-package.txt
@@ -36,6 +40,11 @@ artifacts:
     signed: true
   - id: kicad-container
     path: fixtures/distribution/release-evidence/container-image.txt
+    kind: container-image
+    reproducible: true
+    signed: true
+  - id: kicad-gui-container
+    path: fixtures/distribution/release-evidence/gui-container-image.txt
     kind: container-image
     reproducible: true
     signed: true

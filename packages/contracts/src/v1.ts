@@ -29,3 +29,4 @@ export * from './editing/revision-diff.js';
 export * from './editing/guarded-edit.js';
 export * from './quality/quality.js';
 export * from './operations/operations.js';
+export * from './security/security.js';
