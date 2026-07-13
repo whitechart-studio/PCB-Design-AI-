@@ -23,7 +23,7 @@ try {
   assertVersion(releases[1].version);
   install(releases[0]);
   assertVersion(releases[0].version);
-  run('npm', [
+  runNpm([
     'uninstall',
     '--prefix',
     prefix,
@@ -38,7 +38,7 @@ try {
 }
 
 function install(release) {
-  run('npm', [
+  runNpm([
     'install',
     '--ignore-scripts',
     '--no-audit',
@@ -47,6 +47,10 @@ function install(release) {
     prefix,
     ...release.tarballs,
   ]);
+}
+function runNpm(args) {
+  const npmCli = process.env['npm_execpath'];
+  return npmCli ? run(process.execPath, [npmCli, ...args]) : run('npm', args);
 }
 function assertVersion(version) {
   const result = run(join(prefix, 'node_modules', '.bin', executable('pcb')), ['--version']);
@@ -67,6 +71,7 @@ function run(command, args, cwd = root, extraEnv = {}) {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, ...extraEnv, npm_config_cache: join(work, '.npm-cache') },
+    shell: process.platform === 'win32' && command.endsWith('.cmd'),
   });
   if (result.error) throw result.error;
   if (result.status !== 0)

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -16,7 +16,7 @@ const mcpTarball = required(tarballs, 'whitechart-studio-pcb-mcp-server-');
 const prefix = await mkdtemp(join(tmpdir(), 'pcb-distribution-smoke-'));
 
 try {
-  run('npm', [
+  runNpm([
     'install',
     '--ignore-scripts',
     '--no-audit',
@@ -34,7 +34,7 @@ try {
     throw new Error(`CLI version ${version} does not match ${manifest.version}.`);
   if (!run(cli, ['--help']).stdout.includes('Professional KiCad automation CLI'))
     throw new Error('Installed CLI help output is invalid.');
-  const doctor = spawnSync(cli, ['doctor'], { encoding: 'utf8' });
+  const doctor = execute(cli, ['doctor']);
   if (![0, 4].includes(doctor.status ?? -1))
     throw new Error(`Installed CLI doctor failed with ${doctor.status}.`);
   const report = JSON.parse(doctor.stdout);
@@ -42,7 +42,12 @@ try {
     throw new Error('Installed CLI doctor returned an invalid capability report.');
 
   const client = new Client({ name: 'distribution-smoke', version: '1.0.0' });
-  const transport = new StdioClientTransport({ command: mcp, stderr: 'pipe' });
+  await access(mcp);
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [join(prefix, 'node_modules', '@whitechart-studio', 'pcb-mcp-server', 'dist/main.js')],
+    stderr: 'pipe',
+  });
   const timeout = AbortSignal.timeout(10_000);
   await client.connect(transport, { signal: timeout });
   const tools = await client.listTools({}, { signal: timeout });
@@ -66,15 +71,23 @@ function required(names, prefix) {
   return matches[0];
 }
 function run(command, args) {
-  const result = spawnSync(command, args, {
-    encoding: 'utf8',
-    maxBuffer: 8 * 1024 * 1024,
-    env: { ...process.env, npm_config_cache: join(prefix, '.npm-cache') },
-  });
+  const result = execute(command, args);
   if (result.error) throw result.error;
   if (result.status !== 0)
     throw new Error(`${basename(command)} failed: ${(result.stderr || result.stdout).trim()}`);
   return result;
+}
+function runNpm(args) {
+  const npmCli = process.env['npm_execpath'];
+  return npmCli ? run(process.execPath, [npmCli, ...args]) : run('npm', args);
+}
+function execute(command, args) {
+  return spawnSync(command, args, {
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+    env: { ...process.env, npm_config_cache: join(prefix, '.npm-cache') },
+    shell: process.platform === 'win32' && command.endsWith('.cmd'),
+  });
 }
 async function assertPackageInventory(directory) {
   const entries = (await readdir(directory)).sort();
