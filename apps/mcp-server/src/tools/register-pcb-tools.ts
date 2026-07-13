@@ -14,6 +14,7 @@ import type {
   BoardService,
   EngineeringErcService,
   GeneratedSchematicValidationService,
+  GuardedEditService,
   KnowledgeService,
   LibraryValidationService,
   PcbService,
@@ -90,6 +91,7 @@ export function registerPcbTools(
   schematicPatternService: SchematicPatternService,
   schematicWriteService: SchematicWriteService,
   generatedSchematicValidationService: GeneratedSchematicValidationService,
+  guardedEditService: GuardedEditService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -133,6 +135,48 @@ export function registerPcbTools(
           ...(idempotencyKey ? { idempotencyKey } : {}),
         }),
       ),
+  );
+  server.registerTool(
+    'discover_kicad_ipc_instances',
+    {
+      title: 'Discover KiCad IPC instances',
+      description:
+        'Discover configured KiCad GUI/headless IPC instances with explicit selection metadata and token fingerprints only.',
+      inputSchema: {
+        instanceId: z.string().min(1).optional(),
+        projectPath: z.string().min(1).optional(),
+        token: z.string().min(1).optional(),
+      },
+    },
+    async ({ instanceId, projectPath, token }) =>
+      result(
+        await guardedEditService.discover({
+          ...(instanceId ? { instanceId } : {}),
+          ...(projectPath ? { projectPath } : {}),
+          ...(token ? { token } : {}),
+        }),
+      ),
+  );
+  server.registerTool(
+    'preview_guarded_edit',
+    {
+      title: 'Preview guarded KiCad edit',
+      description:
+        'Preview a guarded edit transaction without mutating files, requiring explicit KiCad IPC instance selection when multiple instances exist.',
+      inputSchema: { requestPath: z.string().min(1) },
+    },
+    async ({ requestPath }) => result(await guardedEditService.preview(requestPath)),
+  );
+  server.registerTool(
+    'apply_guarded_edit',
+    {
+      title: 'Apply guarded KiCad edit',
+      description:
+        'Apply an explicitly approved guarded edit through KiCad IPC, validate it, audit it, and roll back from the snapshot on failure.',
+      inputSchema: { requestPath: z.string().min(1) },
+    },
+    async ({ requestPath }, extra) =>
+      trackedResult(extra, () => guardedEditService.apply(requestPath)),
   );
   server.registerTool(
     'discover_capabilities',

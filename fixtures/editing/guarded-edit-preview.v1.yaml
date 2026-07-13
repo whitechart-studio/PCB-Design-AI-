@@ -1,0 +1,19 @@
+schemaVersion: '1.0'
+transactionId: edit:preview-only
+target:
+  kind: schematic
+  path: fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+ipc:
+  instanceId: kicad-reference
+  projectPath: fixtures/kicad/9.0/hierarchical-schematic
+  timeoutMs: 10000
+operations:
+  - op: set-property
+    target: U1.Value
+    value: TPS62840
+validation:
+  required: true
+approval:
+  approved: false
+idempotencyKey: idem:preview-only
+sourceRevision: guarded-editing-v1

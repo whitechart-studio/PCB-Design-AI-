@@ -6,6 +6,8 @@ export const MCP_MAX_BINARY_BYTES = 1_073_741_824;
 const readOnlyTools = [
   'discover_capabilities',
   'diff_design_revisions',
+  'discover_kicad_ipc_instances',
+  'preview_guarded_edit',
   'inspect_project',
   'run_erc',
   'run_drc',
@@ -57,6 +59,7 @@ const artifactWriteTools = [
   'export_manufacturing_package',
   'run_manufacturing_jobset',
   'bundle_manufacturing_release',
+  'apply_guarded_edit',
   'review_board_mechanics_3d',
 ] as const;
 

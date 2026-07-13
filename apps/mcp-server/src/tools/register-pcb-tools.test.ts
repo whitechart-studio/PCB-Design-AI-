@@ -73,6 +73,11 @@ describe('registerPcbTools', () => {
       service({ draft: { schemaVersion: '1.0', patternId: 'pull-up' } }),
       { writeKicad, previewKicad: vi.fn().mockResolvedValue({ schemaVersion: '1.0' }) } as never,
       service({ validate: validateGenerated, readManifest: { schemaVersion: '1.0' } }),
+      service({
+        discover: { schemaVersion: '1.0', instances: [] },
+        preview: { schemaVersion: '1.0', transactionId: 'edit:test' },
+        apply: { schemaVersion: '1.0', transactionId: 'edit:test', validationPassed: true },
+      }),
       service({ inspect: {}, netlist: {}, summary: {} }),
       service({ run: {} }),
       service({ rank: {} }),
@@ -127,6 +132,9 @@ describe('registerPcbTools', () => {
         'check_performance_budgets',
         'collect_operations_diagnostics',
         'validate_distribution_release_plan',
+        'discover_kicad_ipc_instances',
+        'preview_guarded_edit',
+        'apply_guarded_edit',
       ]),
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
