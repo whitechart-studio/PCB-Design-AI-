@@ -21,6 +21,7 @@ export default defineConfig({
         'packages/core/src/application/services/board-analysis-service.ts',
         'packages/core/src/application/services/manufacturing-export-service.ts',
         'packages/core/src/application/services/mechanical-review-service.ts',
+        'packages/core/src/application/services/placement-service.ts',
         'packages/core/src/domain/errors.ts',
         'packages/adapter-kicad/src/cli/kicad-cli-adapter.ts',
         'packages/adapter-kicad/src/schematic/kicad-schematic-reader.ts',

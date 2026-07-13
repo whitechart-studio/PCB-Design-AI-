@@ -22,6 +22,7 @@ import {
   type BoardAnalysisService,
   type ManufacturingExportService,
   type MechanicalReviewService,
+  type PlacementService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -53,6 +54,7 @@ export function createProgram(
   boardAnalysisService: BoardAnalysisService,
   manufacturingExportService: ManufacturingExportService,
   mechanicalReviewService: MechanicalReviewService,
+  placementService: PlacementService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -426,6 +428,27 @@ export function createProgram(
       const report = await boardAnalysisService.analyze(boardPath, options.profile);
       printJson(report);
       if (!report.passed) process.exitCode = 5;
+    });
+  const placement = board
+    .command('placement')
+    .description('Analyze placement quality and create guarded semantic proposals');
+  placement
+    .command('analyze')
+    .argument('<board>')
+    .requiredOption('--profile <path>', 'versioned placement profile JSON/YAML')
+    .action(async (boardPath: string, options: { profile: string }) => {
+      const report = await placementService.analyze(boardPath, options.profile);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
+    });
+  placement
+    .command('propose')
+    .argument('<board>')
+    .requiredOption('--profile <path>', 'versioned placement profile JSON/YAML')
+    .action(async (boardPath: string, options: { profile: string }) => {
+      const proposal = await placementService.propose(boardPath, options.profile);
+      printJson(proposal);
+      if (!proposal.readyForApproval) process.exitCode = 5;
     });
   const manufacturing = program
     .command('manufacturing')
