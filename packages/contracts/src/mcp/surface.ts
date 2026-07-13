@@ -47,6 +47,8 @@ const readOnlyTools = [
   'validate_quality_fixture_matrix',
   'validate_reference_design_workflow',
   'check_performance_budgets',
+  'collect_operations_diagnostics',
+  'validate_distribution_release_plan',
 ] as const;
 const artifactWriteTools = [
   'update_bundle',

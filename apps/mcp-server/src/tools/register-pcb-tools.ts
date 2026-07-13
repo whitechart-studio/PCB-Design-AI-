@@ -29,6 +29,7 @@ import type {
   ManufacturingExportService,
   ManufacturingJobsetService,
   MechanicalReviewService,
+  OperationsService,
   PlacementService,
   ProjectSessionService,
   QualityGateService,
@@ -99,6 +100,7 @@ export function registerPcbTools(
   manufacturingExportService: ManufacturingExportService,
   manufacturingJobsetService: ManufacturingJobsetService,
   mechanicalReviewService: MechanicalReviewService,
+  operationsService: OperationsService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
   qualityGateService: QualityGateService,
@@ -695,6 +697,35 @@ export function registerPcbTools(
       inputSchema: { manifestPath: z.string().min(1) },
     },
     async ({ manifestPath }) => result(await qualityGateService.performanceBudgets(manifestPath)),
+  );
+  server.registerTool(
+    'collect_operations_diagnostics',
+    {
+      title: 'Collect redacted operations diagnostics',
+      description:
+        'Return protocol-clean diagnostics with correlation ID, operation timing, package versions, and redacted environment values without dumping raw paths or secrets.',
+      inputSchema: {
+        correlationId: z.string().min(1).optional(),
+        environmentKeys: z.array(z.string().min(1)).max(50).optional(),
+      },
+    },
+    async ({ correlationId, environmentKeys }) =>
+      result(
+        await operationsService.diagnostics({
+          ...(correlationId ? { correlationId } : {}),
+          ...(environmentKeys ? { environmentKeys } : {}),
+        }),
+      ),
+  );
+  server.registerTool(
+    'validate_distribution_release_plan',
+    {
+      title: 'Validate distribution release plan',
+      description:
+        'Validate signed package, container, checksum, SBOM, provenance, smoke-test, rollback, and least-privilege release evidence without publishing artifacts.',
+      inputSchema: { manifestPath: z.string().min(1) },
+    },
+    async ({ manifestPath }) => result(await operationsService.releasePlan(manifestPath)),
   );
   server.registerTool(
     'open_project_session',

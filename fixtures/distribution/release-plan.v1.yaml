@@ -1,0 +1,71 @@
+schemaVersion: '1.0'
+releaseId: pcb-cli-mcp-0-1-0
+version: 0.1.0
+sourceRevision: distribution-release-v1
+packages:
+  - name: '@pcb/cli'
+    manifestPath: apps/cli/package.json
+    binary: pcb
+    platform: node20
+  - name: '@pcb/cli'
+    manifestPath: apps/cli/package.json
+    binary: pcb
+    platform: node22
+  - name: '@pcb/mcp-server'
+    manifestPath: apps/mcp-server/package.json
+    binary: pcb-mcp
+    platform: node20
+  - name: '@pcb/mcp-server'
+    manifestPath: apps/mcp-server/package.json
+    binary: pcb-mcp
+    platform: node22
+  - name: pcb-design-platform/kicad-cli
+    manifestPath: infra/docker/kicad/Dockerfile
+    binary: kicad-cli
+    platform: container
+artifacts:
+  - id: cli-package
+    path: fixtures/distribution/release-evidence/cli-package.txt
+    kind: package
+    reproducible: true
+    signed: true
+  - id: mcp-package
+    path: fixtures/distribution/release-evidence/mcp-package.txt
+    kind: package
+    reproducible: true
+    signed: true
+  - id: kicad-container
+    path: fixtures/distribution/release-evidence/container-image.txt
+    kind: container-image
+    reproducible: true
+    signed: true
+  - id: checksums
+    path: fixtures/distribution/release-evidence/checksums.sha256
+    kind: checksum
+    reproducible: true
+    signed: true
+  - id: sbom
+    path: fixtures/distribution/release-evidence/sbom.spdx.json
+    kind: sbom
+    reproducible: true
+    signed: false
+  - id: provenance
+    path: fixtures/distribution/release-evidence/provenance.intoto.jsonl
+    kind: provenance
+    reproducible: true
+    signed: true
+smokeTests:
+  - npm ci --ignore-scripts
+  - npm run build
+  - node apps/cli/dist/main.js --help
+  - node apps/mcp-server/dist/main.js --help
+  - pcb --help
+  - pcb-mcp --help
+rollback:
+  documented: true
+  procedurePath: docs/operations/releasing.md
+automation:
+  workflowPath: .github/workflows/ci.yml
+  permissions:
+    - contents:read
+  leastPrivileged: true

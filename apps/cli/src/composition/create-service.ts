@@ -30,6 +30,7 @@ import {
   ManufacturingExportService,
   ManufacturingJobsetService,
   MechanicalReviewService,
+  OperationsService,
   PlacementService,
   ProjectSessionService,
   QualityGateService,
@@ -233,6 +234,14 @@ export function createManufacturingJobsetService(): ManufacturingJobsetService {
 export function createQualityGateService(): QualityGateService {
   const workspace = createWorkspaceBoundary();
   return new QualityGateService(
+    new StructuredDocumentLoader(workspace),
+    new WorkspaceAssetReader(workspace),
+  );
+}
+
+export function createOperationsService(): OperationsService {
+  const workspace = createWorkspaceBoundary();
+  return new OperationsService(
     new StructuredDocumentLoader(workspace),
     new WorkspaceAssetReader(workspace),
   );

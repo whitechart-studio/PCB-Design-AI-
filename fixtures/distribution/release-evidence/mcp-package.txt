@@ -1,0 +1,1 @@
+@pcb/mcp-server package placeholder for reproducible release validation.
