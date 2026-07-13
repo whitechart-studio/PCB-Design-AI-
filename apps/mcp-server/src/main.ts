@@ -24,6 +24,7 @@ import {
   createMechanicalReviewService,
   createPlacementService,
   createProjectSessionService,
+  createRevisionDiffService,
   createSchematicService,
   createSchematicWriteService,
   createSystemArchitectureService,
@@ -56,6 +57,7 @@ const server = createServer(
   createMechanicalReviewService(),
   createPlacementService(),
   createProjectSessionService(),
+  createRevisionDiffService(),
 );
 process.on('SIGINT', () => {
   void server.close().finally(() => process.exit(0));

@@ -30,6 +30,7 @@ import type {
   MechanicalReviewService,
   PlacementService,
   ProjectSessionService,
+  RevisionDiffService,
   SchematicService,
   SchematicWriteService,
   SystemArchitectureService,
@@ -97,8 +98,36 @@ export function registerPcbTools(
   mechanicalReviewService: MechanicalReviewService,
   placementService: PlacementService,
   projectSessionService: ProjectSessionService,
+  revisionDiffService: RevisionDiffService,
 ): void {
   const server = governedToolServer(targetServer);
+  server.registerTool(
+    'diff_design_revisions',
+    {
+      title: 'Diff design revisions semantically',
+      description:
+        'Compare two schematic or board revisions independent of text formatting and return classified changes plus tamper-evident audit metadata.',
+      inputSchema: {
+        beforePath: z.string().min(1),
+        afterPath: z.string().min(1),
+        kind: z.enum(['schematic', 'board']),
+        actor: z.string().min(1).optional(),
+        correlationId: z.string().min(1).optional(),
+        idempotencyKey: z.string().min(1).optional(),
+      },
+    },
+    async ({ beforePath, afterPath, kind, actor, correlationId, idempotencyKey }) =>
+      result(
+        await revisionDiffService.diff({
+          beforePath,
+          afterPath,
+          kind,
+          ...(actor ? { actor } : {}),
+          ...(correlationId ? { correlationId } : {}),
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+        }),
+      ),
+  );
   server.registerTool(
     'discover_capabilities',
     {

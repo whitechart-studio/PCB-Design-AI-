@@ -87,11 +87,13 @@ describe('registerPcbTools', () => {
         surface: { schemaVersion: '1.0' },
         open: { schemaVersion: '1.0', sessionId: 'test' },
       }),
+      service({ diff: { schemaVersion: '1.0', summary: { added: 0, removed: 0, changed: 0 } } }),
     );
 
     expect([...tools.keys()]).toEqual(
       expect.arrayContaining([
         'list_bundles',
+        'diff_design_revisions',
         'inspect_component_knowledge',
         'inspect_component_intelligence',
         'list_bundle_sources',
