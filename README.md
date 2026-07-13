@@ -65,3 +65,5 @@ Deterministic rule precedence, electrical routing constraints, KiCad rule genera
 Complete KiCad DRC normalization, manufacturing profiles, release policy, categorized findings, evidence gaps, and traceable waivers are documented in [DRC and manufacturing verification](docs/engineering/drc-verification.md).
 
 Read-only routing, power, thermal, EMC, and return-path screening with geometry-linked findings and explicit estimate quality is documented in [PCB signal analysis](docs/engineering/pcb-analysis.md).
+
+Atomic Gerber, drill, documentation, model, BOM, and placement releases with independent validation and deterministic manifests are documented in [manufacturing exports](docs/engineering/manufacturing-exports.md).

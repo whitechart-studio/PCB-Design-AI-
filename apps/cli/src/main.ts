@@ -15,6 +15,7 @@ import {
   createSchematicIntentService,
   createSchematicKnowledgeService,
   createBoardAnalysisService,
+  createManufacturingExportService,
   createSchematicService,
   createSystemArchitectureService,
   createWorkspaceService,
@@ -37,6 +38,7 @@ const program = createProgram(
   createRoutingRuleService(),
   createManufacturingDrcService(),
   createBoardAnalysisService(),
+  createManufacturingExportService(),
 );
 
 program.parseAsync().catch((error: unknown) => {
