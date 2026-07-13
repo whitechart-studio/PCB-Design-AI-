@@ -153,12 +153,34 @@ export const schematicPatternDraftResultSchema = z.object({
   validation: schematicIntentValidationReportSchema,
 });
 
+export const schematicWritePreviewSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  valid: z.boolean(),
+  rootSheetId: id,
+  sheets: z.array(
+    z.object({
+      id,
+      name: z.string().min(1),
+      file: z.string().min(1),
+      parentId: id.optional(),
+      componentCount: z.number().int().nonnegative(),
+      childSheetCount: z.number().int().nonnegative(),
+    }),
+  ),
+  componentCount: z.number().int().nonnegative(),
+  netCount: z.number().int().nonnegative(),
+  connectionCount: z.number().int().nonnegative(),
+  findings: z.array(schematicIntentFindingSchema),
+});
+
 export const schematicWriteResultSchema = z.object({
   schemaVersion: z.literal('1.0'),
   intentId: id,
   rootPath: z.string().min(1),
   writtenFiles: z.array(z.string().min(1)),
   deterministic: z.boolean(),
+  preview: schematicWritePreviewSchema.optional(),
 });
 
 export type SchematicIntentEndpoint = z.infer<typeof schematicIntentEndpointSchema>;
@@ -168,4 +190,5 @@ export type SchematicIntentFinding = z.infer<typeof schematicIntentFindingSchema
 export type SchematicIntentValidationReport = z.infer<typeof schematicIntentValidationReportSchema>;
 export type SchematicPatternSummary = z.infer<typeof schematicPatternSummarySchema>;
 export type SchematicPatternDraftResult = z.infer<typeof schematicPatternDraftResultSchema>;
+export type SchematicWritePreview = z.infer<typeof schematicWritePreviewSchema>;
 export type SchematicWriteResult = z.infer<typeof schematicWriteResultSchema>;

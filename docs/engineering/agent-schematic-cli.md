@@ -16,6 +16,7 @@ pcb kb inspect-intelligence Regulator:TPS62933
 pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
 pcb schematic intent validate intent.yaml
+pcb schematic preview-kicad intent.yaml
 pcb schematic write-kicad intent.yaml --out artifacts/design
 pcb schematic validate-generated intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
 pcb schematic artifacts artifacts/review/validation-manifest.json
@@ -31,8 +32,9 @@ netlist comparison, KiCad ERC, review artifact creation, and an approval manifes
 2. Resolve component and pin references through the knowledge base.
 3. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
 4. Validate intent before writing schematic files.
-5. Write deterministic KiCad schematic files.
-6. Validate generated schematics and review exported artifacts.
+5. Preview KiCad generation to inspect hierarchy, counts, and structural findings without writes.
+6. Write deterministic KiCad schematic files.
+7. Validate generated schematics and review exported artifacts.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -48,6 +50,7 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `resolve_schematic_reference`
 - `draft_schematic_intent`
 - `validate_schematic_intent`
+- `preview_kicad_schematic`
 - `write_kicad_schematic_preview`
 - `validate_generated_schematic`
 - `read_generated_schematic_artifacts`

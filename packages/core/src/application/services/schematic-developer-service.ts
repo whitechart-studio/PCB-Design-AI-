@@ -43,6 +43,12 @@ export class SchematicDeveloperService {
           safety: 'blocks invalid intent before generation',
         },
         {
+          command: 'pcb schematic preview-kicad <intent>',
+          mutates: false,
+          output: 'deterministic KiCad write preview',
+          safety: 'checks hierarchy and structural write constraints without creating files',
+        },
+        {
           command: 'pcb schematic write-kicad <intent> --out <dir>',
           mutates: true,
           output: 'KiCad schematic files',
@@ -66,6 +72,7 @@ export class SchematicDeveloperService {
         'inspect component intelligence for pin roles and support-circuit requirements',
         'draft SchematicIntent from pattern or agent input',
         'validate SchematicIntent',
+        'preview KiCad generation without writing files',
         'write KiCad schematic files',
         'validate generated schematic and review artifacts',
       ],
