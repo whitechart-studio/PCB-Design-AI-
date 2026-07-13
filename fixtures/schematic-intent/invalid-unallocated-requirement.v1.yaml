@@ -1,0 +1,11 @@
+schemaVersion: '1.0'
+id: intent:unallocated
+title: Unallocated requirement example
+unallocatedRequirementIds: [req:boot-mode]
+sheets:
+  - id: sheet:root
+    name: Root
+    file: main.kicad_sch
+components: []
+nets: []
+connections: []

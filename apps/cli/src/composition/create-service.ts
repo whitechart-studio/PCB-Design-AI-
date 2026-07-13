@@ -15,6 +15,7 @@ import {
   RequirementsPolicyService,
   RoutingRuleService,
   ManufacturingDrcService,
+  SchematicIntentService,
   SchematicKnowledgeService,
   BoardAnalysisService,
   SchematicService,
@@ -91,6 +92,10 @@ export function createSchematicKnowledgeService(): SchematicKnowledgeService {
       `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
     ),
   );
+}
+
+export function createSchematicIntentService(): SchematicIntentService {
+  return new SchematicIntentService(new StructuredDocumentLoader(createWorkspaceBoundary()));
 }
 
 export function createEngineeringErcService(): EngineeringErcService {

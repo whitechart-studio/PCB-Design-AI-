@@ -1,0 +1,146 @@
+import { z } from 'zod';
+import { assetReferenceSchema } from '../components/components.js';
+
+const id = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[a-zA-Z0-9._:/-]+$/);
+
+const traceSchema = z.object({
+  requirementIds: z.array(id).default([]),
+  evidenceIds: z.array(id).default([]),
+  rationale: z.string().min(1).optional(),
+});
+
+const schematicIntentAssetReferenceSchema = assetReferenceSchema.partial();
+
+export const schematicIntentEndpointSchema = z.object({
+  componentId: id,
+  pinNumber: z.string().min(1),
+});
+
+export const schematicIntentPinBindingSchema = z.object({
+  number: z.string().min(1),
+  name: z.string().optional(),
+  role: z.string().min(1).optional(),
+  electricalType: z.string().min(1).optional(),
+  requiredNetId: id.optional(),
+  noConnect: z.boolean().default(false),
+});
+
+export const schematicIntentSchema = z.object({
+  schemaVersion: z.literal('1.0').default('1.0'),
+  id,
+  title: z.string().min(1),
+  unallocatedRequirementIds: z.array(id).default([]),
+  sheets: z
+    .array(
+      z
+        .object({
+          id,
+          name: z.string().min(1),
+          file: z.string().min(1),
+          parentId: id.optional(),
+          purpose: z.string().min(1).optional(),
+        })
+        .merge(traceSchema),
+    )
+    .min(1),
+  components: z.array(
+    z
+      .object({
+        id,
+        reference: z.string().min(1),
+        value: z.string().default(''),
+        sheetId: id,
+        componentId: id.optional(),
+        symbol: schematicIntentAssetReferenceSchema,
+        footprint: schematicIntentAssetReferenceSchema,
+        fields: z.record(z.string(), z.string()).default({}),
+        pins: z.array(schematicIntentPinBindingSchema).min(1),
+      })
+      .merge(traceSchema),
+  ),
+  nets: z.array(
+    z
+      .object({
+        id,
+        name: z.string().min(1),
+        sheetId: id.optional(),
+        domain: z
+          .enum(['power', 'ground', 'signal', 'interface', 'clock', 'reset', 'analog'])
+          .default('signal'),
+        required: z.boolean().default(false),
+      })
+      .merge(traceSchema),
+  ),
+  connections: z.array(
+    z
+      .object({
+        id,
+        netId: id,
+        endpoints: z.array(schematicIntentEndpointSchema).min(1),
+      })
+      .merge(traceSchema),
+  ),
+  supportCircuits: z
+    .array(
+      z
+        .object({
+          id,
+          kind: z.string().min(1),
+          sheetId: id,
+          generatedComponentIds: z.array(id).default([]),
+          netIds: z.array(id).default([]),
+        })
+        .merge(traceSchema),
+    )
+    .default([]),
+  layoutHints: z
+    .array(
+      z.object({
+        id,
+        kind: z.enum(['relative-placement', 'sheet-region', 'left-to-right-flow']),
+        objectIds: z.array(id).min(1),
+        xMm: z.number().optional(),
+        yMm: z.number().optional(),
+      }),
+    )
+    .default([]),
+  approvalGates: z
+    .array(
+      z.object({
+        id,
+        check: z.string().min(1),
+        status: z.enum(['passed', 'warning', 'blocked']),
+        findingIds: z.array(id).default([]),
+      }),
+    )
+    .default([]),
+});
+
+export const schematicIntentFindingSchema = z.object({
+  code: id,
+  severity: z.enum(['info', 'warning', 'error']),
+  location: z.object({
+    objectType: z.string().min(1),
+    objectId: id.optional(),
+    path: z.string().min(1).optional(),
+  }),
+  message: z.string().min(1),
+  remediation: z.string().min(1),
+});
+
+export const schematicIntentValidationReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  valid: z.boolean(),
+  findings: z.array(schematicIntentFindingSchema),
+});
+
+export type SchematicIntentEndpoint = z.infer<typeof schematicIntentEndpointSchema>;
+export type SchematicIntentPinBinding = z.infer<typeof schematicIntentPinBindingSchema>;
+export type SchematicIntent = z.infer<typeof schematicIntentSchema>;
+export type SchematicIntentFinding = z.infer<typeof schematicIntentFindingSchema>;
+export type SchematicIntentValidationReport = z.infer<typeof schematicIntentValidationReportSchema>;

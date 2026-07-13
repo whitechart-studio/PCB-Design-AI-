@@ -2,6 +2,10 @@
 
 The schematic pipeline provides a read-only, versioned view of KiCad hierarchy, symbols, pins, wires, labels, junctions, and normalized electrical connectivity. KiCad remains the source of authority; every result includes the input path, a SHA-256 content fingerprint, and native UUIDs where available.
 
+For generated schematics, the write-side pre-generation contract is documented separately in
+[schematic intent](schematic-intent.md). `SchematicIntent` describes what should be generated and
+why; this read model describes what KiCad files actually contain.
+
 ## Commands
 
 ```bash

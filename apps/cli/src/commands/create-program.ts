@@ -11,6 +11,7 @@ import {
   type RequirementsPolicyService,
   type RoutingRuleService,
   type ManufacturingDrcService,
+  type SchematicIntentService,
   type SchematicKnowledgeService,
   type BoardAnalysisService,
   type SchematicService,
@@ -28,6 +29,7 @@ export function createProgram(
   libraryValidationService: LibraryValidationService,
   componentGovernanceService: ComponentGovernanceService,
   schematicKnowledgeService: SchematicKnowledgeService,
+  schematicIntentService: SchematicIntentService,
   schematicService: SchematicService,
   engineeringErcService: EngineeringErcService,
   componentSelectionService: ComponentSelectionService,
@@ -269,6 +271,17 @@ export function createProgram(
     .command('summary')
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
+  const schematicIntent = schematic
+    .command('intent')
+    .description('Validate write-side schematic intent before KiCad generation');
+  schematicIntent
+    .command('validate')
+    .argument('<path>')
+    .action(async (path: string) => {
+      const report = await schematicIntentService.validate(path);
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
+    });
   const board = program
     .command('board')
     .description('Inspect KiCad PCB geometry and fabrication intent');

@@ -1,0 +1,94 @@
+schemaVersion: '1.0'
+id: intent:esp32-reset
+title: ESP32 reset pull-up intent
+sheets:
+  - id: sheet:root
+    name: Root
+    file: main.kicad_sch
+    purpose: Top-level reset circuit
+    requirementIds: [req:reset]
+components:
+  - id: component:u1
+    reference: U1
+    value: ESP32
+    sheetId: sheet:root
+    componentId: part:esp32
+    symbol:
+      assetId: symbol:esp32
+      revision: '1'
+      fingerprint: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      validationManifestId: manifest:esp32-symbol
+    footprint:
+      assetId: footprint:esp32
+      revision: '1'
+      fingerprint: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      validationManifestId: manifest:esp32-footprint
+    pins:
+      - number: '1'
+        name: EN
+        electricalType: input
+        requiredNetId: net:esp-rst
+  - id: component:r1
+    reference: R1
+    value: 10k
+    sheetId: sheet:root
+    componentId: part:resistor-10k
+    symbol:
+      assetId: symbol:resistor
+      revision: '1'
+      fingerprint: sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+      validationManifestId: manifest:resistor-symbol
+    footprint:
+      assetId: footprint:0402
+      revision: '1'
+      fingerprint: sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+      validationManifestId: manifest:resistor-footprint
+    pins:
+      - number: '1'
+        name: A
+        requiredNetId: net:3v3
+      - number: '2'
+        name: B
+        requiredNetId: net:esp-rst
+nets:
+  - id: net:3v3
+    name: 3V3
+    domain: power
+    required: true
+  - id: net:esp-rst
+    name: ESP_RST
+    domain: reset
+    required: true
+connections:
+  - id: connection:pullup-rail
+    netId: net:3v3
+    endpoints:
+      - componentId: component:r1
+        pinNumber: '1'
+    requirementIds: [req:reset]
+    rationale: Pull reset high during normal operation.
+  - id: connection:reset-node
+    netId: net:esp-rst
+    endpoints:
+      - componentId: component:u1
+        pinNumber: '1'
+      - componentId: component:r1
+        pinNumber: '2'
+    requirementIds: [req:reset]
+    rationale: Reset node shared by ESP32 enable and pull-up.
+supportCircuits:
+  - id: support:reset-pullup
+    kind: pull-up
+    sheetId: sheet:root
+    generatedComponentIds: [component:r1]
+    netIds: [net:3v3, net:esp-rst]
+    requirementIds: [req:reset]
+    rationale: Required ESP32 reset bias network.
+layoutHints:
+  - id: layout:reset-left-to-right
+    kind: left-to-right-flow
+    objectIds: [component:u1, component:r1, net:esp-rst]
+approvalGates:
+  - id: gate:intent-validation
+    check: intent validation
+    status: passed
