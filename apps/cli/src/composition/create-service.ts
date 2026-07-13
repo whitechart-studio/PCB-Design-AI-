@@ -16,6 +16,7 @@ import {
   RoutingRuleService,
   ManufacturingDrcService,
   SchematicKnowledgeService,
+  BoardAnalysisService,
   SchematicService,
   SystemArchitectureService,
   WorkspaceService,
@@ -119,6 +120,14 @@ export function createRoutingRuleService(): RoutingRuleService {
 export function createManufacturingDrcService(): ManufacturingDrcService {
   const workspace = createWorkspaceBoundary();
   return new ManufacturingDrcService(
+    new KicadBoardReader(new WorkspaceAssetReader(workspace)),
+    new StructuredDocumentLoader(workspace),
+  );
+}
+
+export function createBoardAnalysisService(): BoardAnalysisService {
+  const workspace = createWorkspaceBoundary();
+  return new BoardAnalysisService(
     new KicadBoardReader(new WorkspaceAssetReader(workspace)),
     new StructuredDocumentLoader(workspace),
   );

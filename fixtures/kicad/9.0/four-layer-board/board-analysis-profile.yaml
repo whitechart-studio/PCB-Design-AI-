@@ -1,0 +1,17 @@
+schemaVersion: '1.0'
+name: Four-layer controller signal and power review
+assumptions:
+  - Enclosure shielding and airflow require separate mechanical evidence.
+limits:
+  maximumViaCount: 4
+  minimumNeckdownRatio: 0.5
+  minimumEdgeDistanceMm: 1.0
+  maximumEstimatedTemperatureRiseC: 10
+  maximumLoopProxyMm2: 500
+  minimumClearanceMmPerVolt: 0.01
+  minimumSensitiveSeparationMm: 1.0
+nets:
+  - net: GND
+    role: ground
+    voltageV: 0
+    referenceNets: []

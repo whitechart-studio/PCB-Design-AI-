@@ -63,3 +63,5 @@ KiCad board parsing, mechanical dimensions and contours, enclosure checks, physi
 Deterministic rule precedence, electrical routing constraints, KiCad rule generation, and CLI/MCP usage are documented in [governed routing rules](docs/engineering/routing-rules.md).
 
 Complete KiCad DRC normalization, manufacturing profiles, release policy, categorized findings, evidence gaps, and traceable waivers are documented in [DRC and manufacturing verification](docs/engineering/drc-verification.md).
+
+Read-only routing, power, thermal, EMC, and return-path screening with geometry-linked findings and explicit estimate quality is documented in [PCB signal analysis](docs/engineering/pcb-analysis.md).

@@ -12,6 +12,7 @@ import {
   type RoutingRuleService,
   type ManufacturingDrcService,
   type SchematicKnowledgeService,
+  type BoardAnalysisService,
   type SchematicService,
   type SystemArchitectureService,
   type WorkspaceService,
@@ -33,6 +34,7 @@ export function createProgram(
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
   manufacturingDrcService: ManufacturingDrcService,
+  boardAnalysisService: BoardAnalysisService,
 ): Command {
   const program = new Command()
     .name('pcb')
@@ -303,6 +305,16 @@ export function createProgram(
       const report = await routingRuleService.synthesize(boardPath, constraintsPath);
       printJson(report);
       if (!report.valid) process.exitCode = 5;
+    });
+  board
+    .command('analyze')
+    .description('Analyze routing, power, thermal, EMC, planes, and return paths')
+    .argument('<board>')
+    .requiredOption('--profile <path>', 'board analysis profile JSON/YAML')
+    .action(async (boardPath: string, options: { profile: string }) => {
+      const report = await boardAnalysisService.analyze(boardPath, options.profile);
+      printJson(report);
+      if (!report.passed) process.exitCode = 5;
     });
   return program;
 }

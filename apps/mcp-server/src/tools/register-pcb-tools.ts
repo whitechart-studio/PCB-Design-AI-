@@ -12,6 +12,7 @@ import type {
   RequirementsPolicyService,
   RoutingRuleService,
   ManufacturingDrcService,
+  BoardAnalysisService,
   SchematicService,
   SystemArchitectureService,
 } from '@pcb/core';
@@ -34,6 +35,7 @@ export function registerPcbTools(
   boardService: BoardService,
   routingRuleService: RoutingRuleService,
   manufacturingDrcService: ManufacturingDrcService,
+  boardAnalysisService: BoardAnalysisService,
 ): void {
   server.registerTool(
     'discover_capabilities',
@@ -262,5 +264,16 @@ export function registerPcbTools(
     },
     async ({ boardPath, profilePath }) =>
       result(await manufacturingDrcService.run(boardPath, profilePath)),
+  );
+  server.registerTool(
+    'analyze_board_signals',
+    {
+      title: 'Analyze PCB routing, power, thermal, EMC, and return paths',
+      description:
+        'Run read-only geometry-linked engineering screening with explicit assumptions, estimate quality, and remediation.',
+      inputSchema: { boardPath: z.string().min(1), profilePath: z.string().min(1) },
+    },
+    async ({ boardPath, profilePath }) =>
+      result(await boardAnalysisService.analyze(boardPath, profilePath)),
   );
 }
