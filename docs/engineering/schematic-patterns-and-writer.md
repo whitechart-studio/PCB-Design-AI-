@@ -61,9 +61,24 @@ The writer is intentionally conservative. It emits simple symbol placements, glo
 wire-to-label segments that are easy to parse and diff. Layout aesthetics can improve later, but
 connectivity must remain the authority.
 
-`preview-kicad` returns the sheet hierarchy, component/net/connection counts, and structural
-findings before any file write. `write-kicad` uses the same preview internally and refuses invalid
-intent or unsafe sheet structure before creating files.
+`preview-kicad` returns the sheet hierarchy, component/net/connection counts, placement plan, wiring
+plan, and structural findings before any file write. `write-kicad` uses the same preview internally
+and refuses invalid intent or unsafe sheet structure before creating files.
+
+## Layout and wiring preview
+
+The preview is the agent-facing contract for professional schematic readability before the KiCad
+writer mutates files:
+
+- `placementPlan.componentPlacements` assigns each component to a deterministic grid coordinate and
+  schematic region such as `left-edge`, `center-control`, `right-output`, `top-rail`, or
+  `bottom-ground`.
+- `wiringPlan.netRoutes` chooses the visual representation for each net: orthogonal wire segments,
+  local/global labels, power symbols, ground symbols, or intentionally empty no-connect nets.
+- `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for
+  ERC-compatible output.
+- Preview findings include blocking placement overlap and required-net connectivity checks before
+  schematic generation.
 
 Hierarchical intent writes one `.kicad_sch` per sheet. Each parent sheet contains deterministic
 child-sheet declarations for its immediate children, so nested designs remain editable in KiCad and

@@ -60,6 +60,178 @@ const intent: SchematicIntent = {
   approvalGates: [],
 };
 
+const layoutIntent: SchematicIntent = {
+  schemaVersion: '1.0',
+  id: 'intent:layout-preview',
+  title: 'Layout preview',
+  unallocatedRequirementIds: [],
+  sheets: [
+    { id: 'sheet:root', name: 'Root', file: 'main.kicad_sch', requirementIds: [], evidenceIds: [] },
+  ],
+  components: [
+    {
+      id: 'component:j1',
+      reference: 'J1',
+      value: 'Input connector',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:connector'),
+      footprint: asset('footprint:connector'),
+      fields: {},
+      pins: [
+        { number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false },
+        { number: '2', name: 'GND', requiredNetId: 'net:gnd', noConnect: false },
+        { number: '3', name: 'EN', requiredNetId: 'net:enable', noConnect: false },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:u1',
+      reference: 'U1',
+      value: 'Gate driver',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:driver'),
+      footprint: asset('footprint:driver'),
+      fields: {},
+      pins: [
+        { number: '1', name: 'VDD', requiredNetId: 'net:vin', noConnect: false },
+        { number: '2', name: 'GND', requiredNetId: 'net:gnd', noConnect: false },
+        { number: '3', name: 'PWM', requiredNetId: 'net:pwm', noConnect: false },
+        { number: '4', name: 'EN', requiredNetId: 'net:enable', noConnect: false },
+        { number: '5', name: 'NC', noConnect: true },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:q1',
+      reference: 'Q1',
+      value: 'Power MOSFET',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:mosfet'),
+      footprint: asset('footprint:mosfet'),
+      fields: {},
+      pins: [
+        { number: '1', name: 'G', requiredNetId: 'net:pwm', noConnect: false },
+        { number: '2', name: 'S', requiredNetId: 'net:gnd', noConnect: false },
+        { number: '3', name: 'D', requiredNetId: 'net:sw', noConnect: false },
+        { number: '4', name: 'EN', requiredNetId: 'net:enable', noConnect: false },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:tp1',
+      reference: 'TP1',
+      value: 'Enable test point',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:testpoint'),
+      footprint: asset('footprint:testpoint'),
+      fields: {},
+      pins: [{ number: '1', name: 'EN', requiredNetId: 'net:enable', noConnect: false }],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  nets: [
+    {
+      id: 'net:vin',
+      name: 'VIN',
+      domain: 'power',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:gnd',
+      name: 'GND',
+      domain: 'ground',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:pwm',
+      name: 'PWM',
+      domain: 'signal',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:enable',
+      name: 'EN',
+      domain: 'reset',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:sw',
+      name: 'SW',
+      domain: 'signal',
+      required: false,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  connections: [
+    {
+      id: 'connection:vin',
+      netId: 'net:vin',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '1' },
+        { componentId: 'component:u1', pinNumber: '1' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:gnd',
+      netId: 'net:gnd',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '2' },
+        { componentId: 'component:u1', pinNumber: '2' },
+        { componentId: 'component:q1', pinNumber: '2' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:pwm',
+      netId: 'net:pwm',
+      endpoints: [
+        { componentId: 'component:u1', pinNumber: '3' },
+        { componentId: 'component:q1', pinNumber: '1' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:enable',
+      netId: 'net:enable',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '3' },
+        { componentId: 'component:u1', pinNumber: '4' },
+        { componentId: 'component:q1', pinNumber: '4' },
+        { componentId: 'component:tp1', pinNumber: '1' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:sw',
+      netId: 'net:sw',
+      endpoints: [{ componentId: 'component:q1', pinNumber: '3' }],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  supportCircuits: [],
+  layoutHints: [],
+  approvalGates: [],
+};
+
 describe('SchematicWriteService', () => {
   it('previews the deterministic KiCad write plan without writing files', async () => {
     const writer = new FakeWriter();
@@ -124,6 +296,66 @@ describe('SchematicWriteService', () => {
       ),
     ).rejects.toMatchObject({ code: 'ENGINEERING_VALIDATION_FAILED' });
     expect(invalidWriter.writes).toBe(0);
+  });
+
+  it('includes deterministic placement and orthogonal wiring plans in previews', async () => {
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(layoutIntent),
+      new FakeWriter(),
+    ).previewKicad('layout-intent.yaml');
+    expect(preview.placementPlan.gridMm).toBe(2.54);
+    expect(preview.placementPlan.componentPlacements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          componentId: 'component:j1',
+          reference: 'J1',
+          region: 'left-edge',
+        }),
+        expect.objectContaining({
+          componentId: 'component:u1',
+          reference: 'U1',
+          region: 'center-control',
+        }),
+        expect.objectContaining({
+          componentId: 'component:q1',
+          reference: 'Q1',
+          region: 'right-output',
+        }),
+      ]),
+    );
+    expect(preview.wiringPlan.netRoutes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          netId: 'net:vin',
+          style: 'power-symbol',
+          segmentCount: 2,
+        }),
+        expect.objectContaining({
+          netId: 'net:gnd',
+          style: 'ground-symbol',
+        }),
+        expect.objectContaining({
+          netId: 'net:pwm',
+          style: 'orthogonal-wire',
+          segmentCount: 2,
+        }),
+        expect.objectContaining({
+          netId: 'net:enable',
+          style: 'global-label',
+          label: 'EN',
+        }),
+      ]),
+    );
+    expect(preview.wiringPlan.noConnects).toEqual([
+      {
+        componentId: 'component:u1',
+        pinNumber: '5',
+        reason: 'Pin is intentionally marked no-connect in schematic intent.',
+      },
+    ]);
+    expect(preview.findings).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'SCH_PLACE_COMPONENT_OVERLAP' })]),
+    );
   });
 });
 
