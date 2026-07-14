@@ -1,3 +1,15 @@
+import type { BundlePatternInspectionReport } from '@pcb/contracts';
+
+export type SchematicGenerationPlanInput = {
+  bundlePattern?: BundlePatternInspectionReport;
+  bundleRef?: string;
+  patternId?: string;
+  intentPath?: string;
+  outputDirectory?: string;
+  schematicPath?: string;
+  artifactsDirectory?: string;
+};
+
 export class SchematicDeveloperService {
   capabilities() {
     return {
@@ -16,6 +28,18 @@ export class SchematicDeveloperService {
           mutates: true,
           output: 'reproducible bundle lockfile',
           safety: 'pins installed bundle versions and hashes',
+        },
+        {
+          command: 'pcb bundle inspect-pattern <bundle> <pattern>',
+          mutates: false,
+          output: 'citation-backed schematic pattern requirements',
+          safety: 'reads installed manufacturer bundle metadata before schematic drafting',
+        },
+        {
+          command: 'pcb schematic plan --bundle <bundle> --pattern <pattern>',
+          mutates: false,
+          output: 'agent execution plan for no-GUI schematic generation',
+          safety: 'preflights bundle evidence and required generation gates without file writes',
         },
         {
           command: 'pcb kb inspect-intelligence <symbol>',
@@ -76,6 +100,119 @@ export class SchematicDeveloperService {
         'write KiCad schematic files',
         'validate generated schematic and review artifacts',
       ],
+    };
+  }
+
+  plan(input: SchematicGenerationPlanInput = {}) {
+    const pattern = input.bundlePattern?.pattern;
+    const bundle = input.bundlePattern?.bundle;
+    const bundleRef = input.bundleRef ?? (bundle ? `${bundle.id}@${bundle.version}` : '<bundle>');
+    const patternId = input.patternId ?? pattern?.id ?? '<pattern>';
+    const intentPath = input.intentPath ?? '<intent>';
+    const outputDirectory = input.outputDirectory ?? '<out-dir>';
+    const schematicPath = input.schematicPath ?? '<schematic>';
+    const artifactsDirectory = input.artifactsDirectory ?? '<artifacts-dir>';
+    const inheritedFindings = input.bundlePattern?.findings ?? [];
+    const findings = [
+      ...(input.bundlePattern
+        ? []
+        : [
+            {
+              code: 'SCHEMATIC_PLAN_PATTERN_NOT_INSPECTED',
+              severity: 'warning' as const,
+              message: 'Schematic plan was produced without installed bundle pattern inspection.',
+              remediation:
+                'Run pcb schematic plan with --bundle and --pattern so source citations and pattern requirements are included.',
+            },
+          ]),
+      ...inheritedFindings.map((finding) => ({
+        code: finding.code,
+        severity: finding.severity,
+        message: finding.message,
+        remediation: finding.remediation,
+      })),
+    ].sort((left, right) => left.code.localeCompare(right.code));
+    const ready = !findings.some((finding) => finding.severity === 'error');
+    return {
+      schemaVersion: '1.0' as const,
+      mode: 'cli-first-schematic-developer' as const,
+      ready,
+      bundle: bundle ?? { id: input.bundleRef ?? '<bundle>', version: '<unknown>' },
+      patternId,
+      requiredSymbols:
+        pattern?.requiredSymbols.map((symbol) => ({
+          role: symbol.role,
+          category: symbol.category,
+          symbolIds: symbol.symbolIds,
+          requiredPinRoles: symbol.requiredPinRoles,
+        })) ?? [],
+      requiredNets:
+        pattern?.requiredNets.map((net) => ({
+          role: net.role,
+          name: net.name,
+          required: net.required,
+        })) ?? [],
+      generatedComponents:
+        pattern?.generatedComponents.map((component) => ({
+          role: component.role,
+          kind: component.kind,
+          value: component.value,
+          count: component.count,
+        })) ?? [],
+      validations:
+        pattern?.validationRules.map((rule) => ({
+          id: rule.id,
+          kind: rule.kind,
+          severity: rule.severity,
+          message: rule.message,
+        })) ?? [],
+      drawingHints: pattern?.drawingHints,
+      steps: [
+        {
+          id: 'inspect-pattern',
+          command: `pcb bundle inspect-pattern ${bundleRef} ${patternId}`,
+          mcpTool: 'inspect_bundle_pattern',
+          purpose: 'Load manufacturer pattern requirements, source citations, and drawing hints.',
+        },
+        {
+          id: 'inspect-symbol-intelligence',
+          command: 'pcb kb inspect-intelligence <symbol>',
+          mcpTool: 'inspect_component_intelligence',
+          purpose: 'Verify required pin roles, support circuits, and layout cautions.',
+        },
+        {
+          id: 'draft-intent',
+          command: `pcb schematic draft --pattern ${patternId} --target <target>`,
+          mcpTool: 'draft_schematic_intent',
+          purpose: 'Create SchematicIntent from the selected pattern and agent inputs.',
+        },
+        {
+          id: 'validate-intent',
+          command: `pcb schematic intent validate ${intentPath}`,
+          mcpTool: 'validate_schematic_intent',
+          purpose:
+            'Block invalid endpoints, missing nets, unallocated requirements, and policy gates.',
+        },
+        {
+          id: 'preview-kicad',
+          command: `pcb schematic preview-kicad ${intentPath}`,
+          mcpTool: 'preview_kicad_schematic',
+          purpose: 'Review deterministic sheet/component/net write plan before file creation.',
+        },
+        {
+          id: 'write-kicad',
+          command: `pcb schematic write-kicad ${intentPath} --out ${outputDirectory}`,
+          mcpTool: 'write_kicad_schematic_preview',
+          purpose: 'Write KiCad-native schematic files inside an approved workspace root.',
+        },
+        {
+          id: 'validate-generated',
+          command: `pcb schematic validate-generated ${intentPath} ${schematicPath} --artifacts ${artifactsDirectory}`,
+          mcpTool: 'validate_generated_schematic',
+          purpose: 'Gate generated schematic against intent, ERC, netlist, and review artifacts.',
+        },
+      ],
+      findings,
     };
   }
 }

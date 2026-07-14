@@ -81,6 +81,67 @@ export const bundlePatternSummarySchema = z.object({
   category: z.string().min(1),
   sourceIds: z.array(id).default([]),
   trustState: bundleTrustStateSchema.default('imported'),
+  requiredSymbols: z
+    .array(
+      z.object({
+        role: z.string().min(1),
+        category: z.string().min(1).optional(),
+        symbolIds: z.array(id).default([]),
+        requiredPinRoles: z.array(z.string().min(1)).default([]),
+        sourceIds: z.array(id).default([]),
+      }),
+    )
+    .default([]),
+  requiredNets: z
+    .array(
+      z.object({
+        role: z.string().min(1),
+        name: z.string().min(1).optional(),
+        required: z.boolean().default(true),
+        sourceIds: z.array(id).default([]),
+      }),
+    )
+    .default([]),
+  generatedComponents: z
+    .array(
+      z.object({
+        role: z.string().min(1),
+        kind: z.string().min(1),
+        value: z.string().min(1).optional(),
+        count: z.number().int().positive().default(1),
+        sourceIds: z.array(id).default([]),
+      }),
+    )
+    .default([]),
+  placementHints: z
+    .array(
+      z.object({
+        objectRole: z.string().min(1),
+        severity: z.enum(['info', 'warning', 'error']).default('warning'),
+        message: z.string().min(1),
+        sourceIds: z.array(id).min(1),
+      }),
+    )
+    .default([]),
+  validationRules: z
+    .array(
+      z.object({
+        id,
+        kind: z.string().min(1),
+        severity: z.enum(['info', 'warning', 'error']).default('warning'),
+        message: z.string().min(1),
+        sourceIds: z.array(id).min(1),
+      }),
+    )
+    .default([]),
+  drawingHints: z
+    .object({
+      sheetName: z.string().min(1).optional(),
+      title: z.string().min(1).optional(),
+      blockOrder: z.array(z.string().min(1)).default([]),
+      alignRepeatedChannels: z.boolean().default(false),
+    })
+    .optional(),
 });
 
 export const knowledgeBundleManifestSchema = z.object({
@@ -216,6 +277,24 @@ export const bundleSourceCitationReportSchema = z.object({
   ),
 });
 
+export const bundlePatternInspectionReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  bundle: z.object({ id, version: z.string().min(1), manifestHash: fingerprint.optional() }),
+  pattern: bundlePatternSummarySchema,
+  citationCoverage: z.object({
+    citedSourceIds: z.array(id),
+    missingSourceIds: z.array(id),
+  }),
+  findings: z.array(
+    z.object({
+      code: id,
+      severity: z.enum(['info', 'warning', 'error']),
+      message: z.string().min(1),
+      remediation: z.string().min(1),
+    }),
+  ),
+});
+
 export type BundleTrustState = z.infer<typeof bundleTrustStateSchema>;
 export type BundleSource = z.infer<typeof bundleSourceSchema>;
 export type BundleComponentSummary = z.infer<typeof bundleComponentSummarySchema>;
@@ -229,3 +308,4 @@ export type BundleDiffReport = z.infer<typeof bundleDiffReportSchema>;
 export type BundleUpdateReport = z.infer<typeof bundleUpdateReportSchema>;
 export type BundleImpactReport = z.infer<typeof bundleImpactReportSchema>;
 export type BundleSourceCitationReport = z.infer<typeof bundleSourceCitationReportSchema>;
+export type BundlePatternInspectionReport = z.infer<typeof bundlePatternInspectionReportSchema>;

@@ -34,6 +34,19 @@ sources:
     access: public
     checksum: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     trustState: reviewed
+  - id: source:lmg-demo-datasheet
+    kind: datasheet
+    title: LMG demo half-bridge gate driver datasheet
+    version: Rev A
+    publisher: Texas Instruments
+    documentId: SNOS-DEMO
+    url: https://www.ti.com/
+    localPath: fixtures/vendor/ti/lmg-demo-datasheet.pdf
+    retrievedAt: 2026-07-13T00:00:00.000Z
+    license: TI public documentation
+    access: public
+    checksum: sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+    trustState: reviewed
 components:
   - id: component:tps-demo
     name: TPS demo buck regulator
@@ -59,12 +72,192 @@ components:
         severity: warning
         message: Place input capacitor close to VIN and GND to minimize the hot loop.
         sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
+  - id: component:lmg-demo
+    name: LMG demo half-bridge gate driver
+    manufacturer: Texas Instruments
+    category: gate-driver
+    sourceIds: [source:lmg-demo-datasheet]
+    trustState: reviewed
+    maturity: layout-aware
+    pinRoles:
+      vin: [VDD]
+      ground: [VSS, GND]
+      bootstrap: [HB, BST]
+      high-side-output: [HO]
+      high-side-source: [HS]
+      low-side-output: [LO]
+      pwm-input: [HI, LI, PWM]
+      enable: [EN]
+    supportCircuits:
+      - kind: half-bridge-gate-driver
+        sourceIds: [source:lmg-demo-datasheet]
+        requiredPinRoles:
+          [vin, ground, high-side-output, high-side-source, low-side-output, pwm-input]
+        optionalPinRoles: [bootstrap, enable]
+    layoutCautions:
+      - objectRole: bootstrap-loop
+        severity: warning
+        message: Keep bootstrap diode and capacitor close to HB/BST and HS pins.
+        sourceIds: [source:lmg-demo-datasheet]
 patterns:
   - id: pattern:buck-regulator
     name: Buck regulator
     category: power-regulator
     sourceIds: [source:tps-demo-datasheet]
     trustState: reviewed
+    requiredSymbols:
+      - role: controller
+        category: buck-regulator
+        symbolIds: [component:tps-demo]
+        requiredPinRoles: [vin, ground, switch, feedback]
+        sourceIds: [source:tps-demo-datasheet]
+    requiredNets:
+      - role: input-rail
+        name: VIN
+        sourceIds: [source:tps-demo-datasheet]
+      - role: switch-node
+        name: SW
+        sourceIds: [source:tps-demo-datasheet]
+      - role: feedback
+        name: FB
+        sourceIds: [source:tps-demo-datasheet]
+    generatedComponents:
+      - role: input-capacitor
+        kind: capacitor
+        value: 10uF
+        count: 2
+        sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
+      - role: output-filter-inductor
+        kind: inductor
+        sourceIds: [source:tps-demo-datasheet]
+      - role: feedback-divider
+        kind: resistor-pair
+        sourceIds: [source:tps-demo-datasheet]
+    placementHints:
+      - objectRole: input-capacitor
+        severity: warning
+        message: Place input capacitors adjacent to VIN and GND pins.
+        sourceIds: [source:tps-demo-datasheet, source:tps-demo-evm-guide]
+    validationRules:
+      - id: pattern-rule:buck-feedback-divider
+        kind: connectivity
+        severity: error
+        message: Feedback divider midpoint must connect to FB and not to the switch node.
+        sourceIds: [source:tps-demo-datasheet]
+    drawingHints:
+      sheetName: Power
+      title: Buck Regulator
+      blockOrder: [input, controller, switch-node, feedback, output]
+      alignRepeatedChannels: false
+  - id: pattern:half-bridge-gate-driver
+    name: Half-bridge gate driver
+    category: power-stage
+    sourceIds: [source:lmg-demo-datasheet]
+    trustState: reviewed
+    requiredSymbols:
+      - role: gate-driver
+        category: gate-driver
+        symbolIds: [component:lmg-demo]
+        requiredPinRoles:
+          [vin, ground, high-side-output, high-side-source, low-side-output, pwm-input]
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: high-side-switch
+        category: n-channel-mosfet
+        requiredPinRoles: [gate, drain, source]
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: low-side-switch
+        category: n-channel-mosfet
+        requiredPinRoles: [gate, drain, source]
+        sourceIds: [source:lmg-demo-datasheet]
+    requiredNets:
+      - role: bus-input
+        name: VIN
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: switch-node
+        name: HS
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: high-gate
+        name: HO
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: low-gate
+        name: LO
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: control-input
+        name: PWM
+        sourceIds: [source:lmg-demo-datasheet]
+    generatedComponents:
+      - role: bootstrap-capacitor
+        kind: capacitor
+        value: 470nF
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: bootstrap-diode
+        kind: diode
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: gate-resistors
+        kind: resistor-pair
+        value: 0R
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: output-filter
+        kind: inductor-capacitor
+        sourceIds: [source:lmg-demo-datasheet]
+    placementHints:
+      - objectRole: gate-loop
+        severity: warning
+        message: Route HO/LO gate loops short and keep bootstrap loop compact.
+        sourceIds: [source:lmg-demo-datasheet]
+    validationRules:
+      - id: pattern-rule:half-bridge-no-shoot-through
+        kind: connectivity
+        severity: error
+        message: High-side and low-side gates must be driven by separate driver outputs.
+        sourceIds: [source:lmg-demo-datasheet]
+      - id: pattern-rule:bootstrap-return
+        kind: connectivity
+        severity: error
+        message: Bootstrap capacitor must connect between bootstrap and high-side source nodes.
+        sourceIds: [source:lmg-demo-datasheet]
+    drawingHints:
+      sheetName: Power Stage
+      title: Half-Bridge Gate Driver
+      blockOrder: [input-conditioning, gate-driver, bootstrap, half-bridge, output-filter]
+      alignRepeatedChannels: true
+  - id: pattern:output-filter
+    name: Half-bridge output filter
+    category: power-stage
+    sourceIds: [source:lmg-demo-datasheet]
+    trustState: reviewed
+    requiredSymbols:
+      - role: inductor
+        category: inductor
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: output-capacitor
+        category: capacitor
+        sourceIds: [source:lmg-demo-datasheet]
+    requiredNets:
+      - role: switch-node
+        name: HS
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: filtered-output
+        name: VOUT
+        sourceIds: [source:lmg-demo-datasheet]
+    generatedComponents:
+      - role: filter-inductor
+        kind: inductor
+        sourceIds: [source:lmg-demo-datasheet]
+      - role: output-capacitor
+        kind: capacitor
+        sourceIds: [source:lmg-demo-datasheet]
+    validationRules:
+      - id: pattern-rule:output-filter-series-inductor
+        kind: connectivity
+        severity: error
+        message: Filter inductor must sit between switch node and filtered output.
+        sourceIds: [source:lmg-demo-datasheet]
+    drawingHints:
+      sheetName: Power Stage
+      title: Output Filter
+      blockOrder: [switch-node, inductor, output-capacitor, connector]
+      alignRepeatedChannels: true
 rules:
   - id: rule:input-cap-close
     name: Input capacitor near VIN and GND

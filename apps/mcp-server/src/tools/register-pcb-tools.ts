@@ -250,6 +250,17 @@ export function registerPcbTools(
     async ({ bundleId }) => result(await bundleService.inspect(bundleId)),
   );
   server.registerTool(
+    'inspect_bundle_pattern',
+    {
+      title: 'Inspect bundle schematic pattern',
+      description:
+        'Read one manufacturer schematic pattern with required symbols, nets, generated components, validation rules, drawing hints, and citation coverage.',
+      inputSchema: { bundleId: z.string().min(1), patternId: z.string().min(1) },
+    },
+    async ({ bundleId, patternId }) =>
+      result(await bundleService.inspectPattern(bundleId, patternId)),
+  );
+  server.registerTool(
     'list_bundle_sources',
     {
       title: 'List bundle source citations',
@@ -379,6 +390,44 @@ export function registerPcbTools(
       description: 'Return the no-GUI schematic command surface and recommended agent workflow.',
     },
     () => result(schematicDeveloperService.capabilities()),
+  );
+  server.registerTool(
+    'plan_schematic_generation',
+    {
+      title: 'Plan schematic generation',
+      description:
+        'Produce a read-only agent execution plan from installed bundle pattern metadata through intent validation, KiCad preview, write, and generated schematic validation.',
+      inputSchema: {
+        bundleId: z.string().min(1).optional(),
+        patternId: z.string().min(1).optional(),
+        intentPath: z.string().min(1).optional(),
+        outputDirectory: z.string().min(1).optional(),
+        schematicPath: z.string().min(1).optional(),
+        artifactsDirectory: z.string().min(1).optional(),
+      },
+    },
+    async ({
+      bundleId,
+      patternId,
+      intentPath,
+      outputDirectory,
+      schematicPath,
+      artifactsDirectory,
+    }) => {
+      const bundlePattern =
+        bundleId && patternId ? await bundleService.inspectPattern(bundleId, patternId) : undefined;
+      return result(
+        schematicDeveloperService.plan({
+          ...(bundlePattern ? { bundlePattern } : {}),
+          ...(bundleId ? { bundleRef: bundleId } : {}),
+          ...(patternId ? { patternId } : {}),
+          ...(intentPath ? { intentPath } : {}),
+          ...(outputDirectory ? { outputDirectory } : {}),
+          ...(schematicPath ? { schematicPath } : {}),
+          ...(artifactsDirectory ? { artifactsDirectory } : {}),
+        }),
+      );
+    },
   );
   server.registerTool(
     'inspect_component_knowledge',

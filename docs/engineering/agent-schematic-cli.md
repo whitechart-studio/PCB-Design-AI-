@@ -11,7 +11,9 @@ pcb schematic capabilities
 pcb bundle install fixtures/bundles/ti-power-demo.v1.yaml
 pcb bundle list
 pcb bundle inspect bundle:ti-power-demo
+pcb bundle inspect-pattern bundle:ti-power-demo pattern:half-bridge-gate-driver
 pcb bundle lock
+pcb schematic plan --bundle bundle:ti-power-demo --pattern pattern:half-bridge-gate-driver
 pcb kb inspect-intelligence Regulator:TPS62933
 pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
@@ -29,12 +31,14 @@ netlist comparison, KiCad ERC, review artifact creation, and an approval manifes
 ## Agent Flow
 
 1. Install or inspect locked knowledge bundles.
-2. Resolve component and pin references through the knowledge base.
-3. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
-4. Validate intent before writing schematic files.
-5. Preview KiCad generation to inspect hierarchy, counts, and structural findings without writes.
-6. Write deterministic KiCad schematic files.
-7. Validate generated schematics and review exported artifacts.
+2. Inspect the bundle pattern that will drive the schematic grammar.
+3. Run `pcb schematic plan` to produce the agent execution plan and readiness findings.
+4. Resolve component and pin references through the knowledge base.
+5. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
+6. Validate intent before writing schematic files.
+7. Preview KiCad generation to inspect hierarchy, counts, and structural findings without writes.
+8. Write deterministic KiCad schematic files.
+9. Validate generated schematics and review exported artifacts.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -56,6 +60,8 @@ The MCP server exposes the same agent-safe operations for connected agents:
 
 - `list_bundles`
 - `inspect_bundle`
+- `inspect_bundle_pattern`
+- `plan_schematic_generation`
 - `inspect_component_knowledge`
 - `inspect_component_intelligence`
 - `resolve_schematic_reference`

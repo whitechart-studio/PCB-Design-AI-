@@ -54,6 +54,68 @@ const manifest: KnowledgeBundleManifest = {
       category: 'power-regulator',
       sourceIds: ['source:ti-datasheet'],
       trustState: 'reviewed',
+      requiredSymbols: [
+        {
+          role: 'controller',
+          category: 'buck-regulator',
+          symbolIds: ['component:tps-demo'],
+          requiredPinRoles: ['vin', 'ground', 'switch', 'feedback'],
+          sourceIds: ['source:ti-datasheet'],
+        },
+      ],
+      requiredNets: [
+        {
+          role: 'input-rail',
+          name: 'VIN',
+          required: true,
+          sourceIds: ['source:ti-datasheet'],
+        },
+        {
+          role: 'switch-node',
+          name: 'SW',
+          required: true,
+          sourceIds: ['source:ti-datasheet'],
+        },
+        { role: 'feedback', name: 'FB', required: true, sourceIds: ['source:ti-datasheet'] },
+      ],
+      generatedComponents: [
+        {
+          role: 'input-capacitor',
+          kind: 'capacitor',
+          value: '10uF',
+          count: 2,
+          sourceIds: ['source:ti-datasheet'],
+        },
+        {
+          role: 'feedback-divider',
+          kind: 'resistor-pair',
+          count: 1,
+          sourceIds: ['source:ti-datasheet'],
+        },
+      ],
+      placementHints: [
+        {
+          objectRole: 'input-capacitor',
+          severity: 'warning',
+          message: 'Place input capacitors close to VIN and GND pins.',
+          sourceIds: ['source:ti-datasheet'],
+        },
+      ],
+      validationRules: [
+        {
+          id: 'pattern-rule:buck-feedback-divider',
+          kind: 'connectivity',
+          severity: 'error',
+          message: 'Feedback divider midpoint must connect only to FB and feedback passives.',
+          sourceIds: ['source:ti-datasheet'],
+        },
+      ],
+      drawingHints: {
+        sheetName: 'Power',
+        title: 'Buck Regulator',
+        blockOrder: ['input', 'controller', 'switch-node', 'feedback', 'output'],
+        alignRepeatedChannels: false,
+      },
     },
   ],
   rules: [
@@ -178,6 +240,35 @@ describe('BundleService', () => {
     });
   });
 
+  it('inspects manufacturer schematic patterns with citation coverage and drawing hints', async () => {
+    const report = await new BundleService(
+      new FakeDocuments(manifest),
+      new FakeStore(),
+    ).inspectPattern('bundle:test', 'pattern:buck-regulator');
+    expect(report).toMatchObject({
+      schemaVersion: '1.0',
+      bundle: { id: 'bundle:test', version: '1.0.0' },
+      pattern: {
+        id: 'pattern:buck-regulator',
+        requiredSymbols: [
+          {
+            role: 'controller',
+            requiredPinRoles: ['vin', 'ground', 'switch', 'feedback'],
+          },
+        ],
+        drawingHints: { sheetName: 'Power', title: 'Buck Regulator' },
+      },
+      citationCoverage: {
+        citedSourceIds: ['source:ti-datasheet'],
+        missingSourceIds: [],
+      },
+      findings: [],
+    });
+    expect(report.pattern.generatedComponents).toEqual(
+      expect.arrayContaining([expect.objectContaining({ role: 'input-capacitor', count: 2 })]),
+    );
+  });
+
   it('diffs non-breaking bundle updates without installing by default', async () => {
     const updated: KnowledgeBundleManifest = {
       ...manifest,
@@ -267,6 +358,26 @@ describe('BundleService', () => {
         new FakeDocuments({
           ...manifest,
           components: [{ ...manifest.components[0]!, sourceIds: ['source:missing'] }],
+        }),
+        new FakeStore(),
+      ).install('bundle.yaml'),
+    ).rejects.toMatchObject({ code: 'ENGINEERING_VALIDATION_FAILED' });
+
+    await expect(
+      new BundleService(
+        new FakeDocuments({
+          ...manifest,
+          patterns: [
+            {
+              ...manifest.patterns[0]!,
+              validationRules: [
+                {
+                  ...manifest.patterns[0]!.validationRules[0]!,
+                  sourceIds: ['source:missing'],
+                },
+              ],
+            },
+          ],
         }),
         new FakeStore(),
       ).install('bundle.yaml'),

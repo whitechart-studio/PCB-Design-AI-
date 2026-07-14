@@ -21,6 +21,7 @@ state and project policy.
 pcb bundle install fixtures/bundles/ti-power-demo.v1.yaml
 pcb bundle list
 pcb bundle inspect bundle:ti-power-demo
+pcb bundle inspect-pattern bundle:ti-power-demo pattern:half-bridge-gate-driver
 pcb bundle sources bundle:ti-power-demo
 pcb bundle update fixtures/bundles/ti-power-demo.v2.yaml
 pcb bundle update fixtures/bundles/ti-power-demo.v2.yaml --approve
@@ -44,3 +45,20 @@ content-addressed.
 `pcb bundle update` previews a diff by default; `--approve` is required before the update is
 installed. `pcb bundle impact` scans an intent or project manifest for affected component IDs,
 pattern IDs, source IDs, and schematic intent IDs.
+
+## Manufacturer schematic patterns
+
+Bundle patterns can carry schematic-generation grammar beyond a pattern name:
+
+- `requiredSymbols`: component roles, optional candidate component IDs, and required pin roles.
+- `requiredNets`: named or role-based nets that must exist in the generated intent.
+- `generatedComponents`: passives, bootstrap parts, filters, connectors, or repeated blocks the
+  pattern expects the generator to create.
+- `placementHints`: citation-backed layout/drawing cautions that should become schematic notes and
+  later PCB placement constraints.
+- `validationRules`: citation-backed checks that must pass before PCB handoff.
+- `drawingHints`: sheet titles, block order, and repeated-channel alignment preferences.
+
+`pcb bundle inspect-pattern` returns the pattern plus citation coverage and findings. Missing source
+records are blocking errors. Missing top-level citations, missing symbol requirements, or missing
+validation rules are warnings so draft bundles can still be inspected before they are promoted.

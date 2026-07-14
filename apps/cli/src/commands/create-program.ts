@@ -277,6 +277,14 @@ export function createProgram(
     .argument('<bundle>')
     .action(async (bundleId: string) => printJson(await bundleService.inspect(bundleId)));
   bundle
+    .command('inspect-pattern')
+    .description('Inspect one citation-backed schematic pattern inside an installed bundle')
+    .argument('<bundle>')
+    .argument('<pattern>')
+    .action(async (bundleId: string, patternId: string) =>
+      printJson(await bundleService.inspectPattern(bundleId, patternId)),
+    );
+  bundle
     .command('sources')
     .description('List governed bundle sources and citation coverage')
     .argument('<bundle>')
@@ -427,6 +435,41 @@ export function createProgram(
     .command('capabilities')
     .description('Return the no-GUI schematic developer command surface for agents')
     .action(() => printJson(schematicDeveloperService.capabilities()));
+  schematic
+    .command('plan')
+    .description('Plan a no-GUI schematic generation workflow for an agent')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .option('--intent <path>', 'SchematicIntent path used by later steps')
+    .option('--out <dir>', 'KiCad schematic output directory used by later steps')
+    .option('--schematic <path>', 'generated schematic path used by validation')
+    .option('--artifacts <dir>', 'validation artifact directory used by later steps')
+    .action(
+      async (options: {
+        bundle?: string;
+        pattern?: string;
+        intent?: string;
+        out?: string;
+        schematic?: string;
+        artifacts?: string;
+      }) => {
+        const bundlePattern =
+          options.bundle && options.pattern
+            ? await bundleService.inspectPattern(options.bundle, options.pattern)
+            : undefined;
+        const plan = schematicDeveloperService.plan({
+          ...(bundlePattern ? { bundlePattern } : {}),
+          ...(options.bundle ? { bundleRef: options.bundle } : {}),
+          ...(options.pattern ? { patternId: options.pattern } : {}),
+          ...(options.intent ? { intentPath: options.intent } : {}),
+          ...(options.out ? { outputDirectory: options.out } : {}),
+          ...(options.schematic ? { schematicPath: options.schematic } : {}),
+          ...(options.artifacts ? { artifactsDirectory: options.artifacts } : {}),
+        });
+        printJson(plan);
+        if (!plan.ready) process.exitCode = 5;
+      },
+    );
   schematic
     .command('inspect')
     .argument('<path>')
