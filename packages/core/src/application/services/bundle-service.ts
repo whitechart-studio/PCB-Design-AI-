@@ -3,12 +3,15 @@ import { ZodError } from 'zod';
 import {
   bundleDiffReportSchema,
   bundleImpactReportSchema,
+  bundlePatternInspectionReportSchema,
   bundleSourceCitationReportSchema,
   bundleUpdateReportSchema,
   knowledgeBundleManifestSchema,
   type BundleChangeItem,
   type BundleDiffReport,
   type BundleImpactReport,
+  type BundlePatternInspectionReport,
+  type BundlePatternSummary,
   type BundleSourceCitationReport,
   type BundleUpdateReport,
   type InstalledKnowledgeBundle,
@@ -53,6 +56,28 @@ export class BundleService {
     return bundle;
   }
 
+  async inspectPattern(ref: string, patternId: string): Promise<BundlePatternInspectionReport> {
+    const bundle = await this.bundleFromRef(ref);
+    const pattern = bundle.patterns.find((candidate) => candidate.id === patternId);
+    if (!pattern)
+      throw new PcbError(
+        'INVALID_REQUEST',
+        `Unknown bundle pattern ${patternId}.`,
+        'Inspect the bundle first or choose a pattern ID from its patterns list.',
+      );
+    const sourceIds = new Set(bundle.sources.map(({ id }) => id));
+    const citedSourceIds = [...new Set(patternSourceIds(pattern))].sort();
+    const missingSourceIds = citedSourceIds.filter((sourceId) => !sourceIds.has(sourceId));
+    const findings = patternFindings(pattern, missingSourceIds);
+    return bundlePatternInspectionReportSchema.parse({
+      schemaVersion: '1.0',
+      bundle: bundleHeader(bundle),
+      pattern,
+      citationCoverage: { citedSourceIds, missingSourceIds },
+      findings,
+    });
+  }
+
   lock(): Promise<KnowledgeBundleLockfile> {
     return this.store.lock();
   }
@@ -70,7 +95,7 @@ export class BundleService {
             .filter((component) => component.sourceIds.includes(source.id))
             .map(({ id }) => id),
           patterns: bundle.patterns
-            .filter((pattern) => pattern.sourceIds.includes(source.id))
+            .filter((pattern) => patternSourceIds(pattern).includes(source.id))
             .map(({ id }) => id),
           rules: bundle.rules
             .filter((rule) => rule.sourceIds.includes(source.id))
@@ -191,7 +216,7 @@ function validateProductionEvidence(manifest: KnowledgeBundleManifest): void {
     ...manifest.components.flatMap((component) =>
       component.layoutCautions.flatMap((layoutCaution) => layoutCaution.sourceIds),
     ),
-    ...manifest.patterns.flatMap((pattern) => pattern.sourceIds),
+    ...manifest.patterns.flatMap(patternSourceIds),
     ...manifest.rules.flatMap((rule) => rule.sourceIds),
     ...manifest.changelog.flatMap((entry) => entry.sourceIds),
   ];
@@ -217,6 +242,59 @@ function validateProductionEvidence(manifest: KnowledgeBundleManifest): void {
       `Production-approved bundle evidence must be content-addressed; missing checksums for ${missingChecksums.join(', ')}.`,
       'Add source checksums or lower the trust state until evidence is governed.',
     );
+}
+
+function patternSourceIds(pattern: BundlePatternSummary): string[] {
+  return [
+    ...(pattern.sourceIds ?? []),
+    ...(pattern.requiredSymbols ?? []).flatMap((symbol) => symbol.sourceIds ?? []),
+    ...(pattern.requiredNets ?? []).flatMap((net) => net.sourceIds ?? []),
+    ...(pattern.generatedComponents ?? []).flatMap((component) => component.sourceIds ?? []),
+    ...(pattern.placementHints ?? []).flatMap((hint) => hint.sourceIds ?? []),
+    ...(pattern.validationRules ?? []).flatMap((rule) => rule.sourceIds ?? []),
+  ];
+}
+
+function patternFindings(pattern: BundlePatternSummary, missingSourceIds: string[]) {
+  const findings = [];
+  if ((pattern.sourceIds ?? []).length === 0)
+    findings.push({
+      code: 'BUNDLE_PATTERN_MISSING_TOP_LEVEL_CITATION',
+      severity: 'warning' as const,
+      message: `Pattern ${pattern.id} has no top-level source citation.`,
+      remediation:
+        'Cite at least one datasheet, application note, EVM guide, or reference design source.',
+    });
+  if (missingSourceIds.length > 0)
+    findings.push({
+      code: 'BUNDLE_PATTERN_MISSING_SOURCE_RECORD',
+      severity: 'error' as const,
+      message: `Pattern ${pattern.id} cites unknown source IDs: ${missingSourceIds.join(', ')}.`,
+      remediation: 'Add governed source records for every pattern citation before drafting.',
+    });
+  if (pattern.trustState === 'deprecated' || pattern.trustState === 'revoked')
+    findings.push({
+      code: 'BUNDLE_PATTERN_STALE_OR_REVOKED',
+      severity: pattern.trustState === 'revoked' ? ('error' as const) : ('warning' as const),
+      message: `Pattern ${pattern.id} is ${pattern.trustState}.`,
+      remediation: 'Use a reviewed or production-approved bundle version for new schematics.',
+    });
+  if ((pattern.requiredSymbols ?? []).length === 0)
+    findings.push({
+      code: 'BUNDLE_PATTERN_NO_REQUIRED_SYMBOLS',
+      severity: 'warning' as const,
+      message: `Pattern ${pattern.id} does not declare required symbol roles.`,
+      remediation:
+        'Add role-based symbol requirements so agents can check the schematic knowledge base.',
+    });
+  if ((pattern.validationRules ?? []).length === 0)
+    findings.push({
+      code: 'BUNDLE_PATTERN_NO_VALIDATION_RULES',
+      severity: 'warning' as const,
+      message: `Pattern ${pattern.id} does not declare validation rules.`,
+      remediation: 'Add ERC, connectivity, value, or layout validation rules with citations.',
+    });
+  return findings.sort((left, right) => left.code.localeCompare(right.code));
 }
 
 function diffBundles(

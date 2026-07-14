@@ -54,6 +54,12 @@ describe('registerPcbTools', () => {
       service({
         list: { schemaVersion: '1.0', bundles: [] },
         inspect: { id: 'bundle:test' },
+        inspectPattern: {
+          schemaVersion: '1.0',
+          bundle: { id: 'bundle:test', version: '1.0.0' },
+          pattern: { id: 'pattern:buck-regulator' },
+          findings: [],
+        },
         sources: { schemaVersion: '1.0', sources: [] },
         diff: { schemaVersion: '1.0', breaking: false },
         update: { schemaVersion: '1.0', approved: false, installed: false },
@@ -63,7 +69,10 @@ describe('registerPcbTools', () => {
       service({ generate: {} }),
       service({ validate: {} }),
       service({ inspect: {}, eligibility: {}, registry: {} }),
-      service({ capabilities: { schemaVersion: '1.0' } }),
+      service({
+        capabilities: { schemaVersion: '1.0' },
+        plan: { schemaVersion: '1.0', ready: true },
+      }),
       service({
         inspectSymbol: { id: 'symbol:r' },
         inspectIntelligence: { schemaVersion: '1.0', symbolId: 'symbol:r' },
@@ -121,6 +130,7 @@ describe('registerPcbTools', () => {
     expect([...tools.keys()]).toEqual(
       expect.arrayContaining([
         'list_bundles',
+        'inspect_bundle_pattern',
         'diff_design_revisions',
         'inspect_component_knowledge',
         'inspect_component_intelligence',
@@ -128,6 +138,7 @@ describe('registerPcbTools', () => {
         'diff_bundles',
         'update_bundle',
         'analyze_bundle_impact',
+        'plan_schematic_generation',
         'resolve_schematic_reference',
         'draft_schematic_intent',
         'validate_schematic_intent',
