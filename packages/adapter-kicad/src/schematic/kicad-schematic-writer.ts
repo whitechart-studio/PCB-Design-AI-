@@ -83,11 +83,19 @@ function renderLibrarySymbols(components: SchematicIntent['components']): string
     .map(([libraryId, pins]) =>
       [
         `    (symbol "${quote(libraryId)}"`,
-        `      (symbol "${quote(`${libraryId}_1_1`)}"`,
-        ...pins.map(
-          (pin) =>
-            `        (pin ${pin.electricalType} line (at ${pin.relative.x} ${pin.relative.y} 0) (length 2.54) (name "${quote(pin.name)}") (number "${quote(pin.number)}"))`,
-        ),
+        '      (exclude_from_sim no)',
+        '      (in_bom yes)',
+        '      (on_board yes)',
+        '      (property "Reference" "U"',
+        '        (at 0 0 0)',
+        '        (show_name no)',
+        '        (effects (font (size 1.27 1.27))))',
+        '      (property "Value" ""',
+        '        (at 0 2.54 0)',
+        '        (show_name no)',
+        '        (effects (font (size 1.27 1.27))))',
+        `      (symbol "${quote(`${symbolBaseName(libraryId)}_1_1`)}"`,
+        ...pins.map((pin) => renderLibraryPin(pin)),
         '      )',
         '    )',
       ].join('\n'),
@@ -96,17 +104,30 @@ function renderLibrarySymbols(components: SchematicIntent['components']): string
 }
 
 function renderComponent(component: SchematicIntent['components'][number], at: Point): string {
+  const properties = [
+    ['Reference', component.reference, { x: at.x, y: at.y - 7.62, hide: false }],
+    ['Value', component.value, { x: at.x, y: at.y + 7.62, hide: false }],
+    ['Footprint', component.footprint.assetId ?? '', { x: at.x, y: at.y + 10.16, hide: true }],
+    ...Object.entries(component.fields)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(
+        ([key, value], index) =>
+          [key, value, { x: at.x, y: at.y + 12.7 + index * 2.54, hide: true }] as const,
+      ),
+  ] as const;
   return [
     '  (symbol',
     `    (lib_id "${quote(libraryIdFor(component))}")`,
     `    (at ${at.x} ${at.y} 0)`,
+    '    (unit 1)',
+    '    (exclude_from_sim no)',
+    '    (in_bom yes)',
+    '    (on_board yes)',
+    '    (dnp no)',
     `    (uuid "${stableUuid(component.id)}")`,
-    `    (property "Reference" "${quote(component.reference)}")`,
-    `    (property "Value" "${quote(component.value)}")`,
-    `    (property "Footprint" "${quote(component.footprint.assetId ?? '')}")`,
-    ...Object.entries(component.fields)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, value]) => `    (property "${quote(key)}" "${quote(value)}")`),
+    ...properties.map(([key, value, propertyAt]) =>
+      renderProperty(key, value, propertyAt.x, propertyAt.y, propertyAt.hide),
+    ),
     ...component.pins
       .sort((left, right) => left.number.localeCompare(right.number))
       .map(
@@ -114,6 +135,29 @@ function renderComponent(component: SchematicIntent['components'][number], at: P
           `    (pin "${quote(pin.number)}" (uuid "${stableUuid(`${component.id}:${pin.number}`)}"))`,
       ),
     '  )',
+  ].join('\n');
+}
+
+function renderLibraryPin(pin: PinPlacement): string {
+  return [
+    `        (pin ${pin.electricalType} line`,
+    `          (at ${pin.relative.x} ${pin.relative.y} 0)`,
+    '          (length 2.54)',
+    `          (name "${quote(pin.name)}"`,
+    '            (effects (font (size 1.27 1.27))))',
+    `          (number "${quote(pin.number)}"`,
+    '            (effects (font (size 1.27 1.27))))',
+    '        )',
+  ].join('\n');
+}
+
+function renderProperty(key: string, value: string, x: number, y: number, hide: boolean): string {
+  return [
+    `    (property "${quote(key)}" "${quote(value)}"`,
+    `      (at ${x} ${y} 0)`,
+    ...(hide ? ['      (hide yes)'] : []),
+    '      (show_name no)',
+    '      (effects (font (size 1.27 1.27))))',
   ].join('\n');
 }
 
@@ -149,10 +193,27 @@ function renderConnections(
         const name = net?.name ?? connection.netId;
         return [
           `  (wire (pts (xy ${pinPosition.x} ${pinPosition.y}) (xy ${labelPosition.x} ${labelPosition.y})) (uuid "${stableUuid(`${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:wire`)}"))`,
-          `  (global_label "${quote(name)}" (at ${labelPosition.x} ${labelPosition.y}) (uuid "${stableUuid(`${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:label:${endpointIndex}`)}"))`,
+          renderGlobalLabel(
+            name,
+            labelPosition,
+            stableUuid(
+              `${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:label:${endpointIndex}`,
+            ),
+          ),
         ];
       }),
     );
+}
+
+function renderGlobalLabel(name: string, at: Point, uuid: string): string {
+  return [
+    `  (global_label "${quote(name)}"`,
+    '    (shape input)',
+    `    (at ${at.x} ${at.y} 0)`,
+    '    (effects (font (size 1.27 1.27)) (justify left))',
+    `    (uuid "${uuid}")`,
+    '  )',
+  ].join('\n');
 }
 
 function renderChildSheet(sheet: SchematicIntent['sheets'][number], index: number): string {
@@ -180,13 +241,15 @@ function pinPlacements(component: SchematicIntent['components'][number]): PinPla
 }
 
 function libraryIdFor(component: SchematicIntent['components'][number]): string {
-  return (
-    component.fields['KiCadSymbol'] ??
-    component.fields['kicadSymbol'] ??
-    component.symbol.assetId ??
-    component.value ??
-    component.id
-  );
+  const explicit = component.fields['KiCadSymbol'] ?? component.fields['kicadSymbol'];
+  if (explicit) return explicit;
+  const assetId = component.symbol.assetId;
+  if (assetId?.startsWith('symbol:')) return `Generated:${assetId.slice('symbol:'.length)}`;
+  return assetId ?? component.value ?? component.id;
+}
+
+function symbolBaseName(libraryId: string): string {
+  return libraryId.split(':').at(-1) ?? libraryId;
 }
 
 function rootSheet(intent: SchematicIntent): SchematicIntent['sheets'][number] {
@@ -194,7 +257,10 @@ function rootSheet(intent: SchematicIntent): SchematicIntent['sheets'][number] {
 }
 
 function stableUuid(value: string): string {
-  const hash = createHash('sha256').update(value).digest('hex').slice(0, 32);
+  const bytes = Buffer.from(createHash('sha256').update(value).digest().subarray(0, 16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hash = bytes.toString('hex');
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
 }
 

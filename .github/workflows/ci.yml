@@ -43,6 +43,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run build
       - run: npm run test:e2e:kicad
       - uses: actions/upload-artifact@v6
         if: always()
