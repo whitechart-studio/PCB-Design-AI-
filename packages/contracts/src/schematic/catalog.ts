@@ -157,6 +157,44 @@ export const componentIntelligenceReportSchema = z.object({
   ),
 });
 
+export const schematicSymbolResolutionFindingSchema = z.object({
+  code: id,
+  severity: z.enum(['info', 'warning', 'error']),
+  componentId: id.optional(),
+  symbolAssetId: z.string().min(1).optional(),
+  message: z.string().min(1),
+  remediation: z.string().min(1),
+});
+
+export const schematicSymbolResolutionReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  valid: z.boolean(),
+  catalogSymbolCount: z.number().int().nonnegative(),
+  components: z.array(
+    z.object({
+      componentId: id,
+      reference: z.string().min(1),
+      requestedSymbolAssetId: z.string().min(1).optional(),
+      status: z.enum([
+        'resolved',
+        'missing',
+        'ambiguous',
+        'geometry-incomplete',
+        'catalog-empty',
+        'unresolved',
+      ]),
+      resolvedSymbolId: id.optional(),
+      libraryId: z.string().min(1).optional(),
+      candidateSymbolIds: z.array(id).default([]),
+      pinCount: z.number().int().nonnegative().optional(),
+      geometryPinCount: z.number().int().nonnegative().optional(),
+      bounds: symbolCatalogBoundsSchema.optional(),
+    }),
+  ),
+  findings: z.array(schematicSymbolResolutionFindingSchema),
+});
+
 export type SymbolCatalogPinGeometry = z.infer<typeof symbolCatalogPinGeometrySchema>;
 export type SymbolCatalogBounds = z.infer<typeof symbolCatalogBoundsSchema>;
 export type SymbolCatalogPin = z.infer<typeof symbolCatalogPinSchema>;
@@ -169,3 +207,7 @@ export type FootprintCatalogRecord = z.infer<typeof footprintCatalogRecordSchema
 export type SchematicKnowledgeCatalog = z.infer<typeof schematicKnowledgeCatalogSchema>;
 export type CatalogQueryResult = z.infer<typeof catalogQueryResultSchema>;
 export type ComponentIntelligenceReport = z.infer<typeof componentIntelligenceReportSchema>;
+export type SchematicSymbolResolutionFinding = z.infer<
+  typeof schematicSymbolResolutionFindingSchema
+>;
+export type SchematicSymbolResolutionReport = z.infer<typeof schematicSymbolResolutionReportSchema>;

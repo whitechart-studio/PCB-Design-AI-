@@ -1,25 +1,32 @@
 import {
   schematicWritePreviewSchema,
   schematicWriteResultSchema,
+  type SchematicKnowledgeCatalog,
   type SchematicIntent,
   type SchematicIntentFinding,
   type SchematicWritePreview,
   type SchematicWriteResult,
 } from '@pcb/contracts';
+import type { SchematicKnowledgeStorePort } from '../ports/schematic-knowledge-store-port.js';
 import type { SchematicWriterPort } from '../ports/schematic-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { PcbError } from '../../domain/errors.js';
 import { parseSchematicIntent, validateSchematicIntent } from './schematic-intent-service.js';
+import {
+  resolveIntentSymbols,
+  symbolResolutionFindingsForPreview,
+} from './schematic-symbol-resolution-service.js';
 
 export class SchematicWriteService {
   constructor(
     private readonly documents: StructuredDocumentPort,
     private readonly writer: SchematicWriterPort,
+    private readonly symbolStore?: SchematicKnowledgeStorePort,
   ) {}
 
   async writeKicad(intentPath: string, outputDirectory: string): Promise<SchematicWriteResult> {
     const intent = parseSchematicIntent(await this.documents.load(intentPath));
-    const preview = buildWritePreview(intent);
+    const preview = buildWritePreview(intent, await this.optionalSymbolCatalog());
     if (!preview.valid)
       throw new PcbError(
         'ENGINEERING_VALIDATION_FAILED',
@@ -33,16 +40,30 @@ export class SchematicWriteService {
   }
 
   async previewKicad(intentPath: string): Promise<SchematicWritePreview> {
-    return buildWritePreview(parseSchematicIntent(await this.documents.load(intentPath)));
+    return buildWritePreview(
+      parseSchematicIntent(await this.documents.load(intentPath)),
+      await this.optionalSymbolCatalog(),
+    );
+  }
+
+  private optionalSymbolCatalog(): Promise<SchematicKnowledgeCatalog | undefined> {
+    return this.symbolStore?.catalog() ?? Promise.resolve(undefined);
   }
 }
 
-export function buildWritePreview(intent: SchematicIntent): SchematicWritePreview {
+export function buildWritePreview(
+  intent: SchematicIntent,
+  symbolCatalog?: SchematicKnowledgeCatalog,
+): SchematicWritePreview {
   const placementPlan = buildPlacementPlan(intent);
   const wiringPlan = buildWiringPlan(intent);
   const drawingSheet = resolveDrawingSheet(intent);
+  const symbolResolutionFindings = symbolCatalog
+    ? symbolResolutionFindingsForPreview(resolveIntentSymbols(intent, symbolCatalog))
+    : [];
   const findings = [
     ...validateSchematicIntent(intent),
+    ...symbolResolutionFindings,
     ...validateWriteStructure(intent),
     ...validateDrawingSheet(intent, drawingSheet),
     ...validatePlacementPlan(placementPlan),

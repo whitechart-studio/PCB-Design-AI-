@@ -19,6 +19,7 @@ import {
   type SchematicIntentService,
   type SchematicDeveloperService,
   type SchematicKnowledgeService,
+  type SchematicSymbolResolutionService,
   type SchematicPatternService,
   type SchematicResolverService,
   type SchematicWriteService,
@@ -51,6 +52,7 @@ export function createProgram(
   componentGovernanceService: ComponentGovernanceService,
   schematicDeveloperService: SchematicDeveloperService,
   schematicKnowledgeService: SchematicKnowledgeService,
+  schematicSymbolResolutionService: SchematicSymbolResolutionService,
   schematicIntentService: SchematicIntentService,
   schematicResolverService: SchematicResolverService,
   schematicPatternService: SchematicPatternService,
@@ -499,6 +501,15 @@ export function createProgram(
       const result = await schematicResolverService.resolve(expression);
       printJson(result);
       if (result.status !== 'resolved') process.exitCode = 5;
+    });
+  schematic
+    .command('resolve-symbols')
+    .description('Resolve SchematicIntent component symbols against the KiCad knowledge catalog')
+    .argument('<intent>')
+    .action(async (intent: string) => {
+      const report = await schematicSymbolResolutionService.resolveIntent(intent);
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
     });
   const schematicPatterns = schematic
     .command('patterns')

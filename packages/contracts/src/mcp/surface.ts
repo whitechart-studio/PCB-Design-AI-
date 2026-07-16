@@ -31,6 +31,7 @@ const readOnlyTools = [
   'inspect_component_knowledge',
   'inspect_component_intelligence',
   'resolve_schematic_reference',
+  'resolve_schematic_symbols',
   'draft_schematic_intent',
   'validate_schematic_intent',
   'preview_kicad_schematic',
