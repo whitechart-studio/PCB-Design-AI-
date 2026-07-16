@@ -19,6 +19,7 @@ pcb kb inspect-intelligence Regulator:TPS62933
 pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
 pcb schematic intent validate intent.yaml
+pcb schematic resolve-symbols intent.yaml
 pcb schematic preview-kicad intent.yaml
 pcb schematic write-kicad intent.yaml --out artifacts/design
 pcb schematic hierarchy artifacts/design/main.kicad_sch
@@ -42,11 +43,12 @@ placeholder package assignments.
 4. Resolve component and pin references through the knowledge base.
 5. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
 6. Validate intent before writing schematic files.
-7. Preview KiCad generation to inspect hierarchy, counts, and structural findings without writes.
-8. Write deterministic KiCad schematic files.
-9. Inspect generated hierarchy and page order.
-10. Validate generated schematics and review exported artifacts.
-11. Run `pcb schematic pcb-readiness` before any PCB layout generation.
+7. Resolve every intent component symbol against the ingested KiCad symbol catalog.
+8. Preview KiCad generation to inspect hierarchy, counts, symbol findings, and structural findings without writes.
+9. Write deterministic KiCad schematic files.
+10. Inspect generated hierarchy and page order.
+11. Validate generated schematics and review exported artifacts.
+12. Run `pcb schematic pcb-readiness` before any PCB layout generation.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -59,8 +61,11 @@ duplicating schematic logic.
 - Ingested symbols expose pin geometry and symbol bounds; missing geometry is treated as a
   pre-write readiness warning.
 - `pcb schematic intent validate` passes before any write.
+- `pcb schematic resolve-symbols` resolves each component to one catalog symbol; missing or
+  ambiguous symbols block generation when the catalog is populated.
 - `pcb schematic preview-kicad` is reviewed before generated KiCad files are written, including
-  placement regions, orthogonal wiring style, labels, power/ground symbols, and no-connect markers.
+  symbol-resolution findings, placement regions, orthogonal wiring style, labels, power/ground
+  symbols, and no-connect markers.
 - `pcb schematic hierarchy` reports the root-first sheet tree, page order, cross-sheet labels, and
   unresolved hierarchical labels before export.
 - `pcb schematic validate-generated` creates a validation manifest and review artifacts.
@@ -80,6 +85,7 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `inspect_component_knowledge`
 - `inspect_component_intelligence`
 - `resolve_schematic_reference`
+- `resolve_schematic_symbols`
 - `draft_schematic_intent`
 - `validate_schematic_intent`
 - `preview_kicad_schematic`

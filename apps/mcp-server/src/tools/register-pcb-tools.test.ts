@@ -82,6 +82,9 @@ describe('registerPcbTools', () => {
         inspectSymbol: { id: 'symbol:r' },
         inspectIntelligence: { schemaVersion: '1.0', symbolId: 'symbol:r' },
       }),
+      service({
+        resolveIntent: { schemaVersion: '1.0', valid: true, components: [], findings: [] },
+      }),
       service({ validate: { schemaVersion: '1.0', valid: true, findings: [] } }),
       service({ resolve: { schemaVersion: '1.0', status: 'resolved', references: [] } }),
       service({ draft: { schemaVersion: '1.0', patternId: 'pull-up' } }),
@@ -149,6 +152,7 @@ describe('registerPcbTools', () => {
         'analyze_bundle_impact',
         'plan_schematic_generation',
         'resolve_schematic_reference',
+        'resolve_schematic_symbols',
         'draft_schematic_intent',
         'validate_schematic_intent',
         'preview_kicad_schematic',
@@ -181,6 +185,7 @@ describe('registerPcbTools', () => {
     );
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
     expect(tools.get('validate_generated_schematic')?.config.inputSchema).toBeDefined();
+    expect(tools.get('resolve_schematic_symbols')?.config.inputSchema).toBeDefined();
     expect([...tools.keys()].sort()).toEqual(mcpToolSurface.map((item) => item.name).sort());
     for (const descriptor of mcpToolSurface) {
       const config = tools.get(descriptor.name)?.config;
@@ -230,6 +235,7 @@ describe('registerPcbTools', () => {
       'artifacts/preview/main.kicad_sch',
       'artifacts/review',
     );
+    await tools.get('resolve_schematic_symbols')!.handler({ intentPath: 'intent.yaml' });
     await tools.get('inspect_schematic_pcb_readiness')!.handler({
       intentPath: 'intent.yaml',
       schematicPath: 'artifacts/preview/main.kicad_sch',

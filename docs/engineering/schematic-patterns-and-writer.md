@@ -36,6 +36,11 @@ and wire real symbols instead of guessed boxes. `inspect-intelligence` reports
 `COMPONENT_INTELLIGENCE_PIN_GEOMETRY_MISSING` when older or incomplete symbols do not expose usable
 pin geometry.
 
+Use `pcb schematic resolve-symbols path/to/intent.yaml` after drafting or editing intent. The
+resolver accepts exact catalog IDs, KiCad library IDs, and unambiguous symbol aliases. A populated
+catalog blocks missing or ambiguous component symbols before KiCad files are written; an empty
+catalog remains a warning so early projects can still preview structure while they ingest libraries.
+
 ## Draft a buck regulator
 
 Equation-aware regulator drafting requires component intelligence, not only a KiCad symbol. Agents
@@ -60,6 +65,7 @@ Missing support-circuit intelligence or ambiguous component identity blocks gene
 
 ```bash
 pcb schematic intent validate fixtures/schematic-intent/valid.v1.yaml
+pcb schematic resolve-symbols fixtures/schematic-intent/valid.v1.yaml
 pcb schematic preview-kicad fixtures/schematic-intent/valid.v1.yaml
 pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifacts/generated
 pcb schematic inspect artifacts/generated/main.kicad_sch

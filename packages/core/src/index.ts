@@ -43,6 +43,7 @@ export * from './application/services/schematic-developer-service.js';
 export * from './application/services/engineering-erc-service.js';
 export * from './application/services/schematic-knowledge-service.js';
 export * from './application/services/schematic-intent-service.js';
+export * from './application/services/schematic-symbol-resolution-service.js';
 export * from './application/services/schematic-resolver-service.js';
 export * from './application/services/schematic-pattern-service.js';
 export * from './application/services/power-design-engine.js';

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { SchematicIntent, SchematicWriteResult } from '@pcb/contracts';
+import type {
+  FootprintCatalogRecord,
+  SchematicIntent,
+  SchematicKnowledgeCatalog,
+  SchematicWriteResult,
+  SymbolCatalogRecord,
+} from '@pcb/contracts';
+import type { SchematicKnowledgeStorePort } from '../ports/schematic-knowledge-store-port.js';
 import type { SchematicWriterPort } from '../ports/schematic-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { SchematicWriteService } from './schematic-write-service.js';
@@ -342,6 +349,48 @@ describe('SchematicWriteService', () => {
     expect(invalidWriter.writes).toBe(0);
   });
 
+  it('enforces populated symbol catalogs before writing KiCad files', async () => {
+    const writer = new FakeWriter();
+    const missing = await new SchematicWriteService(
+      new FakeDocuments(intent),
+      writer,
+      new FakeStore({
+        schemaVersion: '1.0',
+        symbols: [symbol('symbol:other')],
+        footprints: [],
+      }),
+    ).previewKicad('intent.yaml');
+
+    expect(missing.valid).toBe(false);
+    expect(missing.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'SCH_SYMBOL_MISSING', severity: 'error' }),
+      ]),
+    );
+    await expect(
+      new SchematicWriteService(
+        new FakeDocuments(intent),
+        writer,
+        new FakeStore({
+          schemaVersion: '1.0',
+          symbols: [symbol('symbol:other')],
+          footprints: [],
+        }),
+      ).writeKicad('intent.yaml', 'out'),
+    ).rejects.toMatchObject({ code: 'ENGINEERING_VALIDATION_FAILED' });
+    expect(writer.writes).toBe(0);
+
+    const empty = await new SchematicWriteService(
+      new FakeDocuments(intent),
+      new FakeWriter(),
+      new FakeStore({ schemaVersion: '1.0', symbols: [], footprints: [] }),
+    ).previewKicad('intent.yaml');
+    expect(empty.valid).toBe(true);
+    expect(empty.findings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'SCH_SYMBOL_CATALOG_EMPTY' })]),
+    );
+  });
+
   it('includes deterministic placement and orthogonal wiring plans in previews', async () => {
     const preview = await new SchematicWriteService(
       new FakeDocuments(layoutIntent),
@@ -426,4 +475,47 @@ class FakeWriter implements SchematicWriterPort {
       deterministic: true,
     });
   }
+}
+
+class FakeStore implements SchematicKnowledgeStorePort {
+  constructor(private readonly value: SchematicKnowledgeCatalog) {}
+  upsertSymbols(records: SymbolCatalogRecord[]): Promise<SymbolCatalogRecord[]> {
+    return Promise.resolve(records);
+  }
+  upsertFootprints(records: FootprintCatalogRecord[]): Promise<FootprintCatalogRecord[]> {
+    return Promise.resolve(records);
+  }
+  catalog(): Promise<SchematicKnowledgeCatalog> {
+    return Promise.resolve(this.value);
+  }
+}
+
+function symbol(id: string): SymbolCatalogRecord {
+  return {
+    schemaVersion: '1.0',
+    id,
+    libraryId: `Device:${id.replace(/^symbol:/, '')}`,
+    name: id.replace(/^symbol:/, '').toUpperCase(),
+    sourcePath: 'libraries/Device.kicad_sym',
+    sourceHash: fingerprint,
+    aliases: [],
+    properties: {},
+    pins: [
+      {
+        number: '1',
+        name: 'VIN',
+        electricalType: 'power_in',
+        unit: 1,
+        hidden: false,
+        geometry: {
+          position: { xMm: 0, yMm: 0 },
+          angleDeg: 0,
+          lengthMm: 2.54,
+          connectionPoint: { xMm: -2.54, yMm: 0 },
+          graphicEnd: { xMm: 0, yMm: 0 },
+        },
+        source: { path: 'libraries/Device.kicad_sym', line: 1 },
+      },
+    ],
+  };
 }

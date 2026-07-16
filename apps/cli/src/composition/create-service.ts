@@ -29,6 +29,7 @@ import {
   SchematicIntentService,
   SchematicDeveloperService,
   SchematicKnowledgeService,
+  SchematicSymbolResolutionService,
   SchematicPatternService,
   SchematicResolverService,
   SchematicWriteService,
@@ -136,6 +137,17 @@ export function createSchematicKnowledgeService(): SchematicKnowledgeService {
   );
 }
 
+export function createSchematicSymbolResolutionService(): SchematicSymbolResolutionService {
+  const workspace = createWorkspaceBoundary();
+  return new SchematicSymbolResolutionService(
+    new StructuredDocumentLoader(workspace),
+    new FileSchematicKnowledgeStore(
+      workspace,
+      `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
+  );
+}
+
 export function createSchematicIntentService(): SchematicIntentService {
   return new SchematicIntentService(new StructuredDocumentLoader(createWorkspaceBoundary()));
 }
@@ -165,6 +177,10 @@ export function createSchematicWriteService(): SchematicWriteService {
   return new SchematicWriteService(
     new StructuredDocumentLoader(workspace),
     new KicadSchematicWriter(new WorkspaceAssetWriter(workspace)),
+    new FileSchematicKnowledgeStore(
+      workspace,
+      `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
   );
 }
 

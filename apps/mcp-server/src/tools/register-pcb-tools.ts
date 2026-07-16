@@ -26,6 +26,7 @@ import type {
   SchematicDeveloperService,
   SchematicIntentService,
   SchematicKnowledgeService,
+  SchematicSymbolResolutionService,
   SchematicPatternService,
   SchematicResolverService,
   ManufacturingExportService,
@@ -90,6 +91,7 @@ export function registerPcbTools(
   componentGovernanceService: ComponentGovernanceService,
   schematicDeveloperService: SchematicDeveloperService,
   schematicKnowledgeService: SchematicKnowledgeService,
+  schematicSymbolResolutionService: SchematicSymbolResolutionService,
   schematicIntentService: SchematicIntentService,
   schematicResolverService: SchematicResolverService,
   schematicPatternService: SchematicPatternService,
@@ -457,6 +459,17 @@ export function registerPcbTools(
       inputSchema: { expression: z.string().min(1) },
     },
     async ({ expression }) => result(await schematicResolverService.resolve(expression)),
+  );
+  server.registerTool(
+    'resolve_schematic_symbols',
+    {
+      title: 'Resolve schematic symbols',
+      description:
+        'Resolve SchematicIntent component symbols against the KiCad knowledge catalog and report missing, ambiguous, or geometry-incomplete symbols.',
+      inputSchema: { intentPath: z.string().min(1) },
+    },
+    async ({ intentPath }) =>
+      result(await schematicSymbolResolutionService.resolveIntent(intentPath)),
   );
   server.registerTool(
     'draft_schematic_intent',
