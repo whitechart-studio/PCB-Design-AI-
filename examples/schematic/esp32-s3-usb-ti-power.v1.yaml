@@ -1,6 +1,19 @@
 schemaVersion: '1.0'
 id: intent:esp32-s3-usb-ti-power
 title: ESP32-S3 USB-C with TI-style 3V3 power tree
+drawingSheet:
+  paper: A3
+  title: ESP32-S3 USB-C with TI-style 3V3 power tree
+  revision: A
+  date: 2026-07-16
+  company: WhiteChart Studio
+  engineer: Codex
+  project: PCB Design AI
+  sourceRevision: example-v1
+  template: templates/professional-reference.kicad_wks
+  fields:
+    Orderable: N/A
+    Variant: Reference example
 unallocatedRequirementIds: []
 sheets:
   - id: sheet:root

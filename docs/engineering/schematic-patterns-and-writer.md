@@ -80,6 +80,18 @@ writer mutates files:
 - Preview findings include blocking placement overlap and required-net connectivity checks before
   schematic generation.
 
+## Drawing sheet metadata
+
+`SchematicIntent.drawingSheet` carries deterministic release metadata for generated KiCad sheets:
+
+- `paper`, `title`, `revision`, `date`, and `company` map to KiCad paper/title-block fields.
+- `engineer`, `project`, `sourceRevision`, `template`, and custom `fields` map to deterministic
+  KiCad title-block comments.
+- `preview-kicad` reports `drawingSheet.requiredFieldsPresent` and warns when `revision`, `date`,
+  or `engineer` are missing.
+- `write-kicad` emits the same metadata into every generated sheet so PDF/SVG exports inherit a
+  professional title block and stable page numbering.
+
 Hierarchical intent writes one `.kicad_sch` per sheet. Each parent sheet contains deterministic
 child-sheet declarations for its immediate children, so nested designs remain editable in KiCad and
 parse back through the schematic read model for generated netlist validation.
