@@ -2,13 +2,13 @@ name: pcb-design-platform
 
 services:
   kicad:
-    image: pcb-design-platform/kicad-cli:9.0.7
+    image: pcb-design-platform/kicad-cli:9.0.9
     platform: linux/amd64
     build:
       context: ../..
       dockerfile: infra/docker/kicad/Dockerfile
       args:
-        KICAD_IMAGE: kicad/kicad:9.0.7
+        KICAD_IMAGE: kicad/kicad:9.0.9@sha256:e638b79b0321f29395a5b783e94bb9f3c73303e8da15da27b8f5cb4b67a37729
     network_mode: none
     read_only: true
     security_opt:
@@ -26,13 +26,13 @@ services:
       - /home/kicad/.config/kicad/9.0/colors:rw,mode=1777
     command: ['version']
   kicad-gui:
-    image: pcb-design-platform/kicad-gui:9.0.7
+    image: pcb-design-platform/kicad-gui:9.0.9
     platform: ${KICAD_GUI_PLATFORM:-linux/amd64}
     build:
       context: ../..
       dockerfile: infra/docker/kicad-gui/Dockerfile
       args:
-        KICAD_IMAGE: kicad/kicad:9.0.7
+        KICAD_IMAGE: kicad/kicad:9.0.9@sha256:e638b79b0321f29395a5b783e94bb9f3c73303e8da15da27b8f5cb4b67a37729
     ports:
       - '127.0.0.1:${KICAD_GUI_PORT:-6080}:6080'
     security_opt:

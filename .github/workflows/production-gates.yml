@@ -1,0 +1,188 @@
+name: production-gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run quality:policy
+      - run: npm run quality:secrets
+      - run: npm run package:distribution
+      - run: npm run test:quality:performance
+      - run: npm run test:quality:faults
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: production-quality-evidence
+          path: artifacts/quality
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: production-distribution
+          path: artifacts/distribution
+          if-no-files-found: error
+          retention-days: 7
+
+  platform-compatibility:
+    needs: quality-evidence
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: production-distribution
+          path: artifacts/distribution
+      - run: npm run test:distribution
+      - run: npm run test:compatibility
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: compatibility-${{ matrix.os }}-node-${{ matrix.node }}
+          path: artifacts/compatibility
+          if-no-files-found: error
+          retention-days: 30
+
+  forward-compatibility:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run quality:dependency-review
+        env:
+          DEPENDENCY_REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - run: npm run quality:audit
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: dependency-review-evidence
+          path: artifacts/quality
+          if-no-files-found: error
+          retention-days: 30
+
+  security-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          fetch-depth: 0
+      - uses: trufflesecurity/trufflehog@27b0417c16317ca9a472a9a8092acce143b49c55 # v3.95.9
+        with:
+          version: 3.95.9
+          extra_args: --only-verified
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - id: audit
+        continue-on-error: true
+        run: npm run quality:audit
+      - run: npm run package:distribution
+      - name: Retain complete filesystem security evidence
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,license,misconfig
+          format: json
+          output: artifacts/quality/trivy-filesystem.json
+          severity: HIGH,CRITICAL
+          exit-code: 0
+      - id: filesystem
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,license,misconfig
+          format: json
+          output: artifacts/quality/trivy-filesystem-actionable.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+      - run: >-
+          docker build --platform linux/amd64
+          --tag pcb-design-platform/kicad-cli:security-scan
+          --file infra/docker/kicad/Dockerfile .
+      - name: Retain complete container vulnerability evidence
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: pcb-design-platform/kicad-cli:security-scan
+          format: json
+          output: artifacts/quality/trivy-container.json
+          severity: HIGH,CRITICAL
+          exit-code: 0
+      - id: container
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: pcb-design-platform/kicad-cli:security-scan
+          format: json
+          output: artifacts/quality/trivy-container-actionable.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: production-security-evidence
+          path: artifacts/quality
+          if-no-files-found: error
+          retention-days: 30
+      - name: Enforce vulnerability policy
+        if: always()
+        env:
+          AUDIT: ${{ steps.audit.outcome }}
+          FILESYSTEM: ${{ steps.filesystem.outcome }}
+          CONTAINER: ${{ steps.container.outcome }}
+        run: test "$AUDIT" = success -a "$FILESYSTEM" = success -a "$CONTAINER" = success

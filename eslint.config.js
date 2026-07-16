@@ -12,9 +12,13 @@ export default tseslint.config(
             'vitest.config.ts',
             'tools/validation/*.mjs',
             'tools/release/*.mjs',
+            'tools/quality/*.mjs',
             'tests/e2e/*.mjs',
             'tests/distribution/*.mjs',
+            'tests/compatibility/*.mjs',
+            'tests/quality/*.mjs',
           ],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -26,7 +30,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tools/**/*.mjs', 'tests/e2e/*.mjs', 'tests/distribution/*.mjs'],
+    files: [
+      'tools/**/*.mjs',
+      'tests/e2e/*.mjs',
+      'tests/distribution/*.mjs',
+      'tests/compatibility/*.mjs',
+      'tests/quality/*.mjs',
+    ],
     languageOptions: { globals: { process: 'readonly' } },
     rules: {
       '@typescript-eslint/no-unsafe-argument': 'off',

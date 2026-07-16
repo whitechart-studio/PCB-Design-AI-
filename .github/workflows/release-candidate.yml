@@ -39,9 +39,21 @@ jobs:
       - run: npm install --global npm@11.6.2
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - run: npm run quality:policy
+      - run: npm run quality:secrets
+      - run: npm run quality:audit
       - run: npm run package:distribution
       - run: npm run test:distribution
       - run: npm run test:distribution:lifecycle
+      - run: npm run test:quality:performance
+      - run: npm run test:quality:faults
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: candidate-quality-${{ env.RELEASE_VERSION }}
+          path: artifacts/quality
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distribution-${{ env.RELEASE_VERSION }}
@@ -70,6 +82,14 @@ jobs:
           name: distribution-${{ env.RELEASE_VERSION }}
           path: artifacts/distribution
       - run: npm run test:distribution
+      - run: npm run test:compatibility
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: candidate-compatibility-${{ matrix.os }}-node-${{ matrix.node }}
+          path: artifacts/compatibility
+          if-no-files-found: error
+          retention-days: 30
 
   hardened-container:
     runs-on: ubuntu-latest

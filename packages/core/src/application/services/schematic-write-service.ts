@@ -106,10 +106,10 @@ type ResolvedDrawingSheet = SchematicWritePreview['drawingSheet'];
 const gridMm = 2.54;
 const regionX: Record<ComponentPlacement['region'], number> = {
   'left-edge': 20,
-  'center-control': 85,
-  'right-output': 150,
-  'top-rail': 125,
-  'bottom-ground': 125,
+  'top-rail': 60,
+  'center-control': 100,
+  'bottom-ground': 140,
+  'right-output': 180,
 };
 const regionBaseY: Record<ComponentPlacement['region'], number> = {
   'left-edge': 35,

@@ -396,6 +396,10 @@ describe('SchematicWriteService', () => {
       new FakeDocuments(layoutIntent),
       new FakeWriter(),
     ).previewKicad('layout-intent.yaml');
+    expect(preview.valid).toBe(true);
+    expect(
+      preview.findings.filter((finding) => finding.code === 'SCH_PLACE_COMPONENT_OVERLAP'),
+    ).toEqual([]);
     expect(preview.placementPlan.gridMm).toBe(2.54);
     expect(preview.placementPlan.componentPlacements).toEqual(
       expect.arrayContaining([
