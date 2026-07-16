@@ -49,7 +49,8 @@ duplicating schematic logic.
 - Vendor/library knowledge comes from an installed bundle or ingested library catalog.
 - Component pin roles, support-circuit requirements, assumptions, and layout cautions are inspectable.
 - `pcb schematic intent validate` passes before any write.
-- `pcb schematic preview-kicad` is reviewed before generated KiCad files are written.
+- `pcb schematic preview-kicad` is reviewed before generated KiCad files are written, including
+  placement regions, orthogonal wiring style, labels, power/ground symbols, and no-connect markers.
 - `pcb schematic validate-generated` creates a validation manifest and review artifacts.
 - Bundle locks and source fingerprints are retained with the project.
 - Human GUI review uses browser KiCad only as an optional local review surface, not as the primary agent workflow.

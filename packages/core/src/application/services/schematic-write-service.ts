@@ -38,7 +38,14 @@ export class SchematicWriteService {
 }
 
 export function buildWritePreview(intent: SchematicIntent): SchematicWritePreview {
-  const findings = [...validateSchematicIntent(intent), ...validateWriteStructure(intent)];
+  const placementPlan = buildPlacementPlan(intent);
+  const wiringPlan = buildWiringPlan(intent);
+  const findings = [
+    ...validateSchematicIntent(intent),
+    ...validateWriteStructure(intent),
+    ...validatePlacementPlan(placementPlan),
+    ...validateWiringPlan(intent, wiringPlan),
+  ];
   const root = rootSheet(intent);
   return schematicWritePreviewSchema.parse({
     schemaVersion: '1.0',
@@ -60,8 +67,263 @@ export function buildWritePreview(intent: SchematicIntent): SchematicWritePrevie
     componentCount: intent.components.length,
     netCount: intent.nets.length,
     connectionCount: intent.connections.length,
+    placementPlan,
+    wiringPlan,
     findings,
   });
+}
+
+type PlacementPlan = SchematicWritePreview['placementPlan'];
+type ComponentPlacement = PlacementPlan['componentPlacements'][number];
+type WiringPlan = SchematicWritePreview['wiringPlan'];
+type NetRoute = WiringPlan['netRoutes'][number];
+
+const gridMm = 2.54;
+const regionX: Record<ComponentPlacement['region'], number> = {
+  'left-edge': 20,
+  'center-control': 85,
+  'right-output': 150,
+  'top-rail': 85,
+  'bottom-ground': 85,
+};
+const regionBaseY: Record<ComponentPlacement['region'], number> = {
+  'left-edge': 35,
+  'center-control': 35,
+  'right-output': 35,
+  'top-rail': 15,
+  'bottom-ground': 150,
+};
+const regionOrder: ComponentPlacement['region'][] = [
+  'top-rail',
+  'left-edge',
+  'center-control',
+  'right-output',
+  'bottom-ground',
+];
+
+function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
+  const placements: ComponentPlacement[] = [];
+  for (const sheet of intent.sheets.sort((left, right) => left.id.localeCompare(right.id))) {
+    const components = intent.components
+      .filter((component) => component.sheetId === sheet.id)
+      .map((component) => ({ component, region: classifyRegion(component, intent) }))
+      .sort(
+        (left, right) =>
+          regionOrder.indexOf(left.region) - regionOrder.indexOf(right.region) ||
+          left.component.reference.localeCompare(right.component.reference) ||
+          left.component.id.localeCompare(right.component.id),
+      );
+    const regionCounts = new Map<ComponentPlacement['region'], number>();
+    for (const { component, region } of components) {
+      const index = regionCounts.get(region) ?? 0;
+      regionCounts.set(region, index + 1);
+      const size = componentSize(component);
+      placements.push({
+        componentId: component.id,
+        reference: component.reference,
+        sheetId: sheet.id,
+        region,
+        xMm: regionX[region],
+        yMm: regionBaseY[region] + index * Math.max(18, size.heightMm + 8),
+        ...size,
+        reason: placementReason(region),
+      });
+    }
+  }
+  return { gridMm, componentPlacements: placements };
+}
+
+function buildWiringPlan(intent: SchematicIntent): WiringPlan {
+  const netRoutes = intent.nets
+    .map((net): NetRoute => {
+      const connections = intent.connections.filter((connection) => connection.netId === net.id);
+      const endpointCount = connections.reduce(
+        (count, connection) => count + connection.endpoints.length,
+        0,
+      );
+      const style = routeStyle(net.domain, endpointCount);
+      return {
+        netId: net.id,
+        name: net.name,
+        ...(net.sheetId ? { sheetId: net.sheetId } : {}),
+        domain: net.domain,
+        style,
+        segmentCount: segmentCount(style, endpointCount),
+        junctionCount: endpointCount > 2 ? endpointCount - 2 : 0,
+        ...(style === 'local-label' || style === 'global-label' ? { label: net.name } : {}),
+        reason: routeReason(style),
+      };
+    })
+    .sort((left, right) => left.netId.localeCompare(right.netId));
+  const noConnects = intent.components
+    .flatMap((component) =>
+      component.pins
+        .filter((pin) => pin.noConnect)
+        .map((pin) => ({
+          componentId: component.id,
+          pinNumber: pin.number,
+          reason: 'Pin is intentionally marked no-connect in schematic intent.',
+        })),
+    )
+    .sort(
+      (left, right) =>
+        left.componentId.localeCompare(right.componentId) ||
+        left.pinNumber.localeCompare(right.pinNumber),
+    );
+  return { gridMm, netRoutes, noConnects };
+}
+
+function classifyRegion(
+  component: SchematicIntent['components'][number],
+  intent: SchematicIntent,
+): ComponentPlacement['region'] {
+  const reference = component.reference.toUpperCase();
+  const text = `${component.reference} ${component.value} ${component.fields['Role'] ?? ''} ${
+    component.fields['Kind'] ?? ''
+  }`.toLowerCase();
+  const connectedDomains = new Set(
+    component.pins
+      .map((pin) => intent.nets.find((net) => net.id === pin.requiredNetId)?.domain)
+      .filter(Boolean),
+  );
+  if (connectedDomains.size > 0 && [...connectedDomains].every((domain) => domain === 'ground'))
+    return 'bottom-ground';
+  if (connectedDomains.has('power') && reference.startsWith('#')) return 'top-rail';
+  if (/connector|header|usb|input|jack/.test(text) || /^[JP]/.test(reference)) return 'left-edge';
+  if (/mosfet|fet|switch|inductor|output|filter/.test(text) || /^[QL]/.test(reference))
+    return 'right-output';
+  if (
+    /capacitor|resistor|diode|bootstrap|feedback|decoupling/.test(text) ||
+    /^[RCD]/.test(reference)
+  )
+    return supportRegion(component, intent);
+  return 'center-control';
+}
+
+function supportRegion(
+  component: SchematicIntent['components'][number],
+  intent: SchematicIntent,
+): ComponentPlacement['region'] {
+  const domains = component.pins
+    .map((pin) => intent.nets.find((net) => net.id === pin.requiredNetId)?.domain)
+    .filter(Boolean);
+  if (domains.includes('ground')) return 'bottom-ground';
+  if (domains.includes('power')) return 'top-rail';
+  return 'center-control';
+}
+
+function componentSize(component: SchematicIntent['components'][number]): {
+  widthMm: number;
+  heightMm: number;
+} {
+  const pinCount = component.pins.length;
+  return {
+    widthMm: Math.max(12, Math.min(36, 8 + Math.ceil(pinCount / 2) * 3)),
+    heightMm: Math.max(10, Math.min(48, 8 + pinCount * 2)),
+  };
+}
+
+function placementReason(region: ComponentPlacement['region']): string {
+  if (region === 'left-edge') return 'Connectors and inputs stay on the left edge.';
+  if (region === 'center-control') return 'Controller and logic devices stay central.';
+  if (region === 'right-output') return 'Power stages, filters, and outputs flow to the right.';
+  if (region === 'top-rail') return 'Power rail support elements stay above their owners.';
+  return 'Ground references and returns are placed downward.';
+}
+
+function routeStyle(
+  netDomain: SchematicIntent['nets'][number]['domain'],
+  endpointCount: number,
+): NetRoute['style'] {
+  if (endpointCount === 0) return 'no-connect';
+  if (netDomain === 'ground') return 'ground-symbol';
+  if (netDomain === 'power') return 'power-symbol';
+  if (endpointCount > 3) return 'global-label';
+  if (endpointCount > 2) return 'local-label';
+  return 'orthogonal-wire';
+}
+
+function segmentCount(style: NetRoute['style'], endpointCount: number): number {
+  if (style === 'no-connect') return 0;
+  if (style === 'power-symbol' || style === 'ground-symbol') return endpointCount;
+  if (style === 'local-label' || style === 'global-label') return endpointCount;
+  return Math.max(0, (endpointCount - 1) * 2);
+}
+
+function routeReason(style: NetRoute['style']): string {
+  if (style === 'no-connect') return 'Net has no endpoints and should not emit wires.';
+  if (style === 'power-symbol') return 'Power nets should use schematic power symbols.';
+  if (style === 'ground-symbol') return 'Ground nets should use ground symbols.';
+  if (style === 'global-label') return 'High fanout nets are clearer with global labels.';
+  if (style === 'local-label') return 'Shared local nets are clearer with labels than long wires.';
+  return `Two-endpoint net can use orthogonal wire segments on the schematic grid.`;
+}
+
+function validatePlacementPlan(plan: PlacementPlan): SchematicIntentFinding[] {
+  const findings: SchematicIntentFinding[] = [];
+  for (let leftIndex = 0; leftIndex < plan.componentPlacements.length; leftIndex += 1) {
+    const left = plan.componentPlacements[leftIndex]!;
+    for (
+      let rightIndex = leftIndex + 1;
+      rightIndex < plan.componentPlacements.length;
+      rightIndex += 1
+    ) {
+      const right = plan.componentPlacements[rightIndex]!;
+      if (left.sheetId !== right.sheetId) continue;
+      if (rectanglesOverlap(left, right))
+        add(
+          findings,
+          'SCH_PLACE_COMPONENT_OVERLAP',
+          'error',
+          'component',
+          left.componentId,
+          `${left.reference} overlaps ${right.reference} in placement preview.`,
+          'Add sheet-region or relative-placement hints, or split the schematic across sheets.',
+        );
+    }
+  }
+  return findings;
+}
+
+function validateWiringPlan(intent: SchematicIntent, plan: WiringPlan): SchematicIntentFinding[] {
+  const findings: SchematicIntentFinding[] = [];
+  const connectionNetIds = new Set(intent.connections.map((connection) => connection.netId));
+  for (const net of intent.nets)
+    if (net.required && !connectionNetIds.has(net.id))
+      add(
+        findings,
+        'SCH_ROUTE_REQUIRED_NET_UNCONNECTED',
+        'error',
+        'net',
+        net.id,
+        `Required net ${net.name} has no connection endpoints in wiring preview.`,
+        'Connect at least one endpoint or mark the net as not required.',
+      );
+  for (const route of plan.netRoutes)
+    if (route.style === 'orthogonal-wire' && route.segmentCount % 2 !== 0)
+      add(
+        findings,
+        'SCH_ROUTE_NON_ORTHOGONAL_SEGMENT_PLAN',
+        'error',
+        'net',
+        route.netId,
+        `Net ${route.name} has an invalid orthogonal segment count.`,
+        'Regenerate the wiring plan using horizontal/vertical segment pairs.',
+      );
+  return findings;
+}
+
+function rectanglesOverlap(left: ComponentPlacement, right: ComponentPlacement): boolean {
+  const leftRight = left.xMm + left.widthMm;
+  const rightRight = right.xMm + right.widthMm;
+  const leftBottom = left.yMm + left.heightMm;
+  const rightBottom = right.yMm + right.heightMm;
+  return (
+    left.xMm < rightRight &&
+    leftRight > right.xMm &&
+    left.yMm < rightBottom &&
+    leftBottom > right.yMm
+  );
 }
 
 function validateWriteStructure(intent: SchematicIntent): SchematicIntentFinding[] {

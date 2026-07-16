@@ -171,6 +171,58 @@ export const schematicWritePreviewSchema = z.object({
   componentCount: z.number().int().nonnegative(),
   netCount: z.number().int().nonnegative(),
   connectionCount: z.number().int().nonnegative(),
+  placementPlan: z.object({
+    gridMm: z.number().positive(),
+    componentPlacements: z.array(
+      z.object({
+        componentId: id,
+        reference: z.string().min(1),
+        sheetId: id,
+        region: z.enum([
+          'left-edge',
+          'center-control',
+          'right-output',
+          'top-rail',
+          'bottom-ground',
+        ]),
+        xMm: z.number(),
+        yMm: z.number(),
+        widthMm: z.number().positive(),
+        heightMm: z.number().positive(),
+        reason: z.string().min(1),
+      }),
+    ),
+  }),
+  wiringPlan: z.object({
+    gridMm: z.number().positive(),
+    netRoutes: z.array(
+      z.object({
+        netId: id,
+        name: z.string().min(1),
+        sheetId: id.optional(),
+        domain: z.enum(['power', 'ground', 'signal', 'interface', 'clock', 'reset', 'analog']),
+        style: z.enum([
+          'orthogonal-wire',
+          'local-label',
+          'global-label',
+          'power-symbol',
+          'ground-symbol',
+          'no-connect',
+        ]),
+        segmentCount: z.number().int().nonnegative(),
+        junctionCount: z.number().int().nonnegative(),
+        label: z.string().min(1).optional(),
+        reason: z.string().min(1),
+      }),
+    ),
+    noConnects: z.array(
+      z.object({
+        componentId: id,
+        pinNumber: z.string().min(1),
+        reason: z.string().min(1),
+      }),
+    ),
+  }),
   findings: z.array(schematicIntentFindingSchema),
 });
 
