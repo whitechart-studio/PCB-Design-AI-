@@ -8,7 +8,124 @@ permissions:
   contents: read
 
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --global npm@11.6.2
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run quality:policy
+      - run: npm run quality:secrets
+      - run: npm run quality:audit
+      - run: npm run package:distribution
+      - run: npm run test:distribution
+      - run: npm run test:distribution:lifecycle
+      - run: npm run test:quality:performance
+      - run: npm run test:quality:faults
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: release-quality-${{ github.ref_name }}
+          path: artifacts/quality
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-preflight-${{ github.ref_name }}
+          path: artifacts/distribution
+          if-no-files-found: error
+          retention-days: 7
+
+  compatibility:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-preflight-${{ github.ref_name }}
+          path: artifacts/distribution
+      - run: npm run test:distribution
+      - run: npm run test:compatibility
+
+  production-evidence:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-preflight-${{ github.ref_name }}
+          path: artifacts/distribution
+      - run: npm run build
+      - run: >-
+          docker build --platform linux/amd64
+          --tag pcb-design-platform/kicad-cli:9.0.9
+          --tag pcb-design-platform/kicad-cli:release-security
+          --file infra/docker/kicad/Dockerfile .
+      - run: npm run test:e2e:kicad
+      - id: filesystem
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,license,misconfig
+          format: json
+          output: artifacts/quality/release-trivy-filesystem.json
+          severity: HIGH,CRITICAL
+          exit-code: 1
+      - id: container
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: pcb-design-platform/kicad-cli:release-security
+          format: json
+          output: artifacts/quality/release-trivy-container.json
+          severity: HIGH,CRITICAL
+          exit-code: 1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: release-production-evidence-${{ github.ref_name }}
+          path: |
+            artifacts/e2e/kicad
+            artifacts/quality
+          if-no-files-found: error
+          retention-days: 90
+      - name: Enforce release vulnerability policy
+        if: always()
+        env:
+          FILESYSTEM: ${{ steps.filesystem.outcome }}
+          CONTAINER: ${{ steps.container.outcome }}
+        run: test "$FILESYSTEM" = success -a "$CONTAINER" = success
+
   publish:
+    needs: [preflight, compatibility, production-evidence]
     environment: production-release
     runs-on: ubuntu-latest
     timeout-minutes: 30

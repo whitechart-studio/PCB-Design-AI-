@@ -9,10 +9,23 @@ import {
 import { PcbError, type EditTransactionPort } from '@pcb/core';
 import type { WorkspaceAuthorizer } from '../workspace/workspace-boundary.js';
 
+export interface AtomicFileOperations {
+  write(path: string, data: string | Buffer): Promise<void>;
+  move(source: string, destination: string): Promise<void>;
+  remove(path: string): Promise<void>;
+}
+
+const atomicFileOperations: AtomicFileOperations = {
+  write: async (path, data) => writeFile(path, data, { flag: 'wx' }),
+  move: rename,
+  remove: async (path) => rm(path, { force: true }),
+};
+
 export class FileEditTransactionAdapter implements EditTransactionPort {
   public constructor(
     private readonly workspace: WorkspaceAuthorizer,
     private readonly journalRoot = '.pcb/transactions',
+    private readonly files: AtomicFileOperations = atomicFileOperations,
   ) {}
 
   public async inspect(path: string) {
@@ -90,21 +103,21 @@ export class FileEditTransactionAdapter implements EditTransactionPort {
       afterHash: plan.beforeHash,
       validation: { passed: false, validator: plan.validation, message: 'Pending apply.' },
     };
-    await writeJournal(paths.journal, journal);
-    await replaceFile(targetWrite, proposed);
+    await writeJournal(paths.journal, journal, this.files);
+    await replaceFile(targetWrite, proposed, this.files);
     journal = { ...journal, state: 'applied', afterHash: plan.proposedHash };
-    await writeJournal(paths.journal, journal);
+    await writeJournal(paths.journal, journal, this.files);
 
     const validation = validate(proposed, plan.validation);
     if (!validation.passed) {
-      await replaceFile(targetWrite, before);
+      await replaceFile(targetWrite, before, this.files);
       journal = {
         ...journal,
         state: 'rolled-back',
         afterHash: plan.beforeHash,
         validation,
       };
-      await writeJournal(paths.journal, journal);
+      await writeJournal(paths.journal, journal, this.files);
       return {
         status: 'rolled-back' as const,
         beforeHash: plan.beforeHash,
@@ -115,7 +128,7 @@ export class FileEditTransactionAdapter implements EditTransactionPort {
       };
     }
     journal = { ...journal, state: 'committed', validation };
-    await writeJournal(paths.journal, journal);
+    await writeJournal(paths.journal, journal, this.files);
     return {
       status: 'committed' as const,
       beforeHash: plan.beforeHash,
@@ -162,17 +175,21 @@ export class FileEditTransactionAdapter implements EditTransactionPort {
         'ENGINEERING_VALIDATION_FAILED',
         'Recovery snapshot does not match the journaled pre-edit hash.',
       );
-    await replaceFile(target, backup);
-    await writeJournal(paths.journal, {
-      ...journal,
-      state: 'rolled-back',
-      afterHash: journal.plan.beforeHash,
-      validation: {
-        passed: false,
-        validator: 'crash-recovery',
-        message: 'Restored the pre-transaction snapshot after interrupted apply.',
+    await replaceFile(target, backup, this.files);
+    await writeJournal(
+      paths.journal,
+      {
+        ...journal,
+        state: 'rolled-back',
+        afterHash: journal.plan.beforeHash,
+        validation: {
+          passed: false,
+          validator: 'crash-recovery',
+          message: 'Restored the pre-transaction snapshot after interrupted apply.',
+        },
       },
-    });
+      this.files,
+    );
     return {
       schemaVersion: '1.0' as const,
       transactionId,
@@ -229,23 +246,31 @@ function validate(data: Buffer, validator: EditTransactionPlan['validation']) {
   return { passed: true, validator, message: 'Applied content matches the approved source hash.' };
 }
 
-async function replaceFile(target: string, data: Buffer): Promise<void> {
+async function replaceFile(
+  target: string,
+  data: Buffer,
+  files: AtomicFileOperations,
+): Promise<void> {
   const temporary = join(dirname(target), `.${basename(target)}.edit-${randomUUID()}`);
   try {
-    await writeFile(temporary, data, { flag: 'wx' });
-    await rename(temporary, target);
+    await files.write(temporary, data);
+    await files.move(temporary, target);
   } finally {
-    await rm(temporary, { force: true });
+    await files.remove(temporary);
   }
 }
 
-async function writeJournal(path: string, journal: EditTransactionJournal): Promise<void> {
+async function writeJournal(
+  path: string,
+  journal: EditTransactionJournal,
+  files: AtomicFileOperations,
+): Promise<void> {
   const temporary = `${path}.tmp-${randomUUID()}`;
   try {
-    await writeFile(temporary, `${JSON.stringify(journal, null, 2)}\n`, { flag: 'wx' });
-    await rename(temporary, path);
+    await files.write(temporary, `${JSON.stringify(journal, null, 2)}\n`);
+    await files.move(temporary, path);
   } finally {
-    await rm(temporary, { force: true });
+    await files.remove(temporary);
   }
 }
 

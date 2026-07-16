@@ -81,10 +81,10 @@ type NetRoute = WiringPlan['netRoutes'][number];
 const gridMm = 2.54;
 const regionX: Record<ComponentPlacement['region'], number> = {
   'left-edge': 20,
-  'center-control': 85,
-  'right-output': 150,
-  'top-rail': 85,
-  'bottom-ground': 85,
+  'top-rail': 60,
+  'center-control': 100,
+  'bottom-ground': 140,
+  'right-output': 180,
 };
 const regionBaseY: Record<ComponentPlacement['region'], number> = {
   'left-edge': 35,
@@ -113,18 +113,18 @@ function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
           left.component.reference.localeCompare(right.component.reference) ||
           left.component.id.localeCompare(right.component.id),
       );
-    const regionCounts = new Map<ComponentPlacement['region'], number>();
+    const regionNextY = new Map<ComponentPlacement['region'], number>();
     for (const { component, region } of components) {
-      const index = regionCounts.get(region) ?? 0;
-      regionCounts.set(region, index + 1);
       const size = componentSize(component);
+      const yMm = regionNextY.get(region) ?? regionBaseY[region];
+      regionNextY.set(region, yMm + size.heightMm + 8);
       placements.push({
         componentId: component.id,
         reference: component.reference,
         sheetId: sheet.id,
         region,
         xMm: regionX[region],
-        yMm: regionBaseY[region] + index * Math.max(18, size.heightMm + 8),
+        yMm,
         ...size,
         reason: placementReason(region),
       });

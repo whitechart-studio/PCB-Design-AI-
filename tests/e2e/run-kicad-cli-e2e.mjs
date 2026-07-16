@@ -125,6 +125,72 @@ const generatedSchematicErc = JSON.parse(
 );
 if (!generatedSchematicErc || typeof generatedSchematicErc !== 'object')
   throw new Error('Generated schematic did not produce a KiCad ERC JSON report.');
+const compatibilityPolicy = JSON.parse(
+  await readFile(resolve(root, 'config/production-compatibility.v1.json'), 'utf8'),
+);
+const requiredKicad = compatibilityPolicy.kicad.required.find(
+  (item) => item.mode === 'headless-container',
+);
+if (!requiredKicad) throw new Error('Production policy has no required headless KiCad runtime.');
+const actualKicadVersion = (await readFile(resolve(evidence, 'version.txt'), 'utf8')).trim();
+if (actualKicadVersion !== requiredKicad.version)
+  throw new Error(
+    `KiCad runtime drift: received ${actualKicadVersion}, expected ${requiredKicad.version}.`,
+  );
+const fixtureBaselines = await Promise.all(
+  compatibilityPolicy.fixtureBaselines.map(async (baseline) => {
+    const actual = createHash('sha256')
+      .update(await readFile(resolve(root, baseline.path)))
+      .digest('hex');
+    return {
+      path: baseline.path,
+      expectedSha256: baseline.sha256,
+      actualSha256: actual,
+      status: actual === baseline.sha256 ? 'stable' : 'drifted',
+    };
+  }),
+);
+await writeFile(
+  resolve(evidence, 'artifact-drift-report.json'),
+  `${JSON.stringify(
+    {
+      schemaVersion: '1.0',
+      policyVersion: compatibilityPolicy.policyVersion,
+      status: fixtureBaselines.every((item) => item.status === 'stable') ? 'passed' : 'failed',
+      fixtures: fixtureBaselines,
+    },
+    null,
+    2,
+  )}\n`,
+);
+if (fixtureBaselines.some((item) => item.status !== 'stable'))
+  throw new Error('KiCad fixture drift differs from the approved compatibility baseline.');
+await writeFile(
+  resolve(evidence, 'compatibility-report.json'),
+  `${JSON.stringify(
+    {
+      schemaVersion: '1.0',
+      policyVersion: compatibilityPolicy.policyVersion,
+      status: 'passed',
+      kicadVersion: actualKicadVersion,
+      image: requiredKicad.image,
+      mode: 'headless-container',
+      operations: ['erc', 'drc', 'pdf', 'svg', 'gerber', 'drill'].map((operation) => ({
+        operation,
+        status: 'passed',
+      })),
+      liveIpc: {
+        status: process.env['KICAD_API_SOCKET'] ? 'available' : 'not-available',
+        required: false,
+        diagnostic: process.env['KICAD_API_SOCKET']
+          ? 'Live IPC environment detected; dedicated desktop-runner tests may execute.'
+          : 'Set authenticated KiCad IPC environment variables on a desktop runner.',
+      },
+    },
+    null,
+    2,
+  )}\n`,
+);
 const files = await walk(evidence);
 for (const required of ['version.txt', 'drc.json', 'invalid-drc.json', 'erc.json'])
   if (!files.some((file) => file.endsWith(required)))
@@ -155,7 +221,7 @@ const artifacts = await Promise.all(
 );
 await writeFile(
   resolve(evidence, 'manifest.json'),
-  `${JSON.stringify({ schemaVersion: '1.0', runtime: 'kicad/kicad:9.0.7', artifacts }, null, 2)}\n`,
+  `${JSON.stringify({ schemaVersion: '1.0', runtime: requiredKicad.image, artifacts }, null, 2)}\n`,
 );
 process.stdout.write(`KiCad E2E passed with ${artifacts.length} evidence artifacts.\n`);
 

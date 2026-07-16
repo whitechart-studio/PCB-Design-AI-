@@ -10,6 +10,8 @@ Releases are built once from an immutable `vMAJOR.MINOR.PATCH` tag. The root pac
 4. Keep package visibility public. Trusted publishing requires npm CLI 11.5.1 or newer and uses GitHub OIDC; do not create an `NPM_TOKEN` secret.
 5. Protect `main` with the mandatory CI and release-candidate checks.
 
+Also require the `production-gates` compatibility/security jobs and `codeql`. Their policy and exception process are documented in [Production compatibility and quality gates](production-gates.md).
+
 The first publication of a new npm package may require a maintainer to bootstrap the package once before its trusted publisher can be configured. That exception must use a short-lived granular token, be recorded in the release notes, and be revoked immediately.
 
 ## Candidate and production flow

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "policyVersion": "2026.07",
+  "coverage": {
+    "include": ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    "exclude": ["**/*.test.ts", "**/index.ts", "packages/testing/src/**/*.ts"],
+    "thresholds": { "lines": 70, "functions": 70, "branches": 65, "statements": 70 }
+  },
+  "security": {
+    "blockedSeverities": ["critical", "high"],
+    "requireExploitabilityReview": true,
+    "secretTolerance": 0,
+    "immutableActions": true,
+    "immutableContainerBases": true
+  },
+  "licenses": {
+    "allowed": [
+      "Apache-2.0",
+      "MIT",
+      "ISC",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "BlueOak-1.0.0",
+      "0BSD"
+    ],
+    "denied": ["AGPL-1.0", "AGPL-3.0", "SSPL-1.0", "BUSL-1.1", "UNLICENSED"]
+  },
+  "performance": {
+    "samples": 3,
+    "budgetsMs": {
+      "cli-startup": 1500,
+      "representative-command": 2500,
+      "mcp-initialize-and-list": 3000,
+      "large-project-inspection": 3500
+    }
+  },
+  "requiredFaultCases": [
+    "timeout",
+    "cancellation",
+    "process-crash",
+    "partial-write",
+    "disk-full",
+    "concurrent-operation",
+    "output-limit",
+    "transaction-recovery",
+    "workspace-escape",
+    "log-redaction"
+  ],
+  "nonWaivableGates": [
+    "committed-secret",
+    "workspace-escape",
+    "subprocess-injection",
+    "transaction-data-loss",
+    "critical-exploitable-vulnerability"
+  ],
+  "waiversFile": "config/quality-waivers.v1.json",
+  "maximumWaiverDays": 30
+}

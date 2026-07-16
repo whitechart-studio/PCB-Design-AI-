@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1.0",
+  "policyVersion": "2026.07",
+  "effectiveDate": "2026-07-16",
+  "requiredPlatforms": [
+    { "os": "ubuntu-latest", "node": 20 },
+    { "os": "ubuntu-latest", "node": 22 },
+    { "os": "macos-latest", "node": 20 },
+    { "os": "macos-latest", "node": 22 },
+    { "os": "windows-latest", "node": 20 },
+    { "os": "windows-latest", "node": 22 }
+  ],
+  "requiredBehaviors": [
+    "clean-install",
+    "cli-version",
+    "cli-doctor",
+    "mcp-initialize",
+    "mcp-tool-list",
+    "path-separators",
+    "spaces",
+    "unicode",
+    "permissions",
+    "signals",
+    "crlf"
+  ],
+  "kicad": {
+    "required": [
+      {
+        "version": "9.0.9",
+        "mode": "headless-container",
+        "image": "kicad/kicad:9.0.9@sha256:e638b79b0321f29395a5b783e94bb9f3c73303e8da15da27b8f5cb4b67a37729",
+        "operations": ["erc", "drc", "pdf", "svg", "gerber", "drill"]
+      }
+    ],
+    "informational": [
+      {
+        "version": "9.0.x",
+        "mode": "live-ipc",
+        "reason": "Runs when a signed-in desktop runner exposes KiCad IPC authentication variables."
+      }
+    ]
+  },
+  "forwardCompatibility": [{ "os": "ubuntu-latest", "node": 24, "required": false }],
+  "fixtureBaselines": [
+    {
+      "path": "fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb",
+      "sha256": "373c6533930384ca2ee57faf4894d9cbed00f1cee594824187099509e6cf90c0"
+    },
+    {
+      "path": "fixtures/kicad/9.0/hierarchical-schematic/conformance.kicad_sch",
+      "sha256": "1ffb299ac00502f51b5f3b7d11b16e9239b2d5227aa91da3fc99c92f1f6314f6"
+    },
+    {
+      "path": "fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch",
+      "sha256": "81e0e945587c596045075de8cad292590aa17658fcc21f0403bedfd5695aac58"
+    }
+  ],
+  "deprecation": {
+    "minimumNoticeDays": 180,
+    "minimumSupportedNodeMajors": 2,
+    "minimumSupportedKicadMajors": 1,
+    "removalRequires": [
+      "published-notice",
+      "migration-guide",
+      "replacement-tested",
+      "approved-change"
+    ]
+  },
+  "exceptionsFile": "config/quality-waivers.v1.json"
+}

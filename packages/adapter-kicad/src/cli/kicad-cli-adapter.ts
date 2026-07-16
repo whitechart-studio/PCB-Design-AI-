@@ -93,7 +93,7 @@ export class KicadCliAdapter implements PcbAutomationPort {
         severity: 'error',
         message: `KiCad ${version} is outside the supported 9.0.x baseline.`,
         remediation:
-          'Use the pinned KiCad 9.0.7 container or install a supported KiCad 9.0 release.',
+          'Use the pinned KiCad 9.0.9 container or install a supported KiCad 9.0 release.',
       });
     const missingCommands = Object.entries(commands)
       .filter(([, available]) => !available)

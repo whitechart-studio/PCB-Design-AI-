@@ -8,7 +8,7 @@ KiCad 9 renders top, bottom, isometric, and detail PNGs headlessly. Volatile PNG
 
 Evidence profiles use KiCad's basic orthographic renderer because the high-quality ray tracer and perspective projection use stochastic sampling in the pinned runtime. Those presentation modes are rejected here so identical inputs produce byte-identical signed artifacts.
 
-The pinned KiCad 9.0.7 Linux viewport accepts governed requests up to 1280 x 1024 pixels. KiCad removes a small platform viewport frame from the PNG; the validator bounds that difference and records the exact published width and height in every render artifact rather than clamping or upscaling pixels silently.
+The pinned KiCad 9.0.9 Linux viewport accepts governed requests up to 1280 x 1024 pixels. KiCad removes a small platform viewport frame from the PNG; the validator bounds that difference and records the exact published width and height in every render artifact rather than clamping or upscaling pixels silently.
 
 ```sh
 pcb mechanical review board.kicad_pcb \

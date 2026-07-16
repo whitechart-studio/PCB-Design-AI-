@@ -1,15 +1,27 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { EditTransactionPlan } from '@pcb/contracts';
 import { WorkspaceBoundary } from '../workspace/workspace-boundary.js';
-import { FileEditTransactionAdapter } from './file-edit-transaction-adapter.js';
+import {
+  FileEditTransactionAdapter,
+  type AtomicFileOperations,
+} from './file-edit-transaction-adapter.js';
 
 const digest = (value: string) => `sha256:${createHash('sha256').update(value).digest('hex')}`;
 
-async function fixture(proposed = '{"revision":2}\n') {
+async function fixture(proposed = '{"revision":2}\n', files?: AtomicFileOperations) {
   const root = await mkdtemp(join(tmpdir(), 'pcb-edit-'));
   await mkdir(join(root, 'designs'));
   await mkdir(join(root, 'proposals'));
@@ -18,6 +30,8 @@ async function fixture(proposed = '{"revision":2}\n') {
   await writeFile(join(root, 'proposals/board.json'), proposed);
   const adapter = new FileEditTransactionAdapter(
     new WorkspaceBoundary(root, { writeRoots: ['designs', '.pcb/transactions'] }),
+    '.pcb/transactions',
+    files,
   );
   const plan: EditTransactionPlan = {
     schemaVersion: '1.0',
@@ -69,6 +83,37 @@ describe('FileEditTransactionAdapter', () => {
     ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
   });
 
+  it('reports absent, committed, and rolled-back recovery states deterministically', async () => {
+    const committed = await fixture();
+    await expect(committed.adapter.inspect('designs')).rejects.toMatchObject({
+      code: 'INVALID_REQUEST',
+    });
+    await expect(
+      committed.adapter.getCommitted(committed.plan.transactionId),
+    ).resolves.toBeUndefined();
+    await expect(committed.adapter.recover('edit:absent')).resolves.toMatchObject({
+      action: 'none',
+      journalState: 'absent',
+    });
+    await committed.adapter.apply(committed.plan);
+    await expect(committed.adapter.recover(committed.plan.transactionId)).resolves.toMatchObject({
+      action: 'committed',
+      journalState: 'committed',
+    });
+    await expect(
+      committed.adapter.getCommitted(committed.plan.transactionId),
+    ).resolves.toMatchObject({
+      result: { status: 'committed', idempotentReplay: true },
+    });
+
+    const rolledBack = await fixture('{invalid json');
+    await rolledBack.adapter.apply(rolledBack.plan);
+    await expect(rolledBack.adapter.recover(rolledBack.plan.transactionId)).resolves.toMatchObject({
+      action: 'none',
+      journalState: 'rolled-back',
+    });
+  });
+
   it('restores a hash-verified snapshot after an interrupted apply', async () => {
     const { root, before, adapter, plan } = await fixture();
     await adapter.apply(plan);
@@ -91,5 +136,25 @@ describe('FileEditTransactionAdapter', () => {
     await mkdir(join(root, '.pcb/transactions/locks'), { recursive: true });
     await writeFile(lock, `${JSON.stringify({ pid: process.pid })}\n`);
     await expect(adapter.apply(plan)).rejects.toMatchObject({ code: 'OPERATION_TIMEOUT' });
+  });
+
+  it('preserves the target and removes partial output when storage reports disk full', async () => {
+    const files: AtomicFileOperations = {
+      write: async (path, data) => {
+        if (path.includes('.edit-')) {
+          await writeFile(path, Buffer.from(data).subarray(0, 4), { flag: 'wx' });
+          throw Object.assign(new Error('simulated disk full'), { code: 'ENOSPC' });
+        }
+        await writeFile(path, data, { flag: 'wx' });
+      },
+      move: rename,
+      remove: async (path) => rm(path, { force: true }),
+    };
+    const { root, before, adapter, plan } = await fixture('{"revision":2}\n', files);
+    await expect(adapter.apply(plan)).rejects.toMatchObject({ code: 'ENOSPC' });
+    expect(await readFile(join(root, plan.targetPath), 'utf8')).toBe(before);
+    expect((await readdir(join(root, 'designs'))).some((name) => name.includes('.edit-'))).toBe(
+      false,
+    );
   });
 });
