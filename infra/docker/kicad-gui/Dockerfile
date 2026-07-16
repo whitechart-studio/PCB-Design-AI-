@@ -22,5 +22,7 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
 COPY infra/docker/kicad-gui/supervisord.conf /etc/supervisor/conf.d/kicad-gui.conf
 
 WORKDIR /workspace
+ENV HOME=/tmp
+USER 65532:65532
 EXPOSE 6080
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/kicad-gui.conf"]

@@ -73,7 +73,7 @@ try {
 
   const crlf = (
     await readFile(resolve(root, 'fixtures/quality/performance-budgets.v1.yaml'), 'utf8')
-  ).replace(/\n/g, '\r\n');
+  ).replace(/\r?\n/g, '\r\n');
   const crlfPath = join(workspace, 'quality Ω CRLF.yaml');
   const performanceFixture = 'fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb';
   await mkdir(dirname(join(workspace, performanceFixture)), { recursive: true });
@@ -153,6 +153,27 @@ try {
   process.stdout.write(
     `Compatibility passed on ${process.platform} Node ${process.versions.node}.\n`,
   );
+} catch (error) {
+  await mkdir(dirname(evidence), { recursive: true });
+  await writeFile(
+    evidence,
+    `${JSON.stringify(
+      {
+        schemaVersion: '1.0',
+        policyVersion: policy.policyVersion,
+        status: 'failed',
+        platform: process.platform,
+        arch: process.arch,
+        node: process.versions.node,
+        packageVersion: manifest.version,
+        checks,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  throw error;
 } finally {
   await rm(work, { recursive: true, force: true });
 }
