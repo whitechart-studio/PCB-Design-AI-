@@ -154,6 +154,11 @@ describe('KicadSchematicWriter', () => {
     expect(secondAssets.files.get('out/main.kicad_sch')).toEqual(
       assets.files.get('out/main.kicad_sch'),
     );
+    const written = assets.files.get('out/main.kicad_sch')!;
+    expect(written).toContain('(shape input)');
+    expect(written).toContain('(effects (font (size 1.27 1.27)) (justify left))');
+    expect(written).not.toContain('(body_style');
+    expect(written).toContain('(symbol "ESP32_1_1"');
   });
 
   it('writes nested hierarchical sheets that the reader parses recursively', async () => {

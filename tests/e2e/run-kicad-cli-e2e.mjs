@@ -10,6 +10,31 @@ const gid = process.getgid ? process.getgid() : 1000;
 const containerHome = `/tmp/pcb-e2e-home-${uid}`;
 await rm(evidence, { recursive: true, force: true });
 await mkdir(evidence, { recursive: true });
+const generatedSchematic = resolve(evidence, 'generated-schematic');
+await mkdir(generatedSchematic, { recursive: true });
+const schematicGeneration = spawnSync(
+  process.execPath,
+  [
+    'apps/cli/dist/main.js',
+    'schematic',
+    'write-kicad',
+    'examples/schematic/esp32-s3-usb-ti-power.v1.yaml',
+    '--out',
+    generatedSchematic,
+  ],
+  { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
+);
+await writeFile(
+  resolve(evidence, 'schematic-generation.stdout.log'),
+  schematicGeneration.stdout ?? '',
+);
+await writeFile(
+  resolve(evidence, 'schematic-generation.stderr.log'),
+  schematicGeneration.stderr ?? '',
+);
+if (schematicGeneration.error) throw schematicGeneration.error;
+if (schematicGeneration.status !== 0)
+  throw new Error(`Schematic generation failed with exit code ${schematicGeneration.status}.`);
 const cleanBoard = await readFile(
   resolve(root, 'fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb'),
   'utf8',
@@ -25,8 +50,11 @@ await writeFile(resolve(evidence, 'intentional-drc-failure.kicad_pcb'), invalidB
 
 const command = [
   'set -eu',
-  `mkdir -p /evidence/gerbers /evidence/drill ${containerHome}/.config ${containerHome}/.cache ${containerHome}/.local`,
+  `mkdir -p /evidence/gerbers /evidence/drill /evidence/generated-schematic/svg ${containerHome}/.config ${containerHome}/.cache ${containerHome}/.local`,
   'kicad-cli version > /evidence/version.txt',
+  'kicad-cli sch export pdf /evidence/generated-schematic/esp32_s3_usb_ti_power.kicad_sch --output /evidence/generated-schematic/esp32_s3_usb_ti_power.pdf',
+  'kicad-cli sch export svg /evidence/generated-schematic/esp32_s3_usb_ti_power.kicad_sch --output /evidence/generated-schematic/svg',
+  'kicad-cli sch erc --format json --output /evidence/generated-schematic/erc.json /evidence/generated-schematic/esp32_s3_usb_ti_power.kicad_sch',
   'kicad-cli pcb drc --format json --output /evidence/drc.json /workspace/fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb',
   'kicad-cli pcb drc --format json --output /evidence/invalid-drc.json /evidence/intentional-drc-failure.kicad_pcb',
   'kicad-cli sch erc --format json --output /evidence/erc.json /workspace/fixtures/kicad/9.0/hierarchical-schematic/conformance.kicad_sch',
@@ -92,10 +120,24 @@ if (
   erc.sheets.some((sheet) => !Array.isArray(sheet.violations) || sheet.violations.length !== 0)
 )
   throw new Error('KiCad ERC did not produce a valid JSON report.');
+const generatedSchematicErc = JSON.parse(
+  await readFile(resolve(evidence, 'generated-schematic/erc.json'), 'utf8'),
+);
+if (!generatedSchematicErc || typeof generatedSchematicErc !== 'object')
+  throw new Error('Generated schematic did not produce a KiCad ERC JSON report.');
 const files = await walk(evidence);
 for (const required of ['version.txt', 'drc.json', 'invalid-drc.json', 'erc.json'])
   if (!files.some((file) => file.endsWith(required)))
     throw new Error(`Missing E2E evidence: ${required}`);
+for (const required of [
+  'generated-schematic/esp32_s3_usb_ti_power.kicad_sch',
+  'generated-schematic/esp32_s3_usb_ti_power.pdf',
+  'generated-schematic/erc.json',
+])
+  if (!files.some((file) => file.endsWith(required)))
+    throw new Error(`Missing generated schematic evidence: ${required}`);
+if (!files.some((file) => file.includes('/generated-schematic/svg/') && file.endsWith('.svg')))
+  throw new Error('KiCad did not produce generated schematic SVG evidence.');
 if (!files.some((file) => file.includes('/gerbers/') && /\.(gbr|gtl|gbl|g\d+)$/i.test(file)))
   throw new Error('KiCad did not produce Gerber evidence.');
 if (!files.some((file) => file.includes('/drill/') && /\.(drl|xln)$/i.test(file)))
