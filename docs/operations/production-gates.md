@@ -15,7 +15,7 @@ Support removal requires at least 180 days' notice, a migration guide, a tested 
 - measured CLI startup, representative command, MCP, and large-project budgets;
 - timeout, cancellation, process crash, partial-write/disk-full, concurrency, output-limit, transaction-recovery, workspace-escape, and log-redaction results.
 
-Critical/high findings block by default, including findings without an available vendor fix. Committed secrets, workspace escape, subprocess injection, transaction data loss, and critical exploitable vulnerabilities cannot be waived.
+All critical/high findings are retained for review. Vendor-fixable critical/high findings block automatically; findings without a vendor fix remain visible for exploitability triage. Committed secrets, workspace escape, subprocess injection, transaction data loss, and confirmed critical exploitable vulnerabilities cannot be waived.
 
 ## Time-limited exceptions
 

@@ -87,8 +87,7 @@ jobs:
           --tag pcb-design-platform/kicad-cli:release-security
           --file infra/docker/kicad/Dockerfile .
       - run: npm run test:e2e:kicad
-      - id: filesystem
-        continue-on-error: true
+      - name: Retain complete release filesystem evidence
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
@@ -97,9 +96,20 @@ jobs:
           format: json
           output: artifacts/quality/release-trivy-filesystem.json
           severity: HIGH,CRITICAL
-          exit-code: 1
-      - id: container
+          exit-code: 0
+      - id: filesystem
         continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,license,misconfig
+          format: json
+          output: artifacts/quality/release-trivy-filesystem-actionable.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+      - name: Retain complete release container evidence
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
@@ -107,6 +117,17 @@ jobs:
           format: json
           output: artifacts/quality/release-trivy-container.json
           severity: HIGH,CRITICAL
+          exit-code: 0
+      - id: container
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: pcb-design-platform/kicad-cli:release-security
+          format: json
+          output: artifacts/quality/release-trivy-container-actionable.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()

@@ -87,6 +87,13 @@ requireValue(
   'vulnerability-policy',
   'Critical and high vulnerabilities must remain blocking.',
 );
+requireValue(
+  policy.security.automaticBlockWhenFixAvailable === true &&
+    policy.security.retainUnfixedFindings === true &&
+    policy.security.requireExploitabilityReview === true,
+  'vulnerability-triage',
+  'Fixable findings must block while unfixed findings remain retained for exploitability review.',
+);
 
 const now = new Date();
 const nonWaivable = new Set(policy.nonWaivableGates);

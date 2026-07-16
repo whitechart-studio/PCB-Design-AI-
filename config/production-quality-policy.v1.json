@@ -8,6 +8,8 @@
   },
   "security": {
     "blockedSeverities": ["critical", "high"],
+    "automaticBlockWhenFixAvailable": true,
+    "retainUnfixedFindings": true,
     "requireExploitabilityReview": true,
     "secretTolerance": 0,
     "immutableActions": true,

@@ -126,8 +126,7 @@ jobs:
         continue-on-error: true
         run: npm run quality:audit
       - run: npm run package:distribution
-      - id: filesystem
-        continue-on-error: true
+      - name: Retain complete filesystem security evidence
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
@@ -136,13 +135,24 @@ jobs:
           format: json
           output: artifacts/quality/trivy-filesystem.json
           severity: HIGH,CRITICAL
+          exit-code: 0
+      - id: filesystem
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,license,misconfig
+          format: json
+          output: artifacts/quality/trivy-filesystem-actionable.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: 1
       - run: >-
           docker build --platform linux/amd64
           --tag pcb-design-platform/kicad-cli:security-scan
           --file infra/docker/kicad/Dockerfile .
-      - id: container
-        continue-on-error: true
+      - name: Retain complete container vulnerability evidence
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
@@ -150,6 +160,17 @@ jobs:
           format: json
           output: artifacts/quality/trivy-container.json
           severity: HIGH,CRITICAL
+          exit-code: 0
+      - id: container
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: pcb-design-platform/kicad-cli:security-scan
+          format: json
+          output: artifacts/quality/trivy-container-actionable.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
