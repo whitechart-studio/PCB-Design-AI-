@@ -28,6 +28,13 @@ const symbol: SymbolCatalogRecord = {
       aliases: ['enable'],
       unit: 1,
       hidden: false,
+      geometry: {
+        position: { xMm: -5.08, yMm: 0 },
+        angleDeg: 0,
+        lengthMm: 2.54,
+        connectionPoint: { xMm: -5.08, yMm: 0 },
+        graphicEnd: { xMm: -2.54, yMm: 0 },
+      },
       source: { path: 'mcu.kicad_sym', line: 4 },
     },
   ],
@@ -104,7 +111,19 @@ describe('SchematicKnowledgeService', () => {
     await expect(service.inspectIntelligence('Device:MCU')).resolves.toMatchObject({
       symbolId: 'symbol:MCU',
       maturity: 'support-circuits',
-      pins: [{ role: 'enable', aliases: ['enable'] }],
+      pins: [
+        {
+          role: 'enable',
+          aliases: ['enable'],
+          geometry: {
+            position: { xMm: -5.08, yMm: 0 },
+            angleDeg: 0,
+            lengthMm: 2.54,
+            connectionPoint: { xMm: -5.08, yMm: 0 },
+            graphicEnd: { xMm: -2.54, yMm: 0 },
+          },
+        },
+      ],
       supportCircuits: [{ kind: 'pull-up', requiredPinRoles: ['enable'] }],
       layoutCautions: [{ objectRole: 'enable' }],
       findings: [],
@@ -126,6 +145,24 @@ describe('SchematicKnowledgeService', () => {
     const service = new SchematicKnowledgeService(new FakeReader(), store);
     await expect(service.inspectIntelligence('Device:MCU')).resolves.toMatchObject({
       findings: [{ code: 'COMPONENT_INTELLIGENCE_MISSING_PIN_ROLE' }],
+    });
+  });
+
+  it('flags symbols that lack usable pin geometry', async () => {
+    const store = new FakeStore();
+    store.catalogValue = {
+      schemaVersion: '1.0',
+      footprints: [],
+      symbols: [
+        {
+          ...symbol,
+          pins: [{ ...symbol.pins[0]!, geometry: undefined }],
+        },
+      ],
+    };
+    const service = new SchematicKnowledgeService(new FakeReader(), store);
+    await expect(service.inspectIntelligence('Device:MCU')).resolves.toMatchObject({
+      findings: [{ code: 'COMPONENT_INTELLIGENCE_PIN_GEOMETRY_MISSING' }],
     });
   });
 });

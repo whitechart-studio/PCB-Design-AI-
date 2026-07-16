@@ -12,6 +12,25 @@ const sourceLocationSchema = z.object({
   line: z.number().int().positive().optional(),
 });
 
+const pointSchema = z.object({ xMm: z.number(), yMm: z.number() });
+
+export const symbolCatalogPinGeometrySchema = z.object({
+  position: pointSchema,
+  angleDeg: z.number(),
+  lengthMm: z.number().nonnegative(),
+  connectionPoint: pointSchema,
+  graphicEnd: pointSchema,
+});
+
+export const symbolCatalogBoundsSchema = z.object({
+  minXmm: z.number(),
+  minYmm: z.number(),
+  maxXmm: z.number(),
+  maxYmm: z.number(),
+  widthMm: z.number().nonnegative(),
+  heightMm: z.number().nonnegative(),
+});
+
 export const symbolCatalogPinSchema = z.object({
   number: z.string().min(1),
   name: z.string(),
@@ -20,6 +39,7 @@ export const symbolCatalogPinSchema = z.object({
   aliases: z.array(z.string().min(1)).optional(),
   unit: z.number().int().positive().default(1),
   hidden: z.boolean().default(false),
+  geometry: symbolCatalogPinGeometrySchema.optional(),
   source: sourceLocationSchema,
 });
 
@@ -56,6 +76,7 @@ export const symbolCatalogRecordSchema = z.object({
     .enum(['symbol-only', 'pin-roles', 'support-circuits', 'equation-aware', 'layout-aware'])
     .optional(),
   ratings: z.record(z.string(), z.string()).optional(),
+  bounds: symbolCatalogBoundsSchema.optional(),
   pins: z.array(symbolCatalogPinSchema),
   supportCircuits: z.array(supportCircuitRequirementSchema).optional(),
   layoutCautions: z.array(layoutCautionSchema).optional(),
@@ -121,6 +142,7 @@ export const componentIntelligenceReportSchema = z.object({
       role: z.string().min(1).optional(),
       aliases: z.array(z.string().min(1)),
       electricalType: z.string().min(1),
+      geometry: symbolCatalogPinGeometrySchema.optional(),
     }),
   ),
   supportCircuits: z.array(supportCircuitRequirementSchema),
@@ -135,6 +157,8 @@ export const componentIntelligenceReportSchema = z.object({
   ),
 });
 
+export type SymbolCatalogPinGeometry = z.infer<typeof symbolCatalogPinGeometrySchema>;
+export type SymbolCatalogBounds = z.infer<typeof symbolCatalogBoundsSchema>;
 export type SymbolCatalogPin = z.infer<typeof symbolCatalogPinSchema>;
 export type ComponentIntelligenceClaim = z.infer<typeof componentIntelligenceClaimSchema>;
 export type SupportCircuitRequirement = z.infer<typeof supportCircuitRequirementSchema>;

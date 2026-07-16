@@ -77,6 +77,15 @@ export class SchematicKnowledgeService {
         remediation:
           'Install or ingest a reviewed bundle with pin roles and support-circuit claims.',
       });
+    const pinsWithoutGeometry = symbol.pins.filter((pin) => !pin.geometry);
+    if (pinsWithoutGeometry.length > 0)
+      findings.push({
+        code: 'COMPONENT_INTELLIGENCE_PIN_GEOMETRY_MISSING',
+        severity: 'warning' as const,
+        message: `Symbol ${symbol.libraryId} has ${pinsWithoutGeometry.length} pin(s) without KiCad geometry.`,
+        remediation:
+          'Ingest a KiCad symbol library with pin (at ...) and length data before professional schematic writing.',
+      });
     for (const requirement of supportCircuits) {
       const missingRoles = requirement.requiredPinRoles.filter(
         (role) => !symbol.pins.some((pin) => pin.role === role),
@@ -101,6 +110,7 @@ export class SchematicKnowledgeService {
         role: pin.role,
         aliases: pin.aliases ?? [],
         electricalType: pin.electricalType,
+        geometry: pin.geometry,
       })),
       supportCircuits,
       layoutCautions,
