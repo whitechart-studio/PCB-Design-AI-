@@ -1,6 +1,17 @@
 schemaVersion: '1.0'
 id: intent:esp32-reset
 title: ESP32 reset pull-up intent
+drawingSheet:
+  paper: A4
+  title: ESP32 reset pull-up intent
+  revision: A
+  date: 2026-07-16
+  company: WhiteChart Studio
+  engineer: Codex
+  project: PCB Design AI
+  sourceRevision: fixture-v1
+  fields:
+    Orderable: N/A
 sheets:
   - id: sheet:root
     name: Root

@@ -15,6 +15,19 @@ const traceSchema = z.object({
 
 const schematicIntentAssetReferenceSchema = assetReferenceSchema.partial();
 
+const schematicDrawingSheetSchema = z.object({
+  paper: z.string().min(1).default('A4'),
+  title: z.string().min(1).optional(),
+  revision: z.string().min(1).optional(),
+  date: z.string().min(1).optional(),
+  company: z.string().min(1).optional(),
+  engineer: z.string().min(1).optional(),
+  project: z.string().min(1).optional(),
+  sourceRevision: z.string().min(1).optional(),
+  template: z.string().min(1).optional(),
+  fields: z.record(z.string(), z.string()).default({}),
+});
+
 export const schematicIntentEndpointSchema = z.object({
   componentId: id,
   pinNumber: z.string().min(1),
@@ -33,6 +46,7 @@ export const schematicIntentSchema = z.object({
   schemaVersion: z.literal('1.0').default('1.0'),
   id,
   title: z.string().min(1),
+  drawingSheet: schematicDrawingSheetSchema.optional(),
   unallocatedRequirementIds: z.array(id).default([]),
   sheets: z
     .array(
@@ -158,6 +172,10 @@ export const schematicWritePreviewSchema = z.object({
   intentId: id,
   valid: z.boolean(),
   rootSheetId: id,
+  drawingSheet: schematicDrawingSheetSchema.extend({
+    resolvedTitle: z.string().min(1),
+    requiredFieldsPresent: z.boolean(),
+  }),
   sheets: z.array(
     z.object({
       id,
@@ -237,6 +255,7 @@ export const schematicWriteResultSchema = z.object({
 
 export type SchematicIntentEndpoint = z.infer<typeof schematicIntentEndpointSchema>;
 export type SchematicIntentPinBinding = z.infer<typeof schematicIntentPinBindingSchema>;
+export type SchematicDrawingSheet = z.infer<typeof schematicDrawingSheetSchema>;
 export type SchematicIntent = z.infer<typeof schematicIntentSchema>;
 export type SchematicIntentFinding = z.infer<typeof schematicIntentFindingSchema>;
 export type SchematicIntentValidationReport = z.infer<typeof schematicIntentValidationReportSchema>;

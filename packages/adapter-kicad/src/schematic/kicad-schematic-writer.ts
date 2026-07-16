@@ -53,17 +53,54 @@ function renderSheet(intent: SchematicIntent, sheetId: string): string {
     '  (generator "pcb-design-platform")',
     '  (generator_version "0.1.0")',
     `  (uuid "${stableUuid(sheet.id)}")`,
-    '  (paper "A4")',
+    `  (paper "${quote(drawingSheetFor(intent).paper)}")`,
+    renderTitleBlock(intent, sheet),
     librarySymbols,
     ...symbols,
     ...wiresAndLabels,
     ...childSheets,
     '  (sheet_instances',
     '    (path "/"',
-    '      (page "1")))',
+    `      (page "${sheetPage(intent, sheet.id)}"))`,
+    '  )',
     '  (embedded_fonts no)',
     ')',
   ].join('\n')}\n`;
+}
+
+function renderTitleBlock(
+  intent: SchematicIntent,
+  sheet: SchematicIntent['sheets'][number],
+): string {
+  const drawingSheet = drawingSheetFor(intent);
+  const comments = Object.entries({
+    ...(drawingSheet.project ? { Project: drawingSheet.project } : {}),
+    ...(drawingSheet.engineer ? { Engineer: drawingSheet.engineer } : {}),
+    ...(drawingSheet.sourceRevision ? { SourceRevision: drawingSheet.sourceRevision } : {}),
+    ...(drawingSheet.template ? { Worksheet: drawingSheet.template } : {}),
+    Sheet: sheet.name,
+    ...drawingSheet.fields,
+  })
+    .sort(([left], [right]) => left.localeCompare(right))
+    .slice(0, 9);
+  const fields: string[] = [
+    ['title', drawingSheet.title ?? intent.title],
+    ...(drawingSheet.date ? [['date', drawingSheet.date] as const] : []),
+    ...(drawingSheet.revision ? [['rev', drawingSheet.revision] as const] : []),
+    ...(drawingSheet.company ? [['company', drawingSheet.company] as const] : []),
+  ].map(([key, value]) => `    (${key} "${quote(value)}")`);
+  return [
+    '  (title_block',
+    ...fields,
+    ...comments.map(
+      ([key, value], index) => `    (comment ${index + 1} "${quote(`${key}: ${value}`)}")`,
+    ),
+    '  )',
+  ].join('\n');
+}
+
+function drawingSheetFor(intent: SchematicIntent): NonNullable<SchematicIntent['drawingSheet']> {
+  return intent.drawingSheet ?? { paper: 'A4', fields: {} };
 }
 
 function renderLibrarySymbols(components: SchematicIntent['components']): string {
@@ -254,6 +291,27 @@ function symbolBaseName(libraryId: string): string {
 
 function rootSheet(intent: SchematicIntent): SchematicIntent['sheets'][number] {
   return intent.sheets.find((sheet) => !sheet.parentId) ?? intent.sheets[0]!;
+}
+
+function sheetPage(intent: SchematicIntent, sheetId: string): string {
+  const index = orderedSheets(intent).findIndex((sheet) => sheet.id === sheetId);
+  return String(index + 1);
+}
+
+function orderedSheets(intent: SchematicIntent): SchematicIntent['sheets'] {
+  const ordered: SchematicIntent['sheets'] = [];
+  const roots = intent.sheets
+    .filter((sheet) => !sheet.parentId)
+    .sort((left, right) => left.id.localeCompare(right.id));
+  const visit = (sheet: SchematicIntent['sheets'][number]) => {
+    ordered.push(sheet);
+    for (const child of intent.sheets
+      .filter((candidate) => candidate.parentId === sheet.id)
+      .sort((left, right) => left.id.localeCompare(right.id)))
+      visit(child);
+  };
+  for (const root of roots) visit(root);
+  return ordered;
 }
 
 function stableUuid(value: string): string {
