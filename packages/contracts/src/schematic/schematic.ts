@@ -13,6 +13,16 @@ export const schematicReadModelSchema = z.object({
   sourcePath: z.string().min(1),
   sourceHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
   kicadVersion: z.string(),
+  drawingSheet: z
+    .object({
+      paper: z.string().min(1).optional(),
+      title: z.string().min(1).optional(),
+      revision: z.string().min(1).optional(),
+      date: z.string().min(1).optional(),
+      company: z.string().min(1).optional(),
+      comments: z.array(z.string().min(1)),
+    })
+    .optional(),
   sheets: z.array(
     z.object({
       id: z.string(),

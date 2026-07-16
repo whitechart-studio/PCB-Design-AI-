@@ -627,6 +627,55 @@ export function registerPcbTools(
     async ({ path }) => result(await schematicService.hierarchy(path)),
   );
   server.registerTool(
+    'import_schematic_reference',
+    {
+      title: 'Import schematic reference',
+      description:
+        'Read a licensed KiCad schematic reference and return normalized layout, wiring, repeated-channel, metadata, and unsupported-construct evidence.',
+      inputSchema: {
+        path: z.string().min(1),
+        source: z.string().min(1),
+        license: z.string().min(1),
+      },
+    },
+    async ({ path, source, license }) =>
+      result(await schematicService.reference(path, { source, license })),
+  );
+  server.registerTool(
+    'export_schematic_visual_qa',
+    {
+      title: 'Export schematic visual QA',
+      description:
+        'Write KiCad-native PDF, SVG, and PNG evidence under an approved output root and return visual quality findings.',
+      inputSchema: {
+        schematicPath: z.string().min(1),
+        outputDirectory: z.string().min(1),
+      },
+    },
+    async ({ schematicPath, outputDirectory }, extra) =>
+      trackedResult(extra, () =>
+        generatedSchematicValidationService.exportVisualQa(schematicPath, outputDirectory),
+      ),
+  );
+  server.registerTool(
+    'compile_professional_schematic',
+    {
+      title: 'Compile professional schematic',
+      description:
+        'Run the mutating no-GUI workflow from validated intent through KiCad files, PDF/SVG/PNG exports, ERC, netlist, BOM, readiness, and visual QA evidence.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        outputDirectory: z.string().min(1),
+        artifactsDirectory: z.string().min(1),
+      },
+    },
+    async ({ intentPath, outputDirectory, artifactsDirectory }, extra) =>
+      trackedResult(extra, async () => {
+        const write = await schematicWriteService.writeKicad(intentPath, outputDirectory);
+        return generatedSchematicValidationService.compile(intentPath, write, artifactsDirectory);
+      }),
+  );
+  server.registerTool(
     'run_engineering_erc',
     {
       title: 'Run engineering schematic checks',

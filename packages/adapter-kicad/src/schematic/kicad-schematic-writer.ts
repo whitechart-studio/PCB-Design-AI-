@@ -142,8 +142,9 @@ function renderLibrarySymbols(components: SchematicIntent['components']): string
   }
   const rendered = [...byLibraryId]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([libraryId, pins]) =>
-      [
+    .map(([libraryId, pins]) => {
+      const halfHeight = symbolBodyHalfHeight(pins);
+      return [
         `    (symbol "${quote(libraryId)}"`,
         '      (exclude_from_sim no)',
         '      (in_bom yes)',
@@ -157,24 +158,38 @@ function renderLibrarySymbols(components: SchematicIntent['components']): string
         '        (show_name no)',
         '        (effects (font (size 1.27 1.27))))',
         `      (symbol "${quote(`${symbolBaseName(libraryId)}_1_1`)}"`,
+        '        (rectangle',
+        `          (start -2.54 ${-halfHeight})`,
+        `          (end 2.54 ${halfHeight})`,
+        '          (stroke (width 0) (type default))',
+        '          (fill (type background)))',
         ...pins.map((pin) => renderLibraryPin(pin)),
         '      )',
         '    )',
-      ].join('\n'),
-    );
+      ].join('\n');
+    });
   return ['  (lib_symbols', ...rendered, '  )'].join('\n');
 }
 
 function renderComponent(component: SchematicIntent['components'][number], at: Point): string {
+  const halfHeight = symbolBodyHalfHeight(pinPlacements(component));
   const properties = [
-    ['Reference', component.reference, { x: at.x, y: at.y - 7.62, hide: false }],
-    ['Value', component.value, { x: at.x, y: at.y + 7.62, hide: false }],
-    ['Footprint', component.footprint.assetId ?? '', { x: at.x, y: at.y + 10.16, hide: true }],
+    ['Reference', component.reference, { x: at.x, y: at.y - halfHeight - 2.54, hide: false }],
+    ['Value', component.value, { x: at.x, y: at.y + halfHeight + 2.54, hide: false }],
+    [
+      'Footprint',
+      component.footprint.assetId ?? '',
+      { x: at.x, y: at.y + halfHeight + 5.08, hide: true },
+    ],
     ...Object.entries(component.fields)
       .sort(([left], [right]) => left.localeCompare(right))
       .map(
         ([key, value], index) =>
-          [key, value, { x: at.x, y: at.y + 12.7 + index * 2.54, hide: true }] as const,
+          [
+            key,
+            value,
+            { x: at.x, y: at.y + halfHeight + 7.62 + index * 2.54, hide: true },
+          ] as const,
       ),
   ] as const;
   return [
@@ -306,20 +321,9 @@ function renderWire(from: Point, to: Point, uuid: string): string {
 }
 
 function renderRouteLabel(name: string, route: NetRoute, at: Point, uuid: string): string {
-  const domain =
-    route.style === 'power-symbol'
-      ? 'power'
-      : route.style === 'ground-symbol'
-        ? 'ground'
-        : 'signal';
-  const label =
-    route.style === 'local-label'
-      ? renderLocalLabel(name, at, uuid)
-      : renderGlobalLabel(name, at, uuid);
-  return [
-    label,
-    `  (text "NetDomain: ${domain}" (at ${at.x} ${Number((at.y + 1.27).toFixed(2))} 0) (effects (font (size 1.27 1.27)) hide) (uuid "${stableUuid(`${uuid}:domain`)}"))`,
-  ].join('\n');
+  return route.style === 'local-label'
+    ? renderLocalLabel(name, at, uuid)
+    : renderGlobalLabel(name, at, uuid);
 }
 
 function renderLocalLabel(name: string, at: Point, uuid: string): string {
@@ -391,6 +395,10 @@ function pinPlacements(component: SchematicIntent['components'][number]): PinPla
     electricalType: pin.electricalType ?? 'passive',
     relative: { x: index % 2 === 0 ? -5 : 5, y: Number(((index - midpoint) * 5).toFixed(2)) },
   }));
+}
+
+function symbolBodyHalfHeight(pins: PinPlacement[]): number {
+  return Math.max(5.08, ...pins.map((pin) => Math.abs(pin.relative.y) + 2.54));
 }
 
 function libraryIdFor(component: SchematicIntent['components'][number]): string {

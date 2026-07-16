@@ -23,6 +23,9 @@ pcb schematic resolve-symbols intent.yaml
 pcb schematic preview-kicad intent.yaml
 pcb schematic write-kicad intent.yaml --out artifacts/design
 pcb schematic hierarchy artifacts/design/main.kicad_sch
+pcb schematic import-reference fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch --source project-generated --license Apache-2.0
+pcb schematic export-qa artifacts/design/main.kicad_sch --out artifacts/visual-qa
+pcb schematic compile intent.yaml --out artifacts/design --artifacts artifacts/compile
 pcb schematic validate-generated intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
 pcb schematic pcb-readiness intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
 pcb schematic artifacts artifacts/review/validation-manifest.json
@@ -47,8 +50,10 @@ still use placeholder package assignments.
 8. Preview KiCad generation to inspect hierarchy, counts, symbol findings, and structural findings without writes.
 9. Write deterministic KiCad schematic files.
 10. Inspect generated hierarchy and page order.
-11. Validate generated schematics and review exported artifacts.
-12. Run `pcb schematic pcb-readiness` before any PCB layout generation.
+11. Export native PDF/SVG/PNG evidence and review the structured visual-QA report.
+12. Compile intent, generated KiCad files, visual evidence, ERC, BOM, and readiness evidence into
+    one professional manifest.
+13. Run `pcb schematic pcb-readiness` before any PCB layout generation.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -98,6 +103,9 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `read_generated_schematic_artifacts`
 - `inspect_schematic_pcb_readiness`
 - `report_schematic_hierarchy`
+- `import_schematic_reference`
+- `export_schematic_visual_qa`
+- `compile_professional_schematic`
 
 Write-capable tools are confined to approved output roots. Validation tools return structured JSON
 with stable findings, fingerprints, and artifact paths.

@@ -71,9 +71,9 @@ pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifact
 pcb schematic inspect artifacts/generated/main.kicad_sch
 ```
 
-The writer is intentionally conservative. It emits simple symbol placements, global labels, and
-wire-to-label segments that are easy to parse and diff. Layout aesthetics can improve later, but
-connectivity must remain the authority.
+The writer is intentionally conservative. It emits bounded symbol bodies, deterministic placements,
+local/global labels, explicit no-connects, and orthogonal wire-to-label segments that are easy to
+parse and diff. Connectivity remains the authority.
 
 `preview-kicad` returns the sheet hierarchy, component/net/connection counts, placement plan, wiring
 plan, and structural findings before any file write. `write-kicad` uses the same preview internally,
@@ -88,6 +88,8 @@ writer mutates files:
 - `placementPlan.componentPlacements` assigns each component to a deterministic grid coordinate and
   schematic region such as `left-edge`, `center-control`, `right-output`, `top-rail`, or
   `bottom-ground`.
+- `sheet-region` layout hints provide deterministic `xMm`/`yMm` anchors for manufacturer-style
+  functional blocks and repeated-channel alignment.
 - `wiringPlan.netRoutes` chooses the visual representation for each net: orthogonal wire segments,
   local/global labels, power symbols, ground symbols, or intentionally empty no-connect nets.
 - `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for
@@ -97,9 +99,18 @@ writer mutates files:
 
 The KiCad writer consumes the preview plan when it emits `.kicad_sch` files. Components are written
 at the preview coordinates, route labels follow the selected local/global/power/ground style, and
-intent pins marked `noConnect` become explicit KiCad no-connect markers. Domain metadata is emitted
-as deterministic hidden schematic text so downstream visual QA can distinguish power, ground, and
-signal labels without changing netlist parsing.
+intent pins marked `noConnect` become explicit KiCad no-connect markers. Net domain remains in the
+intent and preview contracts rather than leaking hidden metadata into the rendered drawing.
+
+## Native export and visual QA
+
+`pcb schematic export-qa` uses pinned KiCad PDF/SVG export and Poppler PNG conversion. Its report
+contains artifact fingerprints, page dimensions, drawing/text counts, blank-export detection,
+diagonal-wire detection, unreadable-text counts, and symbol/label overlap findings.
+
+`pcb schematic compile` performs generation, native export, visual QA, ERC, netlist comparison, BOM
+creation, and PCB-readiness checks in one no-GUI workflow. KiCad and `pdftoppm` are available in the
+project Docker runtime; local installations can override `KICAD_CLI` and `PDFTOPPM`.
 
 ## Drawing sheet metadata
 

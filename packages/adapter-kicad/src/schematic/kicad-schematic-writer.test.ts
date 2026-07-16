@@ -356,7 +356,7 @@ describe('KicadSchematicWriter', () => {
     expect(written).toContain('(symbol "ESP32_1_1"');
   });
 
-  it('writes preview placement, route labels, domains, and no-connect markers', async () => {
+  it('writes preview placement, route labels, symbol bodies, and no-connect markers', async () => {
     const assets = new MemoryAssets();
     const preview = buildWritePreview(professionalIntent);
     expect(preview.valid).toBe(true);
@@ -370,13 +370,12 @@ describe('KicadSchematicWriter', () => {
     expect(written).toContain('(lib_id "Generated:connector")\n    (at 20 35 0)');
     expect(written).toContain('(lib_id "Generated:driver")\n    (at 100 53 0)');
     expect(written).toContain('(lib_id "Generated:mosfet")\n    (at 180 35 0)');
+    expect(written).toContain('(rectangle');
     expect(written).toContain('(global_label "VIN"');
-    expect(written).toContain('(text "NetDomain: power"');
     expect(written).toContain('(global_label "GND"');
-    expect(written).toContain('(text "NetDomain: ground"');
     expect(written).toContain('(label "LOCAL"');
     expect(written).toContain('(global_label "EN"');
-    expect(written).toContain('(text "NetDomain: signal"');
+    expect(written).not.toContain('NetDomain:');
     expect(written).toContain('(no_connect (at 95 60.5)');
     expect(written).toMatch(/\(wire \(pts \(xy [^)]+\) \(xy [^)]+\)\)/);
   });

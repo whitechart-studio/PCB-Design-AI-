@@ -81,6 +81,15 @@ export class KicadSchematicReader implements SchematicReaderPort {
     const rootUuid = atom(child(root, 'uuid')?.items[1]) ?? stableId(path, 'root');
     const source = (uuid: string) => ({ path, uuid });
     const diagnostics: SchematicReadModel['diagnostics'] = [];
+    for (const tag of ['bus', 'bus_entry', 'image', 'text_box', 'rule_area']) {
+      const count = children(root, tag).length;
+      if (count > 0)
+        diagnostics.push({
+          code: 'SCH_UNSUPPORTED_CONSTRUCT',
+          severity: 'warning',
+          message: `${count} ${tag} construct(s) are preserved in the source but not normalized.`,
+        });
+    }
     const libraryPins = new Map<string, Map<string, LibraryPin>>();
     const libraryRoot = child(root, 'lib_symbols');
     for (const librarySymbol of libraryRoot ? children(libraryRoot, 'symbol') : []) {
@@ -207,6 +216,7 @@ export class KicadSchematicReader implements SchematicReaderPort {
       sourcePath: path,
       sourceHash: `sha256:${createHash('sha256').update(content).digest('hex')}`,
       kicadVersion: version,
+      ...drawingSheet(root),
       sheets: [
         { id: rootUuid, name: basename(path), file: path, source: source(rootUuid) },
         ...sheets,
@@ -218,6 +228,31 @@ export class KicadSchematicReader implements SchematicReaderPort {
       diagnostics,
     });
   }
+}
+
+function drawingSheet(root: Expression): Pick<SchematicReadModel, 'drawingSheet'> {
+  const titleBlock = child(root, 'title_block');
+  const paper = atom(child(root, 'paper')?.items[1]);
+  const title = titleBlock ? atom(child(titleBlock, 'title')?.items[1]) : undefined;
+  const revision = titleBlock ? atom(child(titleBlock, 'rev')?.items[1]) : undefined;
+  const date = titleBlock ? atom(child(titleBlock, 'date')?.items[1]) : undefined;
+  const company = titleBlock ? atom(child(titleBlock, 'company')?.items[1]) : undefined;
+  const comments = titleBlock
+    ? children(titleBlock, 'comment')
+        .map((item) => atom(item.items[2]))
+        .filter((value): value is string => Boolean(value))
+    : [];
+  if (!paper && !title && !revision && !date && !company && comments.length === 0) return {};
+  return {
+    drawingSheet: {
+      ...(paper ? { paper } : {}),
+      ...(title ? { title } : {}),
+      ...(revision ? { revision } : {}),
+      ...(date ? { date } : {}),
+      ...(company ? { company } : {}),
+      comments,
+    },
+  };
 }
 
 function tokenize(input: string): Atom[] {

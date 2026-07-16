@@ -61,6 +61,9 @@ pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifact
 pcb schematic inspect fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
 pcb schematic netlist fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
 pcb schematic summary fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch
+pcb schematic import-reference fixtures/kicad/9.0/hierarchical-schematic/controller.kicad_sch --source project-generated --license Apache-2.0
+pcb schematic export-qa artifacts/generated/main.kicad_sch --out artifacts/visual-qa
+pcb schematic compile examples/schematic/ti-half-bridge-dual-channel.v1.yaml --out artifacts/generated-ti --artifacts artifacts/ti-compile
 pcb schematic validate-generated fixtures/schematic-intent/valid.v1.yaml artifacts/generated/main.kicad_sch --artifacts artifacts/review
 pcb schematic artifacts artifacts/review/validation-manifest.json
 ```

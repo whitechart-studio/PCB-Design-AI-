@@ -9,6 +9,7 @@ import {
   ProcessKicadIpcTransport,
   ProcessKicadIpcBridgeTransport,
   KicadSchematicReader,
+  KicadSchematicArtifactExporter,
   KicadSchematicWriter,
 } from '@pcb/adapter-kicad';
 import {
@@ -185,6 +186,8 @@ export function createGeneratedSchematicValidationService(): GeneratedSchematicV
     new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
     new WorkspaceAssetWriter(workspace),
     new PcbService(new KicadCliAdapter(new SafeProcessRunner(), { workspace })),
+    undefined,
+    new KicadSchematicArtifactExporter(new SafeProcessRunner(), workspace),
   );
 }
 

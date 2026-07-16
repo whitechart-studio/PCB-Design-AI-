@@ -21,3 +21,17 @@ This is an engineering example, not a production-release schematic. Before
 hardware use, map every ESP32-S3 module pin against the exact module variant,
 replace placeholder asset fingerprints with approved library records, verify
 USB-C ESD/protection needs, and run ERC with the selected KiCad libraries.
+
+`ti-half-bridge-dual-channel.v1.yaml` is the professional visual benchmark. It models two aligned
+gate-driver, bootstrap, MOSFET half-bridge, and output-filter channels with an A4 engineering title
+block, real KiCad library identifiers, footprints, MPN evidence, and a warning approval gate.
+
+```sh
+npm run dev:cli -- schematic compile examples/schematic/ti-half-bridge-dual-channel.v1.yaml \
+  --out artifacts/examples/ti-half-bridge \
+  --artifacts artifacts/examples/ti-half-bridge-review
+```
+
+The fixture is reference-grade and intentionally not production-certified. A qualified engineer
+must select the exact driver topology, gate resistors, dead-time/control method, protection,
+clearance, thermal design, and component ratings before hardware use.

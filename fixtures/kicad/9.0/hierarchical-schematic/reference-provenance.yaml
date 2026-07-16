@@ -1,0 +1,10 @@
+schemaVersion: '1.0'
+referenceId: reference:project-hierarchical-schematic
+source: project-generated
+license: Apache-2.0
+allowedUse: normalized-read-model-and-layout-regression
+kicadVersion: 9.0.7
+rootPath: controller.kicad_sch
+notes:
+  - The fixture is repository-authored and may be used as a golden parser and layout reference.
+  - Unsupported KiCad constructs must be returned as structured diagnostics.
