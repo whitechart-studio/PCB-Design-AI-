@@ -14,6 +14,7 @@ pcb bundle inspect bundle:ti-power-demo
 pcb bundle inspect-pattern bundle:ti-power-demo pattern:half-bridge-gate-driver
 pcb bundle lock
 pcb schematic plan --bundle bundle:ti-power-demo --pattern pattern:half-bridge-gate-driver
+pcb kb inspect-symbol Regulator:TPS62933
 pcb kb inspect-intelligence Regulator:TPS62933
 pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
@@ -55,6 +56,8 @@ duplicating schematic logic.
 - The design starts from a requirements or explicit schematic-intent input.
 - Vendor/library knowledge comes from an installed bundle or ingested library catalog.
 - Component pin roles, support-circuit requirements, assumptions, and layout cautions are inspectable.
+- Ingested symbols expose pin geometry and symbol bounds; missing geometry is treated as a
+  pre-write readiness warning.
 - `pcb schematic intent validate` passes before any write.
 - `pcb schematic preview-kicad` is reviewed before generated KiCad files are written, including
   placement regions, orthogonal wiring style, labels, power/ground symbols, and no-connect markers.

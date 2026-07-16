@@ -17,6 +17,8 @@ First ingest the project symbol knowledge needed by the resolver and pattern exp
 
 ```bash
 pcb kb ingest-symbols path/to/project-symbols.kicad_sym
+pcb kb inspect-symbol Device:R
+pcb kb inspect-intelligence Device:R
 ```
 
 Then draft a pull-up intent:
@@ -27,6 +29,12 @@ pcb schematic draft --pattern pull-up --target MCU:ESP32.EN --rail 3V3 --value 1
 
 Pattern drafting returns `SchematicIntent` plus the same validation report used by
 `pcb schematic intent validate`.
+
+Ingested KiCad symbols should include pin `(at ...)` and `length` geometry. The catalog preserves
+pin position, angle, connection point, hidden state, and derived symbol bounds so agents can place
+and wire real symbols instead of guessed boxes. `inspect-intelligence` reports
+`COMPONENT_INTELLIGENCE_PIN_GEOMETRY_MISSING` when older or incomplete symbols do not expose usable
+pin geometry.
 
 ## Draft a buck regulator
 

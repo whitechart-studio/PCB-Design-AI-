@@ -4,7 +4,9 @@ import {
   symbolCatalogRecordSchema,
   type FootprintCatalogPad,
   type FootprintCatalogRecord,
+  type SymbolCatalogBounds,
   type SymbolCatalogPin,
+  type SymbolCatalogPinGeometry,
   type SymbolCatalogRecord,
 } from '@pcb/contracts';
 import { PcbError, type AssetReaderPort, type LibraryCatalogReaderPort } from '@pcb/core';
@@ -47,6 +49,7 @@ function symbolRecord(
   const pins = descendants(node, 'pin')
     .map((pin) => symbolPin(path, pin))
     .sort((left, right) => left.number.localeCompare(right.number));
+  const bounds = symbolBounds(pins);
   const aliases = [
     ...new Set([
       ...splitWords(properties.get('ki_keywords')),
@@ -65,6 +68,7 @@ function symbolRecord(
     properties: Object.fromEntries(
       [...properties.entries()].sort(([a], [b]) => a.localeCompare(b)),
     ),
+    ...(bounds ? { bounds } : {}),
     pins,
   });
 }
@@ -76,13 +80,57 @@ function symbolPin(path: string, pin: { items: Expression[]; line: number }): Sy
       'ENGINEERING_VALIDATION_FAILED',
       `Symbol pin at ${path}:${pin.line} has no number.`,
     );
+  const geometry = pinGeometry(pin);
   return {
     number,
     name: atom(child(pin, 'name')?.items[1]) ?? '',
     electricalType: atom(pin.items[1]) ?? 'unspecified',
     unit: 1,
     hidden: hasAtom(pin, 'hide'),
+    ...(geometry ? { geometry } : {}),
     source: { path, line: pin.line },
+  };
+}
+
+function pinGeometry(pin: { items: Expression[] }): SymbolCatalogPinGeometry | undefined {
+  const at = child(pin, 'at');
+  if (!at) return undefined;
+  const xMm = Number(atom(at.items[1]));
+  const yMm = Number(atom(at.items[2]));
+  const angleDeg = Number(atom(at.items[3]) ?? 0);
+  if (!Number.isFinite(xMm) || !Number.isFinite(yMm) || !Number.isFinite(angleDeg))
+    return undefined;
+  const parsedLength = Number(atom(child(pin, 'length')?.items[1]) ?? 0);
+  const lengthMm = Number.isFinite(parsedLength) ? parsedLength : 0;
+  const radians = (angleDeg * Math.PI) / 180;
+  return {
+    position: { xMm, yMm },
+    angleDeg,
+    lengthMm,
+    connectionPoint: { xMm, yMm },
+    graphicEnd: {
+      xMm: roundMm(xMm + Math.cos(radians) * lengthMm),
+      yMm: roundMm(yMm + Math.sin(radians) * lengthMm),
+    },
+  };
+}
+
+function symbolBounds(pins: SymbolCatalogPin[]): SymbolCatalogBounds | undefined {
+  const points = pins.flatMap((pin) =>
+    pin.geometry ? [pin.geometry.connectionPoint, pin.geometry.graphicEnd] : [],
+  );
+  if (points.length === 0) return undefined;
+  const minXmm = Math.min(...points.map((point) => point.xMm));
+  const minYmm = Math.min(...points.map((point) => point.yMm));
+  const maxXmm = Math.max(...points.map((point) => point.xMm));
+  const maxYmm = Math.max(...points.map((point) => point.yMm));
+  return {
+    minXmm: roundMm(minXmm),
+    minYmm: roundMm(minYmm),
+    maxXmm: roundMm(maxXmm),
+    maxYmm: roundMm(maxYmm),
+    widthMm: roundMm(maxXmm - minXmm),
+    heightMm: roundMm(maxYmm - minYmm),
   };
 }
 
@@ -148,6 +196,11 @@ function readProperties(node: { items: Expression[] }): Map<string, string> {
       return name === undefined || value === undefined ? [] : [[name, value] as const];
     }),
   );
+}
+
+function roundMm(value: number): number {
+  const rounded = Math.round(value * 1_000_000) / 1_000_000;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 function parseKicad(content: string, path: string): { items: Expression[]; line: number } {

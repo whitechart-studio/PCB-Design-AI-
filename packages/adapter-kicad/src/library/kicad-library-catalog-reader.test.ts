@@ -25,12 +25,39 @@ describe('KicadLibraryCatalogReader', () => {
     });
     expect(symbol?.sourceHash).toMatch(/^sha256:/);
     expect(
-      symbol?.pins.map(({ number, name, electricalType }) => ({ number, name, electricalType })),
+      symbol?.pins.map(({ number, name, electricalType, hidden }) => ({
+        number,
+        name,
+        electricalType,
+        hidden,
+      })),
     ).toEqual([
-      { number: '1', name: 'VIN', electricalType: 'power_in' },
-      { number: '2', name: 'GND', electricalType: 'power_in' },
-      { number: '3', name: 'VOUT', electricalType: 'power_out' },
+      { number: '1', name: 'VIN', electricalType: 'power_in', hidden: false },
+      { number: '2', name: 'GND', electricalType: 'power_in', hidden: true },
+      { number: '3', name: 'VOUT', electricalType: 'power_out', hidden: false },
     ]);
+    expect(symbol?.pins[0]?.geometry).toEqual({
+      position: { xMm: -5.08, yMm: 0 },
+      angleDeg: 0,
+      lengthMm: 2.54,
+      connectionPoint: { xMm: -5.08, yMm: 0 },
+      graphicEnd: { xMm: -2.54, yMm: 0 },
+    });
+    expect(symbol?.pins[1]?.geometry).toEqual({
+      position: { xMm: 0, yMm: 5.08 },
+      angleDeg: 270,
+      lengthMm: 2.54,
+      connectionPoint: { xMm: 0, yMm: 5.08 },
+      graphicEnd: { xMm: 0, yMm: 2.54 },
+    });
+    expect(symbol?.bounds).toEqual({
+      minXmm: -5.08,
+      minYmm: 0,
+      maxXmm: 5.08,
+      maxYmm: 5.08,
+      widthMm: 10.16,
+      heightMm: 5.08,
+    });
   });
 
   it('catalogs KiCad footprint pads and geometry basics', async () => {
