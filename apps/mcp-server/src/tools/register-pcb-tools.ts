@@ -548,7 +548,7 @@ export function registerPcbTools(
     {
       title: 'Validate generated schematic',
       description:
-        'Gate a generated KiCad schematic against SchematicIntent, ERC, netlist comparison, and review artifacts.',
+        'Gate a generated KiCad schematic against SchematicIntent, ERC, netlist comparison, PCB readiness, visual QA, and review artifacts.',
       inputSchema: {
         intentPath: z.string().min(1),
         schematicPath: z.string().min(1),
@@ -565,7 +565,7 @@ export function registerPcbTools(
     {
       title: 'Read generated schematic artifacts',
       description:
-        'Read a generated schematic validation manifest and its review artifact references.',
+        'Read a generated schematic validation manifest and its review, BOM, and visual QA artifact references.',
       inputSchema: { manifestPath: z.string().min(1) },
     },
     async ({ manifestPath }) =>

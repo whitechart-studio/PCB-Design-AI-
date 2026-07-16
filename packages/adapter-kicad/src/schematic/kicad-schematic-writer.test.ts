@@ -368,8 +368,8 @@ describe('KicadSchematicWriter', () => {
 
     const written = assets.files.get('out/main.kicad_sch')!;
     expect(written).toContain('(lib_id "Generated:connector")\n    (at 20 35 0)');
-    expect(written).toContain('(lib_id "Generated:driver")\n    (at 85 53 0)');
-    expect(written).toContain('(lib_id "Generated:mosfet")\n    (at 150 35 0)');
+    expect(written).toContain('(lib_id "Generated:driver")\n    (at 100 53 0)');
+    expect(written).toContain('(lib_id "Generated:mosfet")\n    (at 180 35 0)');
     expect(written).toContain('(global_label "VIN"');
     expect(written).toContain('(text "NetDomain: power"');
     expect(written).toContain('(global_label "GND"');
@@ -377,7 +377,7 @@ describe('KicadSchematicWriter', () => {
     expect(written).toContain('(label "LOCAL"');
     expect(written).toContain('(global_label "EN"');
     expect(written).toContain('(text "NetDomain: signal"');
-    expect(written).toContain('(no_connect (at 80 60.5)');
+    expect(written).toContain('(no_connect (at 95 60.5)');
     expect(written).toMatch(/\(wire \(pts \(xy [^)]+\) \(xy [^)]+\)\)/);
   });
 
