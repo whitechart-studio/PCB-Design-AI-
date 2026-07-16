@@ -85,14 +85,26 @@ jobs:
   dependency-review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
-      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
-          fail-on-severity: high
-          deny-licenses: AGPL-1.0, AGPL-3.0, SSPL-1.0, BUSL-1.1
+          fetch-depth: 0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run quality:dependency-review
+        env:
+          DEPENDENCY_REVIEW_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - run: npm run quality:audit
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: dependency-review-evidence
+          path: artifacts/quality
+          if-no-files-found: error
+          retention-days: 30
 
   security-evidence:
     runs-on: ubuntu-latest

@@ -28,6 +28,7 @@
     "lint": "eslint . --max-warnings=0",
     "package:distribution": "npm run build && node tools/release/build-distribution.mjs",
     "quality:audit": "node tools/quality/run-npm-audit.mjs",
+    "quality:dependency-review": "node tools/quality/review-dependency-diff.mjs",
     "quality:policy": "node tools/quality/validate-production-policy.mjs",
     "quality:secrets": "node tools/quality/scan-secrets.mjs",
     "test": "vitest run --coverage",
