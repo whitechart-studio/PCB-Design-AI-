@@ -38,3 +38,5 @@ npm run test:quality:faults
 Use `pcb doctor` when a runtime is unsupported. Its structured status and remediation distinguish unavailable, incompatible, and degraded KiCad capabilities instead of silently continuing.
 
 Dependency review is repository-independent: CI compares the pull request lockfile with its exact base commit, rejects newly added or updated production packages with unapproved licenses, and runs the high/critical npm audit policy. It therefore remains enforceable even when GitHub Advanced Security dependency review is unavailable.
+
+CodeQL is also repository-independent: the pinned analyzer scans the complete JavaScript and TypeScript source tree and retains SARIF as a required artifact. When GitHub code scanning is enabled later, the same SARIF can additionally be uploaded to the security dashboard without changing the analysis gate.
