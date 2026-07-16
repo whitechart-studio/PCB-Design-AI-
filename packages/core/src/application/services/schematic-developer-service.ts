@@ -48,6 +48,19 @@ export class SchematicDeveloperService {
           safety: 'reads governed component intelligence without modifying design files',
         },
         {
+          command: 'pcb kb learn-reference-schematic <schematic>',
+          mutates: true,
+          output: 'learned reference schematic pattern summary',
+          safety:
+            'reads a workspace-confined KiCad schematic and writes deterministic pattern evidence to the schematic KB',
+        },
+        {
+          command: 'pcb kb search-reference-patterns <query>',
+          mutates: false,
+          output: 'learned reference schematic patterns',
+          safety: 'reads persisted pattern evidence without modifying design files',
+        },
+        {
           command: 'pcb schematic draft --pattern <pattern>',
           mutates: false,
           output: 'SchematicIntent JSON',
@@ -107,6 +120,7 @@ export class SchematicDeveloperService {
       recommendedFlow: [
         'install or lock knowledge bundles',
         'inspect component intelligence for pin roles and support-circuit requirements',
+        'learn from reference schematics when a comparable professional design exists',
         'draft SchematicIntent from pattern or agent input',
         'validate SchematicIntent',
         'preview KiCad generation without writing files',
@@ -194,6 +208,13 @@ export class SchematicDeveloperService {
           command: 'pcb kb inspect-intelligence <symbol>',
           mcpTool: 'inspect_component_intelligence',
           purpose: 'Verify required pin roles, support circuits, and layout cautions.',
+        },
+        {
+          id: 'learn-reference-schematic',
+          command: 'pcb kb learn-reference-schematic <schematic>',
+          mcpTool: 'learn_reference_schematic_pattern',
+          purpose:
+            'Capture reusable component, net-domain, and hierarchy evidence from a known-good KiCad schematic.',
         },
         {
           id: 'draft-intent',

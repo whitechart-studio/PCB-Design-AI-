@@ -41,6 +41,23 @@ resolver accepts exact catalog IDs, KiCad library IDs, and unambiguous symbol al
 catalog blocks missing or ambiguous component symbols before KiCad files are written; an empty
 catalog remains a warning so early projects can still preview structure while they ingest libraries.
 
+## Learn from reference schematics
+
+Agents can mine known-good KiCad schematics into deterministic reference-pattern evidence:
+
+```bash
+pcb kb learn-reference-schematic references/ti-half-bridge.kicad_sch
+pcb kb search-reference-patterns LMG1210
+pcb kb inspect-reference-pattern <pattern-id>
+```
+
+The learned record stores the source path/hash, component families, inferred net domains, hierarchy
+depth, cross-sheet net count, object counts, and validation findings. This gives the agent context
+for TI-style or manufacturer-style schematic idioms without copying a reference schematic wholesale.
+The current learner is intentionally descriptive: it summarizes repeatable evidence for future
+bundle authoring and prompt-time reasoning, but it does not yet synthesize a new `SchematicIntent`
+from the learned record.
+
 ## Draft a buck regulator
 
 Equation-aware regulator drafting requires component intelligence, not only a KiCad symbol. Agents

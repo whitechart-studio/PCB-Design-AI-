@@ -451,6 +451,37 @@ export function registerPcbTools(
     async ({ symbolId }) => result(await schematicKnowledgeService.inspectIntelligence(symbolId)),
   );
   server.registerTool(
+    'learn_reference_schematic_pattern',
+    {
+      title: 'Learn reference schematic pattern',
+      description:
+        'Read a workspace-confined KiCad reference schematic and persist reusable component, net, and hierarchy pattern evidence in the schematic knowledge base.',
+      inputSchema: { schematicPath: z.string().min(1) },
+    },
+    async ({ schematicPath }, extra) =>
+      trackedResult(extra, () => schematicKnowledgeService.learnReferencePattern(schematicPath)),
+  );
+  server.registerTool(
+    'search_reference_schematic_patterns',
+    {
+      title: 'Search learned reference schematic patterns',
+      description:
+        'Search learned reference schematic patterns by component family, net name, inferred net domain, or source path.',
+      inputSchema: { query: z.string().min(1) },
+    },
+    async ({ query }) => result(await schematicKnowledgeService.searchReferencePatterns(query)),
+  );
+  server.registerTool(
+    'inspect_reference_schematic_pattern',
+    {
+      title: 'Inspect learned reference schematic pattern',
+      description: 'Read one learned reference schematic pattern by ID from the schematic KB.',
+      inputSchema: { patternId: z.string().min(1) },
+    },
+    async ({ patternId }) =>
+      result(await schematicKnowledgeService.inspectReferencePattern(patternId)),
+  );
+  server.registerTool(
     'resolve_schematic_reference',
     {
       title: 'Resolve schematic reference',

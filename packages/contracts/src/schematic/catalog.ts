@@ -102,12 +102,6 @@ export const footprintCatalogRecordSchema = z.object({
   pads: z.array(footprintCatalogPadSchema),
 });
 
-export const schematicKnowledgeCatalogSchema = z.object({
-  schemaVersion: z.literal('1.0'),
-  symbols: z.array(symbolCatalogRecordSchema),
-  footprints: z.array(footprintCatalogRecordSchema),
-});
-
 export const catalogQueryResultSchema = z.object({
   schemaVersion: z.literal('1.0'),
   query: z.string(),
@@ -155,6 +149,66 @@ export const componentIntelligenceReportSchema = z.object({
       remediation: z.string().min(1),
     }),
   ),
+});
+
+export const learnedReferenceSchematicPatternSchema = z.object({
+  schemaVersion: z.literal('1.0').default('1.0'),
+  id,
+  sourcePath: z.string().min(1),
+  sourceHash: fingerprint,
+  title: z.string().min(1),
+  counts: z.object({
+    sheets: z.number().int().nonnegative(),
+    symbols: z.number().int().nonnegative(),
+    wires: z.number().int().nonnegative(),
+    labels: z.number().int().nonnegative(),
+    junctions: z.number().int().nonnegative(),
+    nets: z.number().int().nonnegative(),
+    unconnectedPins: z.number().int().nonnegative(),
+  }),
+  hierarchy: z.object({
+    pageCount: z.number().int().nonnegative(),
+    maxDepth: z.number().int().nonnegative(),
+    crossSheetNetCount: z.number().int().nonnegative(),
+    unresolvedLabelCount: z.number().int().nonnegative(),
+  }),
+  componentFamilies: z.array(
+    z.object({
+      libraryId: z.string().min(1),
+      value: z.string(),
+      references: z.array(z.string().min(1)),
+      count: z.number().int().positive(),
+    }),
+  ),
+  netDomains: z.array(
+    z.object({
+      name: z.string().min(1),
+      domain: z.enum(['power', 'ground', 'signal', 'interface', 'clock', 'reset', 'analog']),
+      aliases: z.array(z.string().min(1)),
+      endpointCount: z.number().int().nonnegative(),
+    }),
+  ),
+  findings: z.array(
+    z.object({
+      code: id,
+      severity: z.enum(['info', 'warning', 'error']),
+      message: z.string().min(1),
+      remediation: z.string().min(1),
+    }),
+  ),
+});
+
+export const learnedReferencePatternQueryResultSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  query: z.string(),
+  patterns: z.array(learnedReferenceSchematicPatternSchema),
+});
+
+export const schematicKnowledgeCatalogSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  symbols: z.array(symbolCatalogRecordSchema),
+  footprints: z.array(footprintCatalogRecordSchema),
+  referencePatterns: z.array(learnedReferenceSchematicPatternSchema).default([]),
 });
 
 export const schematicSymbolResolutionFindingSchema = z.object({
@@ -211,3 +265,9 @@ export type SchematicSymbolResolutionFinding = z.infer<
   typeof schematicSymbolResolutionFindingSchema
 >;
 export type SchematicSymbolResolutionReport = z.infer<typeof schematicSymbolResolutionReportSchema>;
+export type LearnedReferenceSchematicPattern = z.infer<
+  typeof learnedReferenceSchematicPatternSchema
+>;
+export type LearnedReferencePatternQueryResult = z.infer<
+  typeof learnedReferencePatternQueryResultSchema
+>;

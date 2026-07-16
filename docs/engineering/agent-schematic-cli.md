@@ -16,6 +16,9 @@ pcb bundle lock
 pcb schematic plan --bundle bundle:ti-power-demo --pattern pattern:half-bridge-gate-driver
 pcb kb inspect-symbol Regulator:TPS62933
 pcb kb inspect-intelligence Regulator:TPS62933
+pcb kb learn-reference-schematic references/ti-half-bridge.kicad_sch
+pcb kb search-reference-patterns LMG1210
+pcb kb inspect-reference-pattern <pattern-id>
 pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
 pcb schematic intent validate intent.yaml
@@ -39,16 +42,17 @@ still use placeholder package assignments.
 
 1. Install or inspect locked knowledge bundles.
 2. Inspect the bundle pattern that will drive the schematic grammar.
-3. Run `pcb schematic plan` to produce the agent execution plan and readiness findings.
-4. Resolve component and pin references through the knowledge base.
-5. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
-6. Validate intent before writing schematic files.
-7. Resolve every intent component symbol against the ingested KiCad symbol catalog.
-8. Preview KiCad generation to inspect hierarchy, counts, symbol findings, and structural findings without writes.
-9. Write deterministic KiCad schematic files.
-10. Inspect generated hierarchy and page order.
-11. Validate generated schematics and review exported artifacts.
-12. Run `pcb schematic pcb-readiness` before any PCB layout generation.
+3. Learn from comparable reference schematics when the design has a known-good precedent.
+4. Run `pcb schematic plan` to produce the agent execution plan and readiness findings.
+5. Resolve component and pin references through the knowledge base.
+6. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
+7. Validate intent before writing schematic files.
+8. Resolve every intent component symbol against the ingested KiCad symbol catalog.
+9. Preview KiCad generation to inspect hierarchy, counts, symbol findings, and structural findings without writes.
+10. Write deterministic KiCad schematic files.
+11. Inspect generated hierarchy and page order.
+12. Validate generated schematics and review exported artifacts.
+13. Run `pcb schematic pcb-readiness` before any PCB layout generation.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -63,6 +67,9 @@ duplicating schematic logic.
 - `pcb schematic intent validate` passes before any write.
 - `pcb schematic resolve-symbols` resolves each component to one catalog symbol; missing or
   ambiguous symbols block generation when the catalog is populated.
+- `pcb kb learn-reference-schematic` can persist component-family, net-domain, hierarchy, and
+  source-hash evidence from a known-good KiCad schematic. This supports agent reasoning and future
+  bundle authoring; it does not automatically clone the reference design into a new schematic.
 - `pcb schematic preview-kicad` is reviewed before generated KiCad files are written, including
   symbol-resolution findings, placement regions, orthogonal wiring style, hierarchical sheet
   ports, labels, power/ground symbols, and no-connect markers.
@@ -89,6 +96,9 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `plan_schematic_generation`
 - `inspect_component_knowledge`
 - `inspect_component_intelligence`
+- `learn_reference_schematic_pattern`
+- `search_reference_schematic_patterns`
+- `inspect_reference_schematic_pattern`
 - `resolve_schematic_reference`
 - `resolve_schematic_symbols`
 - `draft_schematic_intent`

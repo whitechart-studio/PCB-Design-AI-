@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   FootprintCatalogRecord,
+  LearnedReferenceSchematicPattern,
   SchematicIntent,
   SchematicKnowledgeCatalog,
   SchematicWriteResult,
@@ -405,6 +406,7 @@ describe('SchematicWriteService', () => {
         schemaVersion: '1.0',
         symbols: [symbol('symbol:other')],
         footprints: [],
+        referencePatterns: [],
       }),
     ).previewKicad('intent.yaml');
 
@@ -422,6 +424,7 @@ describe('SchematicWriteService', () => {
           schemaVersion: '1.0',
           symbols: [symbol('symbol:other')],
           footprints: [],
+          referencePatterns: [],
         }),
       ).writeKicad('intent.yaml', 'out'),
     ).rejects.toMatchObject({ code: 'ENGINEERING_VALIDATION_FAILED' });
@@ -430,7 +433,7 @@ describe('SchematicWriteService', () => {
     const empty = await new SchematicWriteService(
       new FakeDocuments(intent),
       new FakeWriter(),
-      new FakeStore({ schemaVersion: '1.0', symbols: [], footprints: [] }),
+      new FakeStore({ schemaVersion: '1.0', symbols: [], footprints: [], referencePatterns: [] }),
     ).previewKicad('intent.yaml');
     expect(empty.valid).toBe(true);
     expect(empty.findings).toEqual(
@@ -534,6 +537,11 @@ class FakeStore implements SchematicKnowledgeStorePort {
     return Promise.resolve(records);
   }
   upsertFootprints(records: FootprintCatalogRecord[]): Promise<FootprintCatalogRecord[]> {
+    return Promise.resolve(records);
+  }
+  upsertReferencePatterns(
+    records: LearnedReferenceSchematicPattern[],
+  ): Promise<LearnedReferenceSchematicPattern[]> {
     return Promise.resolve(records);
   }
   catalog(): Promise<SchematicKnowledgeCatalog> {

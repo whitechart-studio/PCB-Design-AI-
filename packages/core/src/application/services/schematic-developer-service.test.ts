@@ -89,6 +89,7 @@ describe('SchematicDeveloperService', () => {
     expect(plan.steps.map(({ id }) => id)).toEqual([
       'inspect-pattern',
       'inspect-symbol-intelligence',
+      'learn-reference-schematic',
       'draft-intent',
       'validate-intent',
       'preview-kicad',

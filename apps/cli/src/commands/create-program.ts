@@ -353,6 +353,24 @@ export function createProgram(
     .action(async (symbol: string) =>
       printJson(await schematicKnowledgeService.inspectIntelligence(symbol)),
     );
+  kb.command('learn-reference-schematic')
+    .description('Learn reusable schematic pattern evidence from a reference KiCad schematic')
+    .argument('<schematic>')
+    .action(async (schematic: string) =>
+      printJson(await schematicKnowledgeService.learnReferencePattern(schematic)),
+    );
+  kb.command('search-reference-patterns')
+    .description('Search learned reference schematic patterns by component, net, domain, or source')
+    .argument('<query>')
+    .action(async (query: string) =>
+      printJson(await schematicKnowledgeService.searchReferencePatterns(query)),
+    );
+  kb.command('inspect-reference-pattern')
+    .description('Return one learned reference schematic pattern by ID')
+    .argument('<pattern>')
+    .action(async (pattern: string) =>
+      printJson(await schematicKnowledgeService.inspectReferencePattern(pattern)),
+    );
   program
     .command('requirements')
     .description('Validate normalized PCB design requirements')

@@ -134,6 +134,7 @@ export function createSchematicKnowledgeService(): SchematicKnowledgeService {
       workspace,
       `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
     ),
+    new KicadSchematicReader(new WorkspaceAssetReader(workspace)),
   );
 }
 

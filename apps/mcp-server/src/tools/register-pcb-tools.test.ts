@@ -48,6 +48,18 @@ describe('registerPcbTools', () => {
       intentId: 'intent:test',
       passed: true,
     });
+    const learnReferencePattern = vi.fn().mockResolvedValue({
+      schemaVersion: '1.0',
+      id: 'pattern:reference:test',
+      sourcePath: 'reference.kicad_sch',
+      sourceHash: `sha256:${'c'.repeat(64)}`,
+      title: 'reference',
+      counts: {},
+      hierarchy: {},
+      componentFamilies: [],
+      netDomains: [],
+      findings: [],
+    });
 
     registerPcbTools(
       server,
@@ -81,6 +93,9 @@ describe('registerPcbTools', () => {
       service({
         inspectSymbol: { id: 'symbol:r' },
         inspectIntelligence: { schemaVersion: '1.0', symbolId: 'symbol:r' },
+        learnReferencePattern,
+        searchReferencePatterns: { schemaVersion: '1.0', query: 'driver', patterns: [] },
+        inspectReferencePattern: { schemaVersion: '1.0', id: 'pattern:reference:test' },
       }),
       service({
         resolveIntent: { schemaVersion: '1.0', valid: true, components: [], findings: [] },
@@ -146,6 +161,9 @@ describe('registerPcbTools', () => {
         'diff_design_revisions',
         'inspect_component_knowledge',
         'inspect_component_intelligence',
+        'learn_reference_schematic_pattern',
+        'search_reference_schematic_patterns',
+        'inspect_reference_schematic_pattern',
         'list_bundle_sources',
         'diff_bundles',
         'update_bundle',
@@ -186,6 +204,7 @@ describe('registerPcbTools', () => {
     expect(tools.get('write_kicad_schematic_preview')?.config.inputSchema).toBeDefined();
     expect(tools.get('validate_generated_schematic')?.config.inputSchema).toBeDefined();
     expect(tools.get('resolve_schematic_symbols')?.config.inputSchema).toBeDefined();
+    expect(tools.get('learn_reference_schematic_pattern')?.config.inputSchema).toBeDefined();
     expect([...tools.keys()].sort()).toEqual(mcpToolSurface.map((item) => item.name).sort());
     for (const descriptor of mcpToolSurface) {
       const config = tools.get(descriptor.name)?.config;
@@ -224,6 +243,17 @@ describe('registerPcbTools', () => {
         message: 'Operation completed',
       },
     });
+    await tools
+      .get('learn_reference_schematic_pattern')!
+      .handler(
+        { schematicPath: 'reference.kicad_sch' },
+        { _meta: { progressToken: 'learn-1' }, sendNotification },
+      );
+    expect(learnReferencePattern).toHaveBeenCalledWith('reference.kicad_sch');
+    await tools.get('search_reference_schematic_patterns')!.handler({ query: 'driver' });
+    await tools
+      .get('inspect_reference_schematic_pattern')!
+      .handler({ patternId: 'pattern:reference:test' });
 
     await tools.get('validate_generated_schematic')!.handler({
       intentPath: 'intent.yaml',

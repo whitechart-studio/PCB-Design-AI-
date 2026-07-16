@@ -30,6 +30,8 @@ const readOnlyTools = [
   'plan_schematic_generation',
   'inspect_component_knowledge',
   'inspect_component_intelligence',
+  'search_reference_schematic_patterns',
+  'inspect_reference_schematic_pattern',
   'resolve_schematic_reference',
   'resolve_schematic_symbols',
   'draft_schematic_intent',
@@ -64,6 +66,7 @@ const readOnlyTools = [
 ] as const;
 const artifactWriteTools = [
   'update_bundle',
+  'learn_reference_schematic_pattern',
   'write_kicad_schematic_preview',
   'validate_generated_schematic',
   'export_manufacturing_package',
