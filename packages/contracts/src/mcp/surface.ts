@@ -35,6 +35,7 @@ const readOnlyTools = [
   'validate_schematic_intent',
   'preview_kicad_schematic',
   'read_generated_schematic_artifacts',
+  'inspect_schematic_pcb_readiness',
   'inspect_schematic',
   'get_schematic_netlist',
   'summarize_schematic',

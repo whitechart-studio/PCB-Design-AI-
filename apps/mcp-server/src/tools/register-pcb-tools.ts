@@ -559,6 +559,22 @@ export function registerPcbTools(
       result(await generatedSchematicValidationService.readManifest(manifestPath)),
   );
   server.registerTool(
+    'inspect_schematic_pcb_readiness',
+    {
+      title: 'Inspect schematic PCB readiness',
+      description:
+        'Read PCB handoff readiness from schematic intent and generated KiCad netlist without writing artifacts.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        schematicPath: z.string().min(1),
+      },
+    },
+    async ({ intentPath, schematicPath }) =>
+      result(
+        await generatedSchematicValidationService.inspectPcbReadiness(intentPath, schematicPath),
+      ),
+  );
+  server.registerTool(
     'inspect_schematic',
     {
       title: 'Inspect hierarchical KiCad schematic',

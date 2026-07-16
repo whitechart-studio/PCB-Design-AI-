@@ -30,7 +30,7 @@ const intent: SchematicIntent = {
       sheetId: 'sheet:root',
       symbol: asset('symbol:mcu'),
       footprint: asset('footprint:mcu'),
-      fields: {},
+      fields: { MPN: 'TEST-MCU-1' },
       pins: [
         {
           number: '1',
@@ -50,7 +50,7 @@ const intent: SchematicIntent = {
       sheetId: 'sheet:root',
       symbol: asset('symbol:r'),
       footprint: asset('footprint:r'),
-      fields: {},
+      fields: { MPN: 'TEST-R-10K' },
       pins: [
         {
           number: '2',
@@ -104,11 +104,31 @@ describe('GeneratedSchematicValidationService', () => {
       intent: { passed: true, findingCount: 0 },
       netlist: { passed: true, findingCount: 0 },
       erc: { status: 'passed', findingCount: 0 },
+      pcbReadiness: { passed: true, findingCount: 0 },
     });
-    expect(report.artifacts.map((artifact) => artifact.kind).sort()).toEqual(['manifest', 'svg']);
+    expect(report.pcbReadiness).toMatchObject({
+      passed: true,
+      findings: [],
+      bom: { rowCount: 2, productionQuantity: 2 },
+      footprintCoverage: {
+        productionComponentCount: 2,
+        assignedCount: 2,
+        missingCount: 0,
+      },
+      netlistSummary: { netCount: 1, endpointCount: 2 },
+    });
+    expect(report.artifacts.map((artifact) => artifact.kind).sort()).toEqual([
+      'bom-json',
+      'manifest',
+      'svg',
+    ]);
     expect(writer.files.get('artifacts/review/schematic-review.svg')).toContain('Status: PASSED');
+    expect(writer.files.get('artifacts/review/schematic-bom.json')).toContain('"references"');
     expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
       '"schematicFingerprint"',
+    );
+    expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
+      '"pcbReadiness"',
     );
   });
 
@@ -144,11 +164,61 @@ describe('GeneratedSchematicValidationService', () => {
       ]),
     );
   });
+
+  it('blocks PCB readiness when production components are missing footprints', async () => {
+    const report = await createService(
+      matchingModel(),
+      new MemoryWriter(),
+      passedErc(),
+      missingFootprintIntent(),
+    ).validate('intent.yaml', 'main.kicad_sch', 'artifacts/review');
+
+    expect(report.valid).toBe(false);
+    expect(report.checks.pcbReadiness).toMatchObject({ passed: false, findingCount: 1 });
+    expect(report.pcbReadiness.footprintCoverage).toMatchObject({
+      productionComponentCount: 2,
+      assignedCount: 1,
+      missingCount: 1,
+    });
+    expect(report.pcbReadiness.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_PCB_FOOTPRINT_MISSING',
+          severity: 'error',
+        }),
+      ]),
+    );
+    expect(report.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_PCB_FOOTPRINT_MISSING',
+          severity: 'error',
+        }),
+      ]),
+    );
+  });
+
+  it('returns a read-only PCB readiness report without writing artifacts', async () => {
+    const writer = new MemoryWriter();
+    const report = await createService(matchingModel(), writer, passedErc()).inspectPcbReadiness(
+      'intent.yaml',
+      'main.kicad_sch',
+    );
+
+    expect(report.passed).toBe(true);
+    expect(report.bom.rows.map((row) => row.references)).toEqual([['R1'], ['U1']]);
+    expect(writer.files.size).toBe(0);
+  });
 });
 
-function createService(model: SchematicReadModel, writer: MemoryWriter, ercReport: CheckReport) {
+function createService(
+  model: SchematicReadModel,
+  writer: MemoryWriter,
+  ercReport: CheckReport,
+  document: SchematicIntent = intent,
+) {
   return new GeneratedSchematicValidationService(
-    new FakeDocuments(intent),
+    new FakeDocuments(document),
     new SchematicService({ read: () => Promise.resolve(model) }),
     writer,
     { runErc: () => Promise.resolve(ercReport) },
@@ -230,6 +300,15 @@ function schematicModel(r1Pin: ReturnType<typeof point>): SchematicReadModel {
     ],
     junctions: [],
     diagnostics: [],
+  };
+}
+
+function missingFootprintIntent(): SchematicIntent {
+  return {
+    ...intent,
+    components: intent.components.map((component) =>
+      component.id === 'component:r1' ? { ...component, footprint: {} } : component,
+    ),
   };
 }
 

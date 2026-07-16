@@ -85,6 +85,13 @@ export class SchematicDeveloperService {
           safety: 'runs intent, netlist, ERC, and review artifact checks before PCB generation',
         },
         {
+          command: 'pcb schematic pcb-readiness <intent> <schematic> --artifacts <dir>',
+          mutates: true,
+          output: 'PCB handoff readiness report and deterministic BOM artifact',
+          safety:
+            'blocks missing or placeholder footprints before PCB generation and writes only review artifacts',
+        },
+        {
           command: 'pcb schematic artifacts <validation-manifest>',
           mutates: false,
           output: 'generated schematic validation manifest',
@@ -99,6 +106,7 @@ export class SchematicDeveloperService {
         'preview KiCad generation without writing files',
         'write KiCad schematic files',
         'validate generated schematic and review artifacts',
+        'check PCB readiness before layout handoff',
       ],
     };
   }
@@ -210,6 +218,13 @@ export class SchematicDeveloperService {
           command: `pcb schematic validate-generated ${intentPath} ${schematicPath} --artifacts ${artifactsDirectory}`,
           mcpTool: 'validate_generated_schematic',
           purpose: 'Gate generated schematic against intent, ERC, netlist, and review artifacts.',
+        },
+        {
+          id: 'pcb-readiness',
+          command: `pcb schematic pcb-readiness ${intentPath} ${schematicPath} --artifacts ${artifactsDirectory}`,
+          mcpTool: 'inspect_schematic_pcb_readiness',
+          purpose:
+            'Confirm BOM, footprint coverage, and generated netlist summary before PCB layout handoff.',
         },
       ],
       findings,

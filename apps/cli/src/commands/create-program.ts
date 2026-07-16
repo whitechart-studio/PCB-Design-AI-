@@ -559,6 +559,21 @@ export function createProgram(
       if (!manifest.valid) process.exitCode = 5;
     });
   schematic
+    .command('pcb-readiness')
+    .description('Validate BOM, footprint, and netlist readiness before PCB handoff')
+    .argument('<intent>')
+    .argument('<schematic>')
+    .requiredOption('--artifacts <dir>', 'workspace artifact directory')
+    .action(async (intent: string, schematicPath: string, options: { artifacts: string }) => {
+      const manifest = await generatedSchematicValidationService.validate(
+        intent,
+        schematicPath,
+        options.artifacts,
+      );
+      printJson(manifest.pcbReadiness);
+      if (!manifest.pcbReadiness.passed) process.exitCode = 5;
+    });
+  schematic
     .command('artifacts')
     .description('Read a generated schematic validation manifest')
     .argument('<manifest>')

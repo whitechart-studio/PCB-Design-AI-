@@ -43,6 +43,11 @@ describe('registerPcbTools', () => {
       valid: true,
       artifacts: [],
     });
+    const inspectPcbReadiness = vi.fn().mockResolvedValue({
+      schemaVersion: '1.0',
+      intentId: 'intent:test',
+      passed: true,
+    });
 
     registerPcbTools(
       server,
@@ -81,7 +86,11 @@ describe('registerPcbTools', () => {
       service({ resolve: { schemaVersion: '1.0', status: 'resolved', references: [] } }),
       service({ draft: { schemaVersion: '1.0', patternId: 'pull-up' } }),
       { writeKicad, previewKicad: vi.fn().mockResolvedValue({ schemaVersion: '1.0' }) } as never,
-      service({ validate: validateGenerated, readManifest: { schemaVersion: '1.0' } }),
+      service({
+        validate: validateGenerated,
+        readManifest: { schemaVersion: '1.0' },
+        inspectPcbReadiness,
+      }),
       service({
         discover: { schemaVersion: '1.0', instances: [] },
         preview: { schemaVersion: '1.0', transactionId: 'edit:test' },
@@ -146,6 +155,7 @@ describe('registerPcbTools', () => {
         'write_kicad_schematic_preview',
         'validate_generated_schematic',
         'read_generated_schematic_artifacts',
+        'inspect_schematic_pcb_readiness',
         'analyze_component_placement',
         'propose_component_placement',
         'plan_manufacturing_jobset',
@@ -218,6 +228,14 @@ describe('registerPcbTools', () => {
       'intent.yaml',
       'artifacts/preview/main.kicad_sch',
       'artifacts/review',
+    );
+    await tools.get('inspect_schematic_pcb_readiness')!.handler({
+      intentPath: 'intent.yaml',
+      schematicPath: 'artifacts/preview/main.kicad_sch',
+    });
+    expect(inspectPcbReadiness).toHaveBeenCalledWith(
+      'intent.yaml',
+      'artifacts/preview/main.kicad_sch',
     );
     await expect(
       tools.get('inspect_project')!.handler({ path: 'large.kicad_pro' }),
