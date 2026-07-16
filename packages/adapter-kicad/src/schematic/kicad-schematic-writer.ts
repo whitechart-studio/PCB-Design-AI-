@@ -1,20 +1,25 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import type { SchematicIntent, SchematicWriteResult } from '@pcb/contracts';
+import type { SchematicIntent, SchematicWritePreview, SchematicWriteResult } from '@pcb/contracts';
 import type { AssetWriterPort, SchematicWriterPort } from '@pcb/core';
 
 type Point = { x: number; y: number };
 type PinPlacement = { number: string; name: string; electricalType: string; relative: Point };
+type NetRoute = SchematicWritePreview['wiringPlan']['netRoutes'][number];
 
 export class KicadSchematicWriter implements SchematicWriterPort {
   constructor(private readonly writer: AssetWriterPort) {}
 
-  async write(intent: SchematicIntent, outputDirectory: string): Promise<SchematicWriteResult> {
+  async write(
+    intent: SchematicIntent,
+    outputDirectory: string,
+    preview?: SchematicWritePreview,
+  ): Promise<SchematicWriteResult> {
     const root = rootSheet(intent);
     const writtenFiles: string[] = [];
     for (const sheet of intent.sheets) {
       const filePath = join(outputDirectory, sheet.file);
-      await this.writer.writeText(filePath, renderSheet(intent, sheet.id));
+      await this.writer.writeText(filePath, renderSheet(intent, sheet.id, preview));
       writtenFiles.push(filePath);
     }
     return {
@@ -27,22 +32,21 @@ export class KicadSchematicWriter implements SchematicWriterPort {
   }
 }
 
-function renderSheet(intent: SchematicIntent, sheetId: string): string {
+function renderSheet(
+  intent: SchematicIntent,
+  sheetId: string,
+  preview?: SchematicWritePreview,
+): string {
   const sheet = intent.sheets.find((candidate) => candidate.id === sheetId)!;
   const components = intent.components
     .filter((component) => component.sheetId === sheetId)
     .sort((left, right) => left.id.localeCompare(right.id));
-  const placements = new Map(
-    components.map((component, index) => [
-      component.id,
-      { x: 30 + (index % 4) * 45, y: 30 + Math.floor(index / 4) * 35 },
-    ]),
-  );
+  const placements = componentPlacements(components, sheetId, preview);
   const librarySymbols = renderLibrarySymbols(components);
   const symbols = components.map((component) =>
     renderComponent(component, placements.get(component.id)!),
   );
-  const wiresAndLabels = renderConnections(intent, sheetId, placements);
+  const wiresLabelsAndNoConnects = renderConnections(intent, sheetId, placements, preview);
   const childSheets = intent.sheets
     .filter((candidate) => candidate.parentId === sheetId)
     .sort((left, right) => left.id.localeCompare(right.id))
@@ -57,7 +61,7 @@ function renderSheet(intent: SchematicIntent, sheetId: string): string {
     renderTitleBlock(intent, sheet),
     librarySymbols,
     ...symbols,
-    ...wiresAndLabels,
+    ...wiresLabelsAndNoConnects,
     ...childSheets,
     '  (sheet_instances',
     '    (path "/"',
@@ -79,6 +83,8 @@ function renderTitleBlock(
     ...(drawingSheet.sourceRevision ? { SourceRevision: drawingSheet.sourceRevision } : {}),
     ...(drawingSheet.template ? { Worksheet: drawingSheet.template } : {}),
     Sheet: sheet.name,
+    SheetCount: String(orderedSheets(intent).length),
+    SheetPage: sheetPage(intent, sheet.id),
     ...drawingSheet.fields,
   })
     .sort(([left], [right]) => left.localeCompare(right))
@@ -97,6 +103,25 @@ function renderTitleBlock(
     ),
     '  )',
   ].join('\n');
+}
+
+function componentPlacements(
+  components: SchematicIntent['components'],
+  sheetId: string,
+  preview?: SchematicWritePreview,
+): Map<string, Point> {
+  const fromPreview = new Map(
+    (preview?.placementPlan.componentPlacements ?? [])
+      .filter((placement) => placement.sheetId === sheetId)
+      .map((placement) => [placement.componentId, { x: placement.xMm, y: placement.yMm }]),
+  );
+  if (components.every((component) => fromPreview.has(component.id))) return fromPreview;
+  return new Map(
+    components.map((component, index) => [
+      component.id,
+      { x: 30 + (index % 4) * 45, y: 30 + Math.floor(index / 4) * 35 },
+    ]),
+  );
 }
 
 function drawingSheetFor(intent: SchematicIntent): NonNullable<SchematicIntent['drawingSheet']> {
@@ -202,10 +227,12 @@ function renderConnections(
   intent: SchematicIntent,
   sheetId: string,
   placements: Map<string, Point>,
+  preview?: SchematicWritePreview,
 ): string[] {
   const components = new Map(intent.components.map((component) => [component.id, component]));
   const nets = new Map(intent.nets.map((net) => [net.id, net]));
-  return intent.connections
+  const routes = new Map(preview?.wiringPlan.netRoutes.map((route) => [route.netId, route]));
+  const connections = intent.connections
     .filter((connection) =>
       connection.endpoints.some(
         (endpoint) => components.get(endpoint.componentId)?.sheetId === sheetId,
@@ -228,10 +255,17 @@ function renderConnections(
         };
         const net = nets.get(connection.netId);
         const name = net?.name ?? connection.netId;
+        const route =
+          routes.get(connection.netId) ?? fallbackRoute(net, connection.endpoints.length);
         return [
-          `  (wire (pts (xy ${pinPosition.x} ${pinPosition.y}) (xy ${labelPosition.x} ${labelPosition.y})) (uuid "${stableUuid(`${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:wire`)}"))`,
-          renderGlobalLabel(
+          renderWire(
+            pinPosition,
+            labelPosition,
+            stableUuid(`${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:wire`),
+          ),
+          renderRouteLabel(
             name,
+            route,
             labelPosition,
             stableUuid(
               `${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:label:${endpointIndex}`,
@@ -240,6 +274,62 @@ function renderConnections(
         ];
       }),
     );
+  const noConnects = intent.components
+    .filter((component) => component.sheetId === sheetId)
+    .flatMap((component) =>
+      component.pins
+        .filter((pin) => pin.noConnect)
+        .flatMap((pin) => {
+          const pinPlacement = pinPlacements(component).find(
+            (candidate) => candidate.number === pin.number,
+          );
+          const at = placements.get(component.id);
+          if (!pinPlacement || !at) return [];
+          const position = { x: at.x + pinPlacement.relative.x, y: at.y + pinPlacement.relative.y };
+          return [
+            `  (no_connect (at ${position.x} ${position.y}) (uuid "${stableUuid(`${component.id}:${pin.number}:no-connect`)}"))`,
+          ];
+        }),
+    );
+  return [...connections, ...noConnects];
+}
+
+function renderWire(from: Point, to: Point, uuid: string): string {
+  const elbow = { x: to.x, y: from.y };
+  const points =
+    elbow.x === to.x && elbow.y === to.y
+      ? [from, to]
+      : elbow.x === from.x && elbow.y === from.y
+        ? [from, to]
+        : [from, elbow, to];
+  return `  (wire (pts ${points.map((point) => `(xy ${point.x} ${point.y})`).join(' ')}) (uuid "${uuid}"))`;
+}
+
+function renderRouteLabel(name: string, route: NetRoute, at: Point, uuid: string): string {
+  const domain =
+    route.style === 'power-symbol'
+      ? 'power'
+      : route.style === 'ground-symbol'
+        ? 'ground'
+        : 'signal';
+  const label =
+    route.style === 'local-label'
+      ? renderLocalLabel(name, at, uuid)
+      : renderGlobalLabel(name, at, uuid);
+  return [
+    label,
+    `  (text "NetDomain: ${domain}" (at ${at.x} ${Number((at.y + 1.27).toFixed(2))} 0) (effects (font (size 1.27 1.27)) hide) (uuid "${stableUuid(`${uuid}:domain`)}"))`,
+  ].join('\n');
+}
+
+function renderLocalLabel(name: string, at: Point, uuid: string): string {
+  return [
+    `  (label "${quote(name)}"`,
+    `    (at ${at.x} ${at.y} 0)`,
+    '    (effects (font (size 1.27 1.27)) (justify left))',
+    `    (uuid "${uuid}")`,
+    '  )',
+  ].join('\n');
 }
 
 function renderGlobalLabel(name: string, at: Point, uuid: string): string {
@@ -251,6 +341,32 @@ function renderGlobalLabel(name: string, at: Point, uuid: string): string {
     `    (uuid "${uuid}")`,
     '  )',
   ].join('\n');
+}
+
+function fallbackRoute(
+  net: SchematicIntent['nets'][number] | undefined,
+  endpointCount: number,
+): NetRoute {
+  const domain = net?.domain ?? 'signal';
+  const style =
+    domain === 'power'
+      ? 'power-symbol'
+      : domain === 'ground'
+        ? 'ground-symbol'
+        : endpointCount > 3
+          ? 'global-label'
+          : endpointCount > 2
+            ? 'local-label'
+            : 'orthogonal-wire';
+  return {
+    netId: net?.id ?? 'net:unknown',
+    name: net?.name ?? 'UNKNOWN',
+    domain,
+    style,
+    segmentCount: endpointCount,
+    junctionCount: endpointCount > 2 ? endpointCount - 2 : 0,
+    reason: 'Fallback route inferred by the KiCad writer.',
+  };
 }
 
 function renderChildSheet(sheet: SchematicIntent['sheets'][number], index: number): string {

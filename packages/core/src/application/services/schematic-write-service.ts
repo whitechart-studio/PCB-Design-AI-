@@ -34,7 +34,7 @@ export class SchematicWriteService {
         'Run pcb schematic intent validate and resolve blocking findings first.',
       );
     return schematicWriteResultSchema.parse({
-      ...(await this.writer.write(intent, outputDirectory)),
+      ...(await this.writer.write(intent, outputDirectory, preview)),
       preview,
     });
   }

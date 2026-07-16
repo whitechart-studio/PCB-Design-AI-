@@ -76,8 +76,9 @@ wire-to-label segments that are easy to parse and diff. Layout aesthetics can im
 connectivity must remain the authority.
 
 `preview-kicad` returns the sheet hierarchy, component/net/connection counts, placement plan, wiring
-plan, and structural findings before any file write. `write-kicad` uses the same preview internally
-and refuses invalid intent or unsafe sheet structure before creating files.
+plan, and structural findings before any file write. `write-kicad` uses the same preview internally,
+passes that placement/wiring contract into the KiCad writer, and refuses invalid intent or unsafe
+sheet structure before creating files.
 
 ## Layout and wiring preview
 
@@ -94,6 +95,12 @@ writer mutates files:
 - Preview findings include blocking placement overlap and required-net connectivity checks before
   schematic generation.
 
+The KiCad writer consumes the preview plan when it emits `.kicad_sch` files. Components are written
+at the preview coordinates, route labels follow the selected local/global/power/ground style, and
+intent pins marked `noConnect` become explicit KiCad no-connect markers. Domain metadata is emitted
+as deterministic hidden schematic text so downstream visual QA can distinguish power, ground, and
+signal labels without changing netlist parsing.
+
 ## Drawing sheet metadata
 
 `SchematicIntent.drawingSheet` carries deterministic release metadata for generated KiCad sheets:
@@ -105,6 +112,8 @@ writer mutates files:
   or `engineer` are missing.
 - `write-kicad` emits the same metadata into every generated sheet so PDF/SVG exports inherit a
   professional title block and stable page numbering.
+- Generated sheet files also record sheet name, sheet page, sheet count, source revision, project,
+  engineer, and worksheet template metadata in deterministic title-block comments.
 
 Hierarchical intent writes one `.kicad_sch` per sheet. Each parent sheet contains deterministic
 child-sheet declarations for its immediate children, so nested designs remain editable in KiCad and

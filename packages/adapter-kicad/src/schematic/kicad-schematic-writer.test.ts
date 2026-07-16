@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SchematicIntent } from '@pcb/contracts';
 import type { AssetReaderPort, AssetWriterPort } from '@pcb/core';
-import { SchematicService } from '@pcb/core';
+import { buildWritePreview, SchematicService } from '@pcb/core';
 import { KicadSchematicReader } from './kicad-schematic-reader.js';
 import { KicadSchematicWriter } from './kicad-schematic-writer.js';
+
+const fingerprint = `sha256:${'a'.repeat(64)}`;
 
 class MemoryAssets implements AssetReaderPort, AssetWriterPort {
   files = new Map<string, string>();
@@ -152,6 +154,177 @@ const intent: SchematicIntent = {
   approvalGates: [],
 };
 
+const professionalIntent: SchematicIntent = {
+  ...intent,
+  id: 'intent:professional-writer-test',
+  title: 'Professional writer test',
+  components: [
+    {
+      id: 'component:j1',
+      reference: 'J1',
+      value: 'Input connector',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:connector'),
+      footprint: asset('footprint:connector'),
+      fields: {},
+      pins: [
+        { number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false },
+        { number: '2', name: 'GND', requiredNetId: 'net:gnd', noConnect: false },
+        { number: '3', name: 'EN', requiredNetId: 'net:enable', noConnect: false },
+        { number: '4', name: 'LOCAL', requiredNetId: 'net:local', noConnect: false },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:u1',
+      reference: 'U1',
+      value: 'Gate driver',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:driver'),
+      footprint: asset('footprint:driver'),
+      fields: {},
+      pins: [
+        { number: '1', name: 'VDD', requiredNetId: 'net:vin', noConnect: false },
+        { number: '2', name: 'GND', requiredNetId: 'net:gnd', noConnect: false },
+        { number: '3', name: 'PWM', requiredNetId: 'net:local', noConnect: false },
+        { number: '4', name: 'EN', requiredNetId: 'net:enable', noConnect: false },
+        { number: '5', name: 'NC', noConnect: true },
+        { number: '6', name: 'SW', requiredNetId: 'net:sw', noConnect: false },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:q1',
+      reference: 'Q1',
+      value: 'Power MOSFET',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:mosfet'),
+      footprint: asset('footprint:mosfet'),
+      fields: {},
+      pins: [
+        { number: '1', name: 'G', requiredNetId: 'net:local', noConnect: false },
+        { number: '2', name: 'S', requiredNetId: 'net:gnd', noConnect: false },
+        { number: '3', name: 'D', requiredNetId: 'net:sw', noConnect: false },
+        { number: '4', name: 'EN', requiredNetId: 'net:enable', noConnect: false },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'component:tp1',
+      reference: 'TP1',
+      value: 'Enable test point',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:testpoint'),
+      footprint: asset('footprint:testpoint'),
+      fields: {},
+      pins: [{ number: '1', name: 'EN', requiredNetId: 'net:enable', noConnect: false }],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  nets: [
+    {
+      id: 'net:vin',
+      name: 'VIN',
+      domain: 'power',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:gnd',
+      name: 'GND',
+      domain: 'ground',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:local',
+      name: 'LOCAL',
+      domain: 'signal',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:enable',
+      name: 'EN',
+      domain: 'reset',
+      required: true,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'net:sw',
+      name: 'SW',
+      domain: 'signal',
+      required: false,
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+  connections: [
+    {
+      id: 'connection:vin',
+      netId: 'net:vin',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '1' },
+        { componentId: 'component:u1', pinNumber: '1' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:gnd',
+      netId: 'net:gnd',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '2' },
+        { componentId: 'component:u1', pinNumber: '2' },
+        { componentId: 'component:q1', pinNumber: '2' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:local',
+      netId: 'net:local',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '4' },
+        { componentId: 'component:u1', pinNumber: '3' },
+        { componentId: 'component:q1', pinNumber: '1' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:enable',
+      netId: 'net:enable',
+      endpoints: [
+        { componentId: 'component:j1', pinNumber: '3' },
+        { componentId: 'component:u1', pinNumber: '4' },
+        { componentId: 'component:q1', pinNumber: '4' },
+        { componentId: 'component:tp1', pinNumber: '1' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+    {
+      id: 'connection:sw',
+      netId: 'net:sw',
+      endpoints: [
+        { componentId: 'component:u1', pinNumber: '6' },
+        { componentId: 'component:q1', pinNumber: '3' },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    },
+  ],
+};
+
 describe('KicadSchematicWriter', () => {
   it('writes deterministic KiCad schematics that the reader can parse into nets', async () => {
     const assets = new MemoryAssets();
@@ -173,12 +346,39 @@ describe('KicadSchematicWriter', () => {
     expect(written).toContain('(rev "A")');
     expect(written).toContain('(company "WhiteChart Studio")');
     expect(written).toContain('(comment 1 "Engineer: Codex")');
-    expect(written).toContain('(comment 5 "SourceRevision: test-rev")');
-    expect(written).toContain('(comment 6 "Worksheet: templates/professional.kicad_wks")');
+    expect(written).toContain('(comment 5 "SheetCount: 1")');
+    expect(written).toContain('(comment 6 "SheetPage: 1")');
+    expect(written).toContain('(comment 7 "SourceRevision: test-rev")');
+    expect(written).toContain('(comment 8 "Worksheet: templates/professional.kicad_wks")');
     expect(written).toContain('(shape input)');
     expect(written).toContain('(effects (font (size 1.27 1.27)) (justify left))');
     expect(written).not.toContain('(body_style');
     expect(written).toContain('(symbol "ESP32_1_1"');
+  });
+
+  it('writes preview placement, route labels, domains, and no-connect markers', async () => {
+    const assets = new MemoryAssets();
+    const preview = buildWritePreview(professionalIntent);
+    expect(preview.valid).toBe(true);
+    expect(preview.findings).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ severity: 'error' })]),
+    );
+
+    await new KicadSchematicWriter(assets).write(professionalIntent, 'out', preview);
+
+    const written = assets.files.get('out/main.kicad_sch')!;
+    expect(written).toContain('(lib_id "Generated:connector")\n    (at 20 35 0)');
+    expect(written).toContain('(lib_id "Generated:driver")\n    (at 85 53 0)');
+    expect(written).toContain('(lib_id "Generated:mosfet")\n    (at 150 35 0)');
+    expect(written).toContain('(global_label "VIN"');
+    expect(written).toContain('(text "NetDomain: power"');
+    expect(written).toContain('(global_label "GND"');
+    expect(written).toContain('(text "NetDomain: ground"');
+    expect(written).toContain('(label "LOCAL"');
+    expect(written).toContain('(global_label "EN"');
+    expect(written).toContain('(text "NetDomain: signal"');
+    expect(written).toContain('(no_connect (at 80 60.5)');
+    expect(written).toMatch(/\(wire \(pts \(xy [^)]+\) \(xy [^)]+\)\)/);
   });
 
   it('writes nested hierarchical sheets that the reader parses recursively', async () => {
@@ -241,3 +441,7 @@ describe('KicadSchematicWriter', () => {
     expect(netlist.nets.find((net) => net.name === 'RST')?.endpoints).toHaveLength(2);
   });
 });
+
+function asset(assetId: string) {
+  return { assetId, revision: '1', fingerprint, validationManifestId: `manifest:${assetId}` };
+}
