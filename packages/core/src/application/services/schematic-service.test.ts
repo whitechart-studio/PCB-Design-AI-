@@ -94,4 +94,111 @@ describe('SchematicService', () => {
     expect(result.powerRails).toEqual(['GND']);
     expect(result.components.map((component) => component.reference)).toEqual(['J1', 'R1']);
   });
+
+  it('reports hierarchy tree, page order, and cross-sheet nets', async () => {
+    const hierarchical = hierarchicalModel();
+    const result = await new SchematicService({
+      read: () => Promise.resolve(hierarchical),
+    }).hierarchy('controller.kicad_sch');
+
+    expect(result.valid).toBe(true);
+    expect(result.rootSheetId).toBe('root');
+    expect(result.pageOrder).toEqual(['root', 'sheet:power']);
+    expect(result.sheets.map((sheet) => [sheet.name, sheet.depth, sheet.page])).toEqual([
+      ['Root', 0, 1],
+      ['Power', 1, 2],
+    ]);
+    expect(result.sheets.find((sheet) => sheet.id === 'sheet:power')).toMatchObject({
+      componentCount: 1,
+      globalLabelCount: 1,
+      hierarchicalLabelCount: 1,
+    });
+    expect(result.crossSheetNets).toEqual([
+      expect.objectContaining({
+        name: 'I2C_SCL',
+        kind: 'global',
+        sheetIds: ['root', 'sheet:power'],
+        connectedByNetlist: true,
+      }),
+    ]);
+  });
+
+  it('reports unresolved hierarchical labels without blocking the tree', async () => {
+    const result = await new SchematicService({
+      read: () => Promise.resolve(hierarchicalModel()),
+    }).hierarchy('controller.kicad_sch');
+
+    expect(result.valid).toBe(true);
+    expect(result.unresolvedCrossSheetLabels).toEqual([
+      {
+        name: 'HV_EN',
+        kind: 'hierarchical',
+        sheetId: 'sheet:power',
+        sheetFile: 'power.kicad_sch',
+        labelCount: 1,
+      },
+    ]);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_HIERARCHY_LABEL_UNRESOLVED',
+          severity: 'warning',
+          sheetId: 'sheet:power',
+        }),
+      ]),
+    );
+  });
 });
+
+function hierarchicalModel(): SchematicReadModel {
+  return {
+    ...model,
+    sheets: [
+      model.sheets[0]!,
+      {
+        id: 'sheet:power',
+        name: 'Power',
+        file: 'power.kicad_sch',
+        parentId: 'root',
+        source: { path: 'controller.kicad_sch', uuid: 'sheet:power' },
+      },
+    ],
+    symbols: [
+      ...model.symbols,
+      {
+        id: 'u2',
+        reference: 'U2',
+        value: 'Regulator',
+        libraryId: 'Regulator:Demo',
+        position: point(20, 60),
+        source: { path: 'power.kicad_sch', uuid: 'u2' },
+        pins: [{ number: '1', name: 'EN', electricalType: 'input', position: point(15, 60) }],
+      },
+    ],
+    wires: [
+      ...model.wires,
+      {
+        id: 'w3',
+        points: [point(15, 60), point(25, 60)],
+        source: { path: 'power.kicad_sch', uuid: 'w3' },
+      },
+    ],
+    labels: [
+      ...model.labels,
+      {
+        id: 'l3',
+        name: 'I2C_SCL',
+        kind: 'global',
+        position: point(25, 60),
+        source: { path: 'power.kicad_sch', uuid: 'l3' },
+      },
+      {
+        id: 'l4',
+        name: 'HV_EN',
+        kind: 'hierarchical',
+        position: point(30, 60),
+        source: { path: 'power.kicad_sch', uuid: 'l4' },
+      },
+    ],
+  };
+}

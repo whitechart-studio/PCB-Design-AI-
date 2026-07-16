@@ -12,11 +12,17 @@ why; this read model describes what KiCad files actually contain.
 pcb schematic inspect design.kicad_sch
 pcb schematic netlist design.kicad_sch
 pcb schematic summary design.kicad_sch
+pcb schematic hierarchy design.kicad_sch
 ```
 
 `inspect` parses the structural model. `netlist` joins wire segments at pins, labels, endpoints, and junctions; identical label names form one logical net. `summary` returns deterministic counts, components, power rails, named interfaces, and unconnected pins. Components are reference-sorted and nets have stable content-derived identifiers.
+`hierarchy` returns a root-first sheet tree, deterministic page order, per-sheet component and label
+counts, cross-sheet label groups, unresolved hierarchical labels, and findings for orphan sheets,
+cycles, duplicate sheet IDs, and duplicate sheet files.
 
-The MCP server exposes the same application services through `inspect_schematic`, `get_schematic_netlist`, and `summarize_schematic`. These operations are workspace-confined and read-only.
+The MCP server exposes the same application services through `inspect_schematic`,
+`get_schematic_netlist`, `summarize_schematic`, and `report_schematic_hierarchy`. These operations
+are workspace-confined and read-only.
 
 ## Pin resolution and diagnostics
 

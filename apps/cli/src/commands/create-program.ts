@@ -483,6 +483,15 @@ export function createProgram(
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
   schematic
+    .command('hierarchy')
+    .description('Report hierarchical sheet tree, page order, and cross-sheet labels')
+    .argument('<path>')
+    .action(async (path: string) => {
+      const report = await schematicService.hierarchy(path);
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
+    });
+  schematic
     .command('resolve')
     .description('Resolve user connection intent against the schematic knowledge base')
     .argument('<expression>')
@@ -557,6 +566,21 @@ export function createProgram(
       );
       printJson(manifest);
       if (!manifest.valid) process.exitCode = 5;
+    });
+  schematic
+    .command('pcb-readiness')
+    .description('Validate BOM, footprint, and netlist readiness before PCB handoff')
+    .argument('<intent>')
+    .argument('<schematic>')
+    .requiredOption('--artifacts <dir>', 'workspace artifact directory')
+    .action(async (intent: string, schematicPath: string, options: { artifacts: string }) => {
+      const manifest = await generatedSchematicValidationService.validate(
+        intent,
+        schematicPath,
+        options.artifacts,
+      );
+      printJson(manifest.pcbReadiness);
+      if (!manifest.pcbReadiness.passed) process.exitCode = 5;
     });
   schematic
     .command('artifacts')

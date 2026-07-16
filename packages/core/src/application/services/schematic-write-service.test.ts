@@ -10,6 +10,17 @@ const intent: SchematicIntent = {
   schemaVersion: '1.0',
   id: 'intent:write-service',
   title: 'Write service',
+  drawingSheet: {
+    paper: 'A3',
+    title: 'Write service release',
+    revision: 'A',
+    date: '2026-07-16',
+    company: 'WhiteChart Studio',
+    engineer: 'Codex',
+    project: 'PCB Design AI',
+    sourceRevision: 'test-rev',
+    fields: { Orderable: 'N/A' },
+  },
   unallocatedRequirementIds: [],
   sheets: [
     { id: 'sheet:root', name: 'Root', file: 'main.kicad_sch', requirementIds: [], evidenceIds: [] },
@@ -241,6 +252,15 @@ describe('SchematicWriteService', () => {
     expect(preview).toMatchObject({
       valid: true,
       rootSheetId: 'sheet:root',
+      drawingSheet: {
+        paper: 'A3',
+        resolvedTitle: 'Write service release',
+        revision: 'A',
+        date: '2026-07-16',
+        company: 'WhiteChart Studio',
+        engineer: 'Codex',
+        requiredFieldsPresent: true,
+      },
       componentCount: 1,
       netCount: 1,
       connectionCount: 1,
@@ -263,6 +283,30 @@ describe('SchematicWriteService', () => {
       },
     ]);
     expect(writer.writes).toBe(0);
+    expect(preview.findings).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'SCH_DRAWING_SHEET_METADATA_INCOMPLETE' }),
+      ]),
+    );
+  });
+
+  it('warns when release title-block metadata is incomplete but keeps draft preview valid', async () => {
+    const draftIntent: SchematicIntent = { ...intent, drawingSheet: undefined };
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(draftIntent),
+      new FakeWriter(),
+    ).previewKicad('intent.yaml');
+    expect(preview.valid).toBe(true);
+    expect(preview.drawingSheet).toMatchObject({
+      paper: 'A4',
+      resolvedTitle: 'Write service',
+      requiredFieldsPresent: false,
+    });
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'SCH_DRAWING_SHEET_METADATA_INCOMPLETE' }),
+      ]),
+    );
   });
 
   it('attaches the preview to write results and refuses invalid structure before writing', async () => {

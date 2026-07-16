@@ -40,9 +40,11 @@ export class SchematicWriteService {
 export function buildWritePreview(intent: SchematicIntent): SchematicWritePreview {
   const placementPlan = buildPlacementPlan(intent);
   const wiringPlan = buildWiringPlan(intent);
+  const drawingSheet = resolveDrawingSheet(intent);
   const findings = [
     ...validateSchematicIntent(intent),
     ...validateWriteStructure(intent),
+    ...validateDrawingSheet(intent, drawingSheet),
     ...validatePlacementPlan(placementPlan),
     ...validateWiringPlan(intent, wiringPlan),
   ];
@@ -52,6 +54,7 @@ export function buildWritePreview(intent: SchematicIntent): SchematicWritePrevie
     intentId: intent.id,
     valid: !findings.some((finding) => finding.severity === 'error'),
     rootSheetId: root.id,
+    drawingSheet,
     sheets: intent.sheets
       .map((sheet) => ({
         id: sheet.id,
@@ -77,6 +80,7 @@ type PlacementPlan = SchematicWritePreview['placementPlan'];
 type ComponentPlacement = PlacementPlan['componentPlacements'][number];
 type WiringPlan = SchematicWritePreview['wiringPlan'];
 type NetRoute = WiringPlan['netRoutes'][number];
+type ResolvedDrawingSheet = SchematicWritePreview['drawingSheet'];
 
 const gridMm = 2.54;
 const regionX: Record<ComponentPlacement['region'], number> = {
@@ -113,11 +117,11 @@ function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
           left.component.reference.localeCompare(right.component.reference) ||
           left.component.id.localeCompare(right.component.id),
       );
-    const regionNextY = new Map<ComponentPlacement['region'], number>();
+    const nextY = new Map<ComponentPlacement['region'], number>();
     for (const { component, region } of components) {
       const size = componentSize(component);
-      const yMm = regionNextY.get(region) ?? regionBaseY[region];
-      regionNextY.set(region, yMm + size.heightMm + 8);
+      const yMm = nextY.get(region) ?? regionBaseY[region];
+      nextY.set(region, yMm + Math.max(18, size.heightMm + 8));
       placements.push({
         componentId: component.id,
         reference: component.reference,
@@ -171,6 +175,31 @@ function buildWiringPlan(intent: SchematicIntent): WiringPlan {
         left.pinNumber.localeCompare(right.pinNumber),
     );
   return { gridMm, netRoutes, noConnects };
+}
+
+function resolveDrawingSheet(intent: SchematicIntent): ResolvedDrawingSheet {
+  const sheet = intent.drawingSheet ?? { paper: 'A4', fields: {} };
+  const fields = {
+    ...(sheet.sourceRevision ? { SourceRevision: sheet.sourceRevision } : {}),
+    ...(sheet.engineer ? { Engineer: sheet.engineer } : {}),
+    ...(sheet.project ? { Project: sheet.project } : {}),
+    ...sheet.fields,
+  };
+  const resolved = {
+    paper: sheet.paper,
+    resolvedTitle: sheet.title ?? intent.title,
+    ...(sheet.title ? { title: sheet.title } : {}),
+    ...(sheet.revision ? { revision: sheet.revision } : {}),
+    ...(sheet.date ? { date: sheet.date } : {}),
+    ...(sheet.company ? { company: sheet.company } : {}),
+    ...(sheet.engineer ? { engineer: sheet.engineer } : {}),
+    ...(sheet.project ? { project: sheet.project } : {}),
+    ...(sheet.sourceRevision ? { sourceRevision: sheet.sourceRevision } : {}),
+    ...(sheet.template ? { template: sheet.template } : {}),
+    fields,
+    requiredFieldsPresent: Boolean(sheet.revision && sheet.date && sheet.engineer),
+  };
+  return resolved;
 }
 
 function classifyRegion(
@@ -354,6 +383,39 @@ function validateWriteStructure(intent: SchematicIntent): SchematicIntentFinding
       );
     files.set(sheet.file, sheet.id);
   }
+  return findings;
+}
+
+function validateDrawingSheet(
+  intent: SchematicIntent,
+  drawingSheet: ResolvedDrawingSheet,
+): SchematicIntentFinding[] {
+  const findings: SchematicIntentFinding[] = [];
+  const missing = [
+    ...(drawingSheet.revision ? [] : ['revision']),
+    ...(drawingSheet.date ? [] : ['date']),
+    ...(drawingSheet.engineer ? [] : ['engineer']),
+  ];
+  if (missing.length > 0)
+    add(
+      findings,
+      'SCH_DRAWING_SHEET_METADATA_INCOMPLETE',
+      'warning',
+      'intent',
+      intent.id,
+      `Drawing sheet metadata is missing: ${missing.join(', ')}.`,
+      'Provide drawingSheet.revision, drawingSheet.date, and drawingSheet.engineer for release-grade exports.',
+    );
+  if (drawingSheet.template)
+    add(
+      findings,
+      'SCH_DRAWING_SHEET_TEMPLATE_RECORDED',
+      'info',
+      'intent',
+      intent.id,
+      `Drawing sheet template ${drawingSheet.template} is recorded for downstream export.`,
+      'Ensure the selected KiCad worksheet template is available in the export environment.',
+    );
   return findings;
 }
 

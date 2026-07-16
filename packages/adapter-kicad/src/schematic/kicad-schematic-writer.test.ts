@@ -25,6 +25,18 @@ const intent: SchematicIntent = {
   schemaVersion: '1.0',
   id: 'intent:writer-test',
   title: 'Writer test',
+  drawingSheet: {
+    paper: 'A3',
+    title: 'Writer test schematic',
+    revision: 'A',
+    date: '2026-07-16',
+    company: 'WhiteChart Studio',
+    engineer: 'Codex',
+    project: 'PCB Design AI',
+    sourceRevision: 'test-rev',
+    template: 'templates/professional.kicad_wks',
+    fields: { Orderable: 'N/A' },
+  },
   unallocatedRequirementIds: [],
   sheets: [
     { id: 'sheet:root', name: 'Root', file: 'main.kicad_sch', requirementIds: [], evidenceIds: [] },
@@ -155,6 +167,14 @@ describe('KicadSchematicWriter', () => {
       assets.files.get('out/main.kicad_sch'),
     );
     const written = assets.files.get('out/main.kicad_sch')!;
+    expect(written).toContain('(paper "A3")');
+    expect(written).toContain('(title "Writer test schematic")');
+    expect(written).toContain('(date "2026-07-16")');
+    expect(written).toContain('(rev "A")');
+    expect(written).toContain('(company "WhiteChart Studio")');
+    expect(written).toContain('(comment 1 "Engineer: Codex")');
+    expect(written).toContain('(comment 5 "SourceRevision: test-rev")');
+    expect(written).toContain('(comment 6 "Worksheet: templates/professional.kicad_wks")');
     expect(written).toContain('(shape input)');
     expect(written).toContain('(effects (font (size 1.27 1.27)) (justify left))');
     expect(written).not.toContain('(body_style');
@@ -206,9 +226,11 @@ describe('KicadSchematicWriter', () => {
     expect(assets.files.get('out/main.kicad_sch')).toContain(
       '(property "Sheetfile" "power.kicad_sch")',
     );
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(page "1")');
     expect(assets.files.get('out/power.kicad_sch')).toContain(
       '(property "Sheetfile" "regulator.kicad_sch")',
     );
+    expect(assets.files.get('out/power.kicad_sch')).toContain('(page "2")');
 
     const service = new SchematicService(new KicadSchematicReader(assets));
     const model = await service.inspect('out/main.kicad_sch');

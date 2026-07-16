@@ -15,6 +15,8 @@ describe('SchematicDeveloperService', () => {
         'pcb schematic preview-kicad <intent>',
         'pcb schematic write-kicad <intent> --out <dir>',
         'pcb schematic validate-generated <intent> <schematic>',
+        'pcb schematic hierarchy <schematic>',
+        'pcb schematic pcb-readiness <intent> <schematic> --artifacts <dir>',
         'pcb schematic artifacts <validation-manifest>',
       ]),
     );
@@ -91,9 +93,11 @@ describe('SchematicDeveloperService', () => {
       'validate-intent',
       'preview-kicad',
       'write-kicad',
+      'report-hierarchy',
       'validate-generated',
+      'pcb-readiness',
     ]);
-    expect(plan.steps.at(-1)?.command).toContain('pcb schematic validate-generated');
+    expect(plan.steps.at(-1)?.command).toContain('pcb schematic pcb-readiness');
   });
 
   it('marks plans with blocking bundle findings as not ready', () => {

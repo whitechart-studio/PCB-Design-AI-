@@ -85,6 +85,19 @@ export class SchematicDeveloperService {
           safety: 'runs intent, netlist, ERC, and review artifact checks before PCB generation',
         },
         {
+          command: 'pcb schematic hierarchy <schematic>',
+          mutates: false,
+          output: 'hierarchical sheet tree, page order, and cross-sheet label report',
+          safety: 'reads KiCad hierarchy without modifying design files',
+        },
+        {
+          command: 'pcb schematic pcb-readiness <intent> <schematic> --artifacts <dir>',
+          mutates: true,
+          output: 'PCB handoff readiness report and deterministic BOM artifact',
+          safety:
+            'blocks missing or placeholder footprints before PCB generation and writes only review artifacts',
+        },
+        {
           command: 'pcb schematic artifacts <validation-manifest>',
           mutates: false,
           output: 'generated schematic validation manifest',
@@ -98,7 +111,9 @@ export class SchematicDeveloperService {
         'validate SchematicIntent',
         'preview KiCad generation without writing files',
         'write KiCad schematic files',
+        'inspect hierarchy and page order',
         'validate generated schematic and review artifacts',
+        'check PCB readiness before layout handoff',
       ],
     };
   }
@@ -206,10 +221,23 @@ export class SchematicDeveloperService {
           purpose: 'Write KiCad-native schematic files inside an approved workspace root.',
         },
         {
+          id: 'report-hierarchy',
+          command: `pcb schematic hierarchy ${schematicPath}`,
+          mcpTool: 'report_schematic_hierarchy',
+          purpose: 'Confirm sheet tree, page order, and unresolved cross-sheet labels.',
+        },
+        {
           id: 'validate-generated',
           command: `pcb schematic validate-generated ${intentPath} ${schematicPath} --artifacts ${artifactsDirectory}`,
           mcpTool: 'validate_generated_schematic',
           purpose: 'Gate generated schematic against intent, ERC, netlist, and review artifacts.',
+        },
+        {
+          id: 'pcb-readiness',
+          command: `pcb schematic pcb-readiness ${intentPath} ${schematicPath} --artifacts ${artifactsDirectory}`,
+          mcpTool: 'inspect_schematic_pcb_readiness',
+          purpose:
+            'Confirm BOM, footprint coverage, and generated netlist summary before PCB layout handoff.',
         },
       ],
       findings,

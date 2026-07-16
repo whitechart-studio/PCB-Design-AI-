@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import type { NormalizedNetlist, SchematicReadModel, SchematicSummary } from '@pcb/contracts';
+import { basename } from 'node:path';
+import type {
+  NormalizedNetlist,
+  SchematicHierarchyFinding,
+  SchematicHierarchyReport,
+  SchematicReadModel,
+  SchematicSummary,
+} from '@pcb/contracts';
 import type { SchematicReaderPort } from '../ports/schematic-reader-port.js';
 
 const coordinateKey = (scope: string, x: number, y: number) =>
@@ -205,12 +212,271 @@ export class SchematicService {
       diagnostics: model.diagnostics,
     };
   }
+
+  public async hierarchy(path: string): Promise<SchematicHierarchyReport> {
+    const model = await this.reader.read(path);
+    const netlist = await this.netlist(path);
+    const rootSheet = model.sheets[0];
+    const findings: SchematicHierarchyFinding[] = [];
+    if (!rootSheet)
+      return {
+        schemaVersion: '1.0',
+        sourcePath: model.sourcePath,
+        sourceHash: model.sourceHash,
+        valid: false,
+        rootSheetId: 'missing-root',
+        pageCount: 0,
+        pageOrder: [],
+        sheets: [],
+        crossSheetNets: [],
+        unresolvedCrossSheetLabels: [],
+        findings: [
+          {
+            code: 'SCH_HIERARCHY_ROOT_MISSING',
+            severity: 'error',
+            message: 'Schematic read model does not contain a root sheet.',
+            remediation: 'Regenerate or repair the KiCad schematic hierarchy root.',
+          },
+        ],
+      };
+
+    const duplicateSheetIds = duplicates(model.sheets.map((sheet) => sheet.id));
+    for (const sheetId of duplicateSheetIds)
+      findings.push({
+        code: 'SCH_HIERARCHY_DUPLICATE_SHEET_ID',
+        severity: 'error',
+        sheetId,
+        message: `Sheet ID ${sheetId} appears more than once.`,
+        remediation: 'Regenerate the hierarchy with unique KiCad sheet UUIDs.',
+      });
+    const duplicateFiles = duplicates(model.sheets.map((sheet) => normalizePathKey(sheet.file)));
+    for (const file of duplicateFiles)
+      findings.push({
+        code: 'SCH_HIERARCHY_DUPLICATE_SHEET_FILE',
+        severity: 'warning',
+        path: file,
+        message: `Sheet file ${file} appears more than once in the hierarchy.`,
+        remediation:
+          'Confirm the repeated sheet file is intentional, or assign a unique child sheet file.',
+      });
+
+    const sheetsById = new Map(model.sheets.map((sheet) => [sheet.id, sheet]));
+    const childrenByParent = new Map<string, SchematicReadModel['sheets']>();
+    for (const sheet of model.sheets.slice(1)) {
+      if (!sheet.parentId || !sheetsById.has(sheet.parentId)) {
+        findings.push({
+          code: 'SCH_HIERARCHY_ORPHAN_SHEET',
+          severity: 'error',
+          sheetId: sheet.id,
+          path: sheet.file,
+          message: `Sheet ${sheet.name} references missing parent ${sheet.parentId ?? '<none>'}.`,
+          remediation: 'Repair the parent sheet reference before exporting or generating a PCB.',
+        });
+        continue;
+      }
+      const siblings = childrenByParent.get(sheet.parentId) ?? [];
+      siblings.push(sheet);
+      childrenByParent.set(sheet.parentId, siblings);
+    }
+    for (const siblings of childrenByParent.values())
+      siblings.sort((left, right) =>
+        `${left.name}:${left.file}:${left.id}`.localeCompare(
+          `${right.name}:${right.file}:${right.id}`,
+        ),
+      );
+
+    const pageOrder: string[] = [];
+    const depths = new Map<string, number>();
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const walk = (sheetId: string, depth: number): void => {
+      if (visiting.has(sheetId)) {
+        findings.push({
+          code: 'SCH_HIERARCHY_CYCLE',
+          severity: 'error',
+          sheetId,
+          message: `Hierarchy cycle includes sheet ${sheetId}.`,
+          remediation: 'Remove the cyclic sheet reference before KiCad export.',
+        });
+        return;
+      }
+      if (visited.has(sheetId)) return;
+      visiting.add(sheetId);
+      visited.add(sheetId);
+      depths.set(sheetId, depth);
+      pageOrder.push(sheetId);
+      for (const child of childrenByParent.get(sheetId) ?? []) walk(child.id, depth + 1);
+      visiting.delete(sheetId);
+    };
+    walk(rootSheet.id, 0);
+    for (const sheet of model.sheets) {
+      if (!visited.has(sheet.id))
+        findings.push({
+          code: 'SCH_HIERARCHY_UNREACHABLE_SHEET',
+          severity: 'error',
+          sheetId: sheet.id,
+          path: sheet.file,
+          message: `Sheet ${sheet.name} is not reachable from the root sheet.`,
+          remediation:
+            'Attach the sheet to the hierarchy root or remove the stale sheet declaration.',
+        });
+    }
+
+    const sheetForPath = (sourcePath: string) => findSheetForSourcePath(model, sourcePath);
+    const labelGroups = groupLabelsByName(model, sheetForPath);
+    const crossSheetNets = [...labelGroups.values()]
+      .filter((group) => group.sheetIds.size > 1)
+      .map((group) => {
+        const kinds = new Set(group.kinds);
+        return {
+          name: group.name,
+          kind:
+            kinds.size > 1
+              ? ('mixed' as const)
+              : kinds.has('global')
+                ? ('global' as const)
+                : ('hierarchical' as const),
+          sheetIds: [...group.sheetIds].sort(),
+          sheetFiles: [...group.sheetFiles].sort(),
+          labelCount: group.labelCount,
+          connectedByNetlist: netlist.nets.some((net) => net.aliases.includes(group.name)),
+        };
+      })
+      .sort((left, right) => left.name.localeCompare(right.name));
+    const unresolvedCrossSheetLabels = [...labelGroups.values()]
+      .filter((group) => group.kinds.has('hierarchical') && group.sheetIds.size === 1)
+      .map((group) => ({
+        name: group.name,
+        kind: 'hierarchical' as const,
+        sheetId: [...group.sheetIds][0] ?? rootSheet.id,
+        sheetFile: [...group.sheetFiles][0] ?? rootSheet.file,
+        labelCount: group.labelCount,
+      }))
+      .sort((left, right) =>
+        `${left.sheetFile}:${left.name}`.localeCompare(`${right.sheetFile}:${right.name}`),
+      );
+    for (const label of unresolvedCrossSheetLabels)
+      findings.push({
+        code: 'SCH_HIERARCHY_LABEL_UNRESOLVED',
+        severity: 'warning',
+        sheetId: label.sheetId,
+        path: label.sheetFile,
+        message: `Hierarchical label ${label.name} appears only on ${label.sheetFile}.`,
+        remediation:
+          'Add a matching sheet pin or cross-sheet label, or convert it to a local/global label as intended.',
+      });
+
+    const pageBySheetId = new Map(pageOrder.map((sheetId, index) => [sheetId, index + 1]));
+    const reportSheets = model.sheets
+      .map((sheet) => {
+        const symbols = model.symbols.filter(
+          (symbol) => sheetForPath(symbol.source.path).id === sheet.id,
+        );
+        const labels = model.labels.filter(
+          (label) => sheetForPath(label.source.path).id === sheet.id,
+        );
+        return {
+          id: sheet.id,
+          name: sheet.name,
+          file: sheet.file,
+          ...(sheet.parentId ? { parentId: sheet.parentId } : {}),
+          depth: depths.get(sheet.id) ?? 0,
+          page: pageBySheetId.get(sheet.id) ?? pageOrder.length + 1,
+          childSheetIds: (childrenByParent.get(sheet.id) ?? []).map((child) => child.id),
+          componentCount: symbols.length,
+          labelCount: labels.length,
+          globalLabelCount: labels.filter((label) => label.kind === 'global').length,
+          hierarchicalLabelCount: labels.filter((label) => label.kind === 'hierarchical').length,
+        };
+      })
+      .sort((left, right) => left.page - right.page || left.name.localeCompare(right.name));
+
+    return {
+      schemaVersion: '1.0',
+      sourcePath: model.sourcePath,
+      sourceHash: model.sourceHash,
+      valid: !findings.some((finding) => finding.severity === 'error'),
+      rootSheetId: rootSheet.id,
+      pageCount: pageOrder.length,
+      pageOrder,
+      sheets: reportSheets,
+      crossSheetNets,
+      unresolvedCrossSheetLabels,
+      findings: findings.sort((left, right) =>
+        `${left.severity}:${left.code}:${left.sheetId ?? ''}:${left.path ?? ''}`.localeCompare(
+          `${right.severity}:${right.code}:${right.sheetId ?? ''}:${right.path ?? ''}`,
+        ),
+      ),
+    };
+  }
 }
+
+type LabelGroup = {
+  name: string;
+  kinds: Set<'global' | 'hierarchical'>;
+  sheetIds: Set<string>;
+  sheetFiles: Set<string>;
+  labelCount: number;
+};
 
 function add(map: Map<string, Set<string>>, key: string, value: string): void {
   const values = map.get(key) ?? new Set<string>();
   values.add(value);
   map.set(key, values);
+}
+
+function duplicates(values: string[]): string[] {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) repeated.add(value);
+    seen.add(value);
+  }
+  return [...repeated].sort();
+}
+
+function normalizePathKey(path: string): string {
+  return path.replace(/\\/g, '/');
+}
+
+function findSheetForSourcePath(
+  model: SchematicReadModel,
+  sourcePath: string,
+): SchematicReadModel['sheets'][number] {
+  const normalizedSource = normalizePathKey(sourcePath);
+  const rootSheet = model.sheets[0];
+  const exact = model.sheets.find((sheet) => normalizePathKey(sheet.file) === normalizedSource);
+  if (exact) return exact;
+  const suffix = model.sheets.find((sheet) =>
+    normalizedSource.endsWith(`/${normalizePathKey(sheet.file)}`),
+  );
+  if (suffix) return suffix;
+  const byBasename = model.sheets.find((sheet) => basename(sheet.file) === basename(sourcePath));
+  return byBasename ?? rootSheet!;
+}
+
+function groupLabelsByName(
+  model: SchematicReadModel,
+  sheetForPath: (sourcePath: string) => SchematicReadModel['sheets'][number],
+): Map<string, LabelGroup> {
+  const groups = new Map<string, LabelGroup>();
+  for (const label of model.labels) {
+    if (label.kind === 'local') continue;
+    const sheet = sheetForPath(label.source.path);
+    const group = groups.get(label.name) ?? {
+      name: label.name,
+      kinds: new Set<'global' | 'hierarchical'>(),
+      sheetIds: new Set<string>(),
+      sheetFiles: new Set<string>(),
+      labelCount: 0,
+    };
+    group.kinds.add(label.kind);
+    group.sheetIds.add(sheet.id);
+    group.sheetFiles.add(sheet.file);
+    group.labelCount += 1;
+    groups.set(label.name, group);
+  }
+  return groups;
 }
 
 function onSegment(
