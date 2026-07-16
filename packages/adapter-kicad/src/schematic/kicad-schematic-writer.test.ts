@@ -382,6 +382,21 @@ describe('KicadSchematicWriter', () => {
   });
 
   it('writes nested hierarchical sheets that the reader parses recursively', async () => {
+    const rootConnector = {
+      id: 'component:j1',
+      reference: 'J1',
+      value: 'Root connector',
+      sheetId: 'sheet:root',
+      symbol: asset('symbol:connector'),
+      footprint: asset('footprint:connector'),
+      fields: {},
+      pins: [
+        { number: '1', name: '3V3', requiredNetId: 'net:3v3', noConnect: false },
+        { number: '2', name: 'RST', requiredNetId: 'net:rst', noConnect: false },
+      ],
+      requirementIds: [],
+      evidenceIds: [],
+    };
     const hierarchicalIntent: SchematicIntent = {
       ...intent,
       id: 'intent:hierarchical-writer-test',
@@ -410,13 +425,40 @@ describe('KicadSchematicWriter', () => {
           evidenceIds: [],
         },
       ],
-      components: intent.components.map((component) => ({
-        ...component,
-        sheetId: 'sheet:regulator',
-      })),
+      components: intent.components
+        .map((component) => ({
+          ...component,
+          sheetId: 'sheet:regulator',
+        }))
+        .concat(rootConnector),
+      connections: intent.connections.map((connection) =>
+        connection.netId === 'net:3v3'
+          ? {
+              ...connection,
+              endpoints: [...connection.endpoints, { componentId: 'component:j1', pinNumber: '1' }],
+            }
+          : connection.netId === 'net:rst'
+            ? {
+                ...connection,
+                endpoints: [
+                  ...connection.endpoints,
+                  { componentId: 'component:j1', pinNumber: '2' },
+                ],
+              }
+            : connection,
+      ),
     };
 
     const assets = new MemoryAssets();
+    const preview = buildWritePreview(hierarchicalIntent);
+    expect(preview.hierarchyPlan.sheetPorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sheetId: 'sheet:power', name: '3V3' }),
+        expect.objectContaining({ sheetId: 'sheet:power', name: 'RST' }),
+        expect.objectContaining({ sheetId: 'sheet:regulator', name: '3V3' }),
+        expect.objectContaining({ sheetId: 'sheet:regulator', name: 'RST' }),
+      ]),
+    );
     const result = await new KicadSchematicWriter(assets).write(hierarchicalIntent, 'out');
     expect(result.writtenFiles.sort()).toEqual([
       'out/main.kicad_sch',
@@ -426,10 +468,17 @@ describe('KicadSchematicWriter', () => {
     expect(assets.files.get('out/main.kicad_sch')).toContain(
       '(property "Sheetfile" "power.kicad_sch")',
     );
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "3V3" input');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "RST" input');
     expect(assets.files.get('out/main.kicad_sch')).toContain('(page "1")');
     expect(assets.files.get('out/power.kicad_sch')).toContain(
       '(property "Sheetfile" "regulator.kicad_sch")',
     );
+    expect(assets.files.get('out/power.kicad_sch')).toContain('(pin "3V3" input');
+    expect(assets.files.get('out/power.kicad_sch')).toContain('(global_label "3V3"');
+    expect(assets.files.get('out/power.kicad_sch')).toContain('(global_label "RST"');
+    expect(assets.files.get('out/regulator.kicad_sch')).toContain('(hierarchical_label "3V3"');
+    expect(assets.files.get('out/regulator.kicad_sch')).toContain('(hierarchical_label "RST"');
     expect(assets.files.get('out/power.kicad_sch')).toContain('(page "2")');
 
     const service = new SchematicService(new KicadSchematicReader(assets));
@@ -437,8 +486,27 @@ describe('KicadSchematicWriter', () => {
     expect(model.sheets.map((sheet) => sheet.name)).toEqual(
       expect.arrayContaining(['Power', 'Regulator']),
     );
+    expect(model.labels).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: '3V3', kind: 'hierarchical' }),
+        expect.objectContaining({ name: 'RST', kind: 'hierarchical' }),
+      ]),
+    );
+    const hierarchy = await service.hierarchy('out/main.kicad_sch');
+    expect(hierarchy.crossSheetNets.map((net) => net.name)).toEqual(
+      expect.arrayContaining(['3V3', 'RST']),
+    );
+    expect(hierarchy.unresolvedCrossSheetLabels).toEqual([]);
     const netlist = await service.netlist('out/main.kicad_sch');
-    expect(netlist.nets.find((net) => net.name === 'RST')?.endpoints).toHaveLength(2);
+    expect(netlist.nets.find((net) => net.name === 'RST')?.endpoints).toHaveLength(1);
+    expect(
+      netlist.nets.some(
+        (net) =>
+          net.name === 'RST' &&
+          net.endpoints.some((endpoint) => endpoint.reference === 'J1') &&
+          net.aliases.includes('RST'),
+      ),
+    ).toBe(true);
   });
 });
 

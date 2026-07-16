@@ -76,9 +76,9 @@ wire-to-label segments that are easy to parse and diff. Layout aesthetics can im
 connectivity must remain the authority.
 
 `preview-kicad` returns the sheet hierarchy, component/net/connection counts, placement plan, wiring
-plan, and structural findings before any file write. `write-kicad` uses the same preview internally,
-passes that placement/wiring contract into the KiCad writer, and refuses invalid intent or unsafe
-sheet structure before creating files.
+plan, hierarchy port plan, and structural findings before any file write. `write-kicad` uses the
+same preview internally, passes that placement/wiring/hierarchy contract into the KiCad writer, and
+refuses invalid intent or unsafe sheet structure before creating files.
 
 ## Layout and wiring preview
 
@@ -92,6 +92,8 @@ writer mutates files:
   local/global labels, power symbols, ground symbols, or intentionally empty no-connect nets.
 - `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for
   ERC-compatible output.
+- `hierarchyPlan.sheetPorts` lists deterministic parent/child sheet pins for nets that cross sheet
+  boundaries, including direction, side, and generated coordinates.
 - Preview findings include blocking placement overlap and required-net connectivity checks before
   schematic generation.
 
@@ -116,8 +118,10 @@ signal labels without changing netlist parsing.
   engineer, and worksheet template metadata in deterministic title-block comments.
 
 Hierarchical intent writes one `.kicad_sch` per sheet. Each parent sheet contains deterministic
-child-sheet declarations for its immediate children, so nested designs remain editable in KiCad and
-parse back through the schematic read model for generated netlist validation.
+child-sheet declarations for its immediate children. Nets that cross a parent/child boundary produce
+sheet pins on the parent symbol, short parent-side wire/label stubs, and matching child-side
+hierarchical labels. This is a structural hierarchy guarantee for CLI generation and validation; it
+does not yet claim full manual schematic aesthetics for dense professional sheets.
 
 Generated schematic validation writes visual QA evidence to `schematic-visual-qa.json` alongside the
 review SVG, BOM JSON, and manifest. The report records schematic object counts, drawing bounds,

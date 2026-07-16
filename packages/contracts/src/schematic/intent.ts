@@ -241,6 +241,21 @@ export const schematicWritePreviewSchema = z.object({
       }),
     ),
   }),
+  hierarchyPlan: z.object({
+    sheetPorts: z.array(
+      z.object({
+        sheetId: id,
+        parentSheetId: id,
+        netId: id,
+        name: z.string().min(1),
+        direction: z.enum(['input', 'output', 'bidirectional']),
+        side: z.enum(['left', 'right']),
+        xMm: z.number(),
+        yMm: z.number(),
+        reason: z.string().min(1),
+      }),
+    ),
+  }),
   findings: z.array(schematicIntentFindingSchema),
 });
 

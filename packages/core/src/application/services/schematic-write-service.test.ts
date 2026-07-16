@@ -289,12 +289,59 @@ describe('SchematicWriteService', () => {
         childSheetCount: 1,
       },
     ]);
+    expect(preview.hierarchyPlan.sheetPorts).toEqual([]);
     expect(writer.writes).toBe(0);
     expect(preview.findings).not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ code: 'SCH_DRAWING_SHEET_METADATA_INCOMPLETE' }),
       ]),
     );
+  });
+
+  it('previews deterministic sheet ports for nets crossing a parent-child boundary', async () => {
+    const boundaryIntent: SchematicIntent = {
+      ...intent,
+      components: [
+        ...intent.components,
+        {
+          id: 'component:j1',
+          reference: 'J1',
+          value: 'Root connector',
+          sheetId: 'sheet:root',
+          symbol: asset('symbol:connector'),
+          footprint: asset('footprint:connector'),
+          fields: {},
+          pins: [{ number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false }],
+          requirementIds: [],
+          evidenceIds: [],
+        },
+      ],
+      connections: [
+        {
+          ...intent.connections[0]!,
+          endpoints: [
+            ...intent.connections[0]!.endpoints,
+            { componentId: 'component:j1', pinNumber: '1' },
+          ],
+        },
+      ],
+    };
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(boundaryIntent),
+      new FakeWriter(),
+    ).previewKicad('intent.yaml');
+    expect(preview.hierarchyPlan.sheetPorts).toEqual([
+      expect.objectContaining({
+        sheetId: 'sheet:power',
+        parentSheetId: 'sheet:root',
+        netId: 'net:vin',
+        name: 'VIN',
+        direction: 'input',
+        side: 'left',
+        xMm: 30,
+        yMm: 125,
+      }),
+    ]);
   });
 
   it('warns when release title-block metadata is incomplete but keeps draft preview valid', async () => {
