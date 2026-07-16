@@ -20,6 +20,7 @@ pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 2
 pcb schematic intent validate intent.yaml
 pcb schematic preview-kicad intent.yaml
 pcb schematic write-kicad intent.yaml --out artifacts/design
+pcb schematic hierarchy artifacts/design/main.kicad_sch
 pcb schematic validate-generated intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
 pcb schematic pcb-readiness intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
 pcb schematic artifacts artifacts/review/validation-manifest.json
@@ -42,8 +43,9 @@ placeholder package assignments.
 6. Validate intent before writing schematic files.
 7. Preview KiCad generation to inspect hierarchy, counts, and structural findings without writes.
 8. Write deterministic KiCad schematic files.
-9. Validate generated schematics and review exported artifacts.
-10. Run `pcb schematic pcb-readiness` before any PCB layout generation.
+9. Inspect generated hierarchy and page order.
+10. Validate generated schematics and review exported artifacts.
+11. Run `pcb schematic pcb-readiness` before any PCB layout generation.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -56,6 +58,8 @@ duplicating schematic logic.
 - `pcb schematic intent validate` passes before any write.
 - `pcb schematic preview-kicad` is reviewed before generated KiCad files are written, including
   placement regions, orthogonal wiring style, labels, power/ground symbols, and no-connect markers.
+- `pcb schematic hierarchy` reports the root-first sheet tree, page order, cross-sheet labels, and
+  unresolved hierarchical labels before export.
 - `pcb schematic validate-generated` creates a validation manifest and review artifacts.
 - `pcb schematic pcb-readiness` passes before PCB handoff; missing or placeholder production
   footprints block the workflow, while MPN gaps are reported for BOM cleanup.
@@ -80,6 +84,7 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `validate_generated_schematic`
 - `read_generated_schematic_artifacts`
 - `inspect_schematic_pcb_readiness`
+- `report_schematic_hierarchy`
 
 Write-capable tools are confined to approved output roots. Validation tools return structured JSON
 with stable findings, fingerprints, and artifact paths.

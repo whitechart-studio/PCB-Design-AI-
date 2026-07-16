@@ -39,6 +39,7 @@ const readOnlyTools = [
   'inspect_schematic',
   'get_schematic_netlist',
   'summarize_schematic',
+  'report_schematic_hierarchy',
   'run_engineering_erc',
   'inspect_board_geometry',
   'analyze_board_mechanics',

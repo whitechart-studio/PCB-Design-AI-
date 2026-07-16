@@ -483,6 +483,15 @@ export function createProgram(
     .argument('<path>')
     .action(async (path: string) => printJson(await schematicService.summary(path)));
   schematic
+    .command('hierarchy')
+    .description('Report hierarchical sheet tree, page order, and cross-sheet labels')
+    .argument('<path>')
+    .action(async (path: string) => {
+      const report = await schematicService.hierarchy(path);
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
+    });
+  schematic
     .command('resolve')
     .description('Resolve user connection intent against the schematic knowledge base')
     .argument('<expression>')
