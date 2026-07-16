@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   type CheckReport,
+  type GeneratedSchematicBomRow,
+  type GeneratedSchematicPcbReadiness,
   generatedSchematicValidationManifestSchema,
   type GeneratedSchematicValidationManifest,
   type NormalizedNetlist,
@@ -36,22 +38,33 @@ export class GeneratedSchematicValidationService {
     const model = await this.schematicService.inspect(schematicPath);
     const netlist = await this.schematicService.netlist(schematicPath);
     const netlistFindings = compareIntentToNetlist(intent, netlist);
+    const { readiness, findings: readinessFindings } = buildPcbReadiness(intent, netlist);
     const ercReport = this.ercRunner
       ? await this.ercRunner.runErc(schematicPath, 'error')
       : undefined;
     const ercFindings = ercReport ? mapErcFindings(ercReport) : [];
-    const findings = [...intentFindings, ...netlistFindings, ...ercFindings].sort((left, right) =>
+    const findings = [
+      ...intentFindings,
+      ...netlistFindings,
+      ...ercFindings,
+      ...readinessFindings,
+    ].sort((left, right) =>
       `${left.code}:${left.location.objectType}:${left.location.objectId ?? ''}`.localeCompare(
         `${right.code}:${right.location.objectType}:${right.location.objectId ?? ''}`,
       ),
     );
     const manifestPath = join(artifactsDirectory, 'validation-manifest.json');
     const svgPath = join(artifactsDirectory, 'schematic-review.svg');
+    const bomPath = join(artifactsDirectory, 'schematic-bom.json');
     const validatedAt = this.clock().toISOString();
     const valid =
-      !findings.some((finding) => finding.severity === 'error') && (ercReport?.passed ?? true);
+      readiness.passed &&
+      !findings.some((finding) => finding.severity === 'error') &&
+      (ercReport?.passed ?? true);
     const svg = renderReviewSvg(intent, schematicPath, valid, findings);
+    const bomJson = `${JSON.stringify(readiness.bom, null, 2)}\n`;
     await this.writer.writeText(svgPath, svg);
+    await this.writer.writeText(bomPath, bomJson);
     const manifestWithoutArtifacts = {
       schemaVersion: '1.0' as const,
       intentId: intent.id,
@@ -78,10 +91,18 @@ export class GeneratedSchematicValidationService {
             : ('not-run' as const),
           findingCount: ercReport?.findings.length ?? 0,
         },
-        artifacts: { passed: true, paths: [svgPath] },
+        pcbReadiness: {
+          passed: readiness.passed,
+          findingCount: readiness.findingCount,
+        },
+        artifacts: { passed: true, paths: [svgPath, bomPath] },
       },
+      pcbReadiness: readiness,
       findings,
-      artifacts: [{ kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) }],
+      artifacts: [
+        { kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) },
+        { kind: 'bom-json' as const, path: bomPath, fingerprint: fingerprint(bomJson) },
+      ],
     };
     const manifestJson = `${JSON.stringify(manifestWithoutArtifacts, null, 2)}\n`;
     await this.writer.writeText(manifestPath, manifestJson);
@@ -97,6 +118,189 @@ export class GeneratedSchematicValidationService {
   async readManifest(path: string): Promise<GeneratedSchematicValidationManifest> {
     return generatedSchematicValidationManifestSchema.parse(await this.documents.load(path));
   }
+
+  async inspectPcbReadiness(
+    intentPath: string,
+    schematicPath: string,
+  ): Promise<GeneratedSchematicPcbReadiness> {
+    const intent = parseSchematicIntent(await this.documents.load(intentPath));
+    const netlist = await this.schematicService.netlist(schematicPath);
+    return buildPcbReadiness(intent, netlist).readiness;
+  }
+}
+
+function buildPcbReadiness(
+  intent: SchematicIntent,
+  netlist: NormalizedNetlist,
+): { readiness: GeneratedSchematicPcbReadiness; findings: SchematicIntentFinding[] } {
+  const findings: SchematicIntentFinding[] = [];
+  const bomRows = buildBomRows(intent);
+  let productionComponentCount = 0;
+  let assignedCount = 0;
+  let missingCount = 0;
+  let placeholderCount = 0;
+  for (const component of intent.components) {
+    const state = componentBomState(component.fields);
+    if (state.dnp || state.excludedFromBom) continue;
+    productionComponentCount += 1;
+    const footprintAssetId = component.footprint.assetId?.trim();
+    if (!footprintAssetId) {
+      missingCount += 1;
+      add(
+        findings,
+        'SCH_PCB_FOOTPRINT_MISSING',
+        'error',
+        'component',
+        component.id,
+        `${component.reference} is missing a footprint assignment for PCB handoff.`,
+        'Assign a governed KiCad footprint asset before PCB generation.',
+      );
+      continue;
+    }
+    if (isPlaceholder(footprintAssetId)) {
+      placeholderCount += 1;
+      add(
+        findings,
+        'SCH_PCB_FOOTPRINT_PLACEHOLDER',
+        'error',
+        'component',
+        component.id,
+        `${component.reference} uses placeholder footprint ${footprintAssetId}.`,
+        'Replace the placeholder with an approved package-specific footprint.',
+      );
+      continue;
+    }
+    assignedCount += 1;
+  }
+  for (const row of bomRows) {
+    if (!row.dnp && !row.excludedFromBom && !row.manufacturerPartNumber)
+      add(
+        findings,
+        'SCH_PCB_MPN_MISSING',
+        'warning',
+        'component',
+        firstComponentId(row),
+        `BOM row ${row.references.join(', ')} has no manufacturer part number.`,
+        'Add an MPN/manufacturer part number field or mark the row DNP/excluded if it is not purchased.',
+      );
+  }
+  const endpointCount = netlist.nets.reduce((count, net) => count + net.endpoints.length, 0);
+  const readiness = {
+    schemaVersion: '1.0' as const,
+    intentId: intent.id,
+    passed: !findings.some((finding) => finding.severity === 'error'),
+    findingCount: findings.length,
+    findings,
+    bom: {
+      rowCount: bomRows.length,
+      productionQuantity: bomRows
+        .filter((row) => !row.dnp && !row.excludedFromBom)
+        .reduce((count, row) => count + row.quantity, 0),
+      dnpQuantity: bomRows.filter((row) => row.dnp).reduce((count, row) => count + row.quantity, 0),
+      excludedQuantity: bomRows
+        .filter((row) => row.excludedFromBom)
+        .reduce((count, row) => count + row.quantity, 0),
+      rows: bomRows,
+    },
+    footprintCoverage: {
+      productionComponentCount,
+      assignedCount,
+      missingCount,
+      placeholderCount,
+    },
+    netlistSummary: {
+      netCount: netlist.nets.length,
+      endpointCount,
+      unconnectedPinCount: netlist.unconnectedPins.length,
+      diagnosticCount: netlist.diagnostics.length,
+    },
+  };
+  return { readiness, findings };
+}
+
+function buildBomRows(intent: SchematicIntent): GeneratedSchematicBomRow[] {
+  const rows = new Map<string, GeneratedSchematicBomRow>();
+  for (const component of [...intent.components].sort((left, right) =>
+    left.reference.localeCompare(right.reference),
+  )) {
+    const state = componentBomState(component.fields);
+    const manufacturerPartNumber = readField(component.fields, [
+      'manufacturerPartNumber',
+      'manufacturer_part_number',
+      'mfrPartNumber',
+      'mpn',
+      'MPN',
+      'Manufacturer Part Number',
+    ]);
+    const row = {
+      value: component.value,
+      symbolAssetId: component.symbol.assetId,
+      footprintAssetId: component.footprint.assetId,
+      manufacturerPartNumber,
+      dnp: state.dnp,
+      excludedFromBom: state.excludedFromBom,
+    };
+    const key = stableJson(row);
+    const existing = rows.get(key);
+    if (existing) {
+      existing.references.push(component.reference);
+      existing.componentIds.push(component.id);
+      existing.quantity += 1;
+      continue;
+    }
+    rows.set(key, {
+      references: [component.reference],
+      componentIds: [component.id],
+      quantity: 1,
+      ...row,
+    });
+  }
+  return [...rows.values()].sort((left, right) =>
+    firstReference(left).localeCompare(firstReference(right)),
+  );
+}
+
+function firstComponentId(row: GeneratedSchematicBomRow): string {
+  return row.componentIds[0] ?? 'component:unknown';
+}
+
+function firstReference(row: GeneratedSchematicBomRow): string {
+  return row.references[0] ?? '';
+}
+
+function componentBomState(fields: Record<string, string>): {
+  dnp: boolean;
+  excludedFromBom: boolean;
+} {
+  const dnp = readBooleanField(fields, ['dnp', 'DNP', 'doNotPopulate', 'Do Not Populate']);
+  const excludedFromBom = readBooleanField(fields, [
+    'excludeFromBom',
+    'excludedFromBom',
+    'Exclude From BOM',
+    'BOM Exclude',
+  ]);
+  return { dnp, excludedFromBom };
+}
+
+function readField(fields: Record<string, string>, names: string[]): string | undefined {
+  const entries = Object.entries(fields);
+  for (const name of names) {
+    const match = entries.find(([key]) => key.toLowerCase() === name.toLowerCase());
+    const value = match?.[1]?.trim();
+    if (value) return value;
+  }
+  return undefined;
+}
+
+function readBooleanField(fields: Record<string, string>, names: string[]): boolean {
+  const value = readField(fields, names);
+  return value
+    ? ['1', 'true', 'yes', 'y', 'dnp', 'exclude', 'excluded'].includes(value.toLowerCase())
+    : false;
+}
+
+function isPlaceholder(value: string): boolean {
+  return /(^|[:/_-])(placeholder|tbd|todo|example|mock|template)([:/_-]|$)/i.test(value);
 }
 
 function compareIntentToNetlist(

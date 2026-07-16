@@ -10,9 +10,48 @@ const id = z
 const fingerprint = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 
 export const generatedSchematicArtifactSchema = z.object({
-  kind: z.enum(['manifest', 'svg', 'json']),
+  kind: z.enum(['manifest', 'svg', 'json', 'bom-json']),
   path: z.string().min(1),
   fingerprint,
+});
+
+export const generatedSchematicBomRowSchema = z.object({
+  references: z.array(z.string().min(1)).min(1),
+  componentIds: z.array(id).min(1),
+  quantity: z.number().int().positive(),
+  value: z.string(),
+  symbolAssetId: z.string().min(1).optional(),
+  footprintAssetId: z.string().min(1).optional(),
+  manufacturerPartNumber: z.string().min(1).optional(),
+  dnp: z.boolean(),
+  excludedFromBom: z.boolean(),
+});
+
+export const generatedSchematicPcbReadinessSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  passed: z.boolean(),
+  findingCount: z.number().int().nonnegative(),
+  findings: z.array(schematicIntentFindingSchema),
+  bom: z.object({
+    rowCount: z.number().int().nonnegative(),
+    productionQuantity: z.number().int().nonnegative(),
+    dnpQuantity: z.number().int().nonnegative(),
+    excludedQuantity: z.number().int().nonnegative(),
+    rows: z.array(generatedSchematicBomRowSchema),
+  }),
+  footprintCoverage: z.object({
+    productionComponentCount: z.number().int().nonnegative(),
+    assignedCount: z.number().int().nonnegative(),
+    missingCount: z.number().int().nonnegative(),
+    placeholderCount: z.number().int().nonnegative(),
+  }),
+  netlistSummary: z.object({
+    netCount: z.number().int().nonnegative(),
+    endpointCount: z.number().int().nonnegative(),
+    unconnectedPinCount: z.number().int().nonnegative(),
+    diagnosticCount: z.number().int().nonnegative(),
+  }),
 });
 
 export const generatedSchematicValidationManifestSchema = z.object({
@@ -31,13 +70,17 @@ export const generatedSchematicValidationManifestSchema = z.object({
       status: z.enum(['not-run', 'passed', 'failed']),
       findingCount: z.number().int().nonnegative(),
     }),
+    pcbReadiness: z.object({ passed: z.boolean(), findingCount: z.number().int().nonnegative() }),
     artifacts: z.object({ passed: z.boolean(), paths: z.array(z.string()) }),
   }),
+  pcbReadiness: generatedSchematicPcbReadinessSchema,
   findings: z.array(schematicIntentFindingSchema),
   artifacts: z.array(generatedSchematicArtifactSchema),
 });
 
 export type GeneratedSchematicArtifact = z.infer<typeof generatedSchematicArtifactSchema>;
+export type GeneratedSchematicBomRow = z.infer<typeof generatedSchematicBomRowSchema>;
+export type GeneratedSchematicPcbReadiness = z.infer<typeof generatedSchematicPcbReadinessSchema>;
 export type GeneratedSchematicValidationManifest = z.infer<
   typeof generatedSchematicValidationManifestSchema
 >;
