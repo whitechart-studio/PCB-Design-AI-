@@ -30,10 +30,10 @@ pcb schematic artifacts artifacts/review/validation-manifest.json
 
 All commands return JSON. Mutating commands write only through the workspace boundary and approved
 write roots. `validate-generated` runs the generated schematic through intent validation, normalized
-netlist comparison, KiCad ERC, review artifact creation, PCB-readiness checks, and an approval
-manifest. `pcb-readiness` prints the BOM, footprint coverage, and netlist summary portion of the
-same gate so agents can block PCB layout when production parts are missing footprints or still use
-placeholder package assignments.
+netlist comparison, KiCad ERC, visual QA, review artifact creation, PCB-readiness checks, and an
+approval manifest. `pcb-readiness` prints the BOM, footprint coverage, and netlist summary portion
+of the same gate so agents can block PCB layout when production parts are missing footprints or
+still use placeholder package assignments.
 
 ## Agent Flow
 
@@ -70,7 +70,9 @@ duplicating schematic logic.
   power/ground domains, and no-connect markers match the agent-facing contract.
 - `pcb schematic hierarchy` reports the root-first sheet tree, page order, cross-sheet labels, and
   unresolved hierarchical labels before export.
-- `pcb schematic validate-generated` creates a validation manifest and review artifacts.
+- `pcb schematic validate-generated` creates a validation manifest, review SVG, BOM JSON, and
+  visual QA JSON with blank-output detection, object counts, sheet bounds, overlap count, and
+  unreadable-text count.
 - `pcb schematic pcb-readiness` passes before PCB handoff; missing or placeholder production
   footprints block the workflow, while MPN gaps are reported for BOM cleanup.
 - Bundle locks and source fingerprints are retained with the project.

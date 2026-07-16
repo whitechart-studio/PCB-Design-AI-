@@ -118,3 +118,8 @@ signal labels without changing netlist parsing.
 Hierarchical intent writes one `.kicad_sch` per sheet. Each parent sheet contains deterministic
 child-sheet declarations for its immediate children, so nested designs remain editable in KiCad and
 parse back through the schematic read model for generated netlist validation.
+
+Generated schematic validation writes visual QA evidence to `schematic-visual-qa.json` alongside the
+review SVG, BOM JSON, and manifest. The report records schematic object counts, drawing bounds,
+blank-output detection, overlap count, unreadable-text count, and findings. Blank visual models fail
+the generated-schematic gate before PCB handoff.

@@ -565,7 +565,9 @@ export function createProgram(
     );
   schematic
     .command('validate-generated')
-    .description('Validate generated KiCad schematic files against SchematicIntent')
+    .description(
+      'Validate generated KiCad schematic files against SchematicIntent, netlist, ERC, PCB readiness, and visual QA',
+    )
     .argument('<intent>')
     .argument('<schematic>')
     .requiredOption('--artifacts <dir>', 'workspace artifact directory')
@@ -595,7 +597,9 @@ export function createProgram(
     });
   schematic
     .command('artifacts')
-    .description('Read a generated schematic validation manifest')
+    .description(
+      'Read a generated schematic validation manifest with review and visual QA artifacts',
+    )
     .argument('<manifest>')
     .action(async (manifest: string) =>
       printJson(await generatedSchematicValidationService.readManifest(manifest)),

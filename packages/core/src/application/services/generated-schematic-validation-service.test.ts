@@ -105,6 +105,7 @@ describe('GeneratedSchematicValidationService', () => {
       netlist: { passed: true, findingCount: 0 },
       erc: { status: 'passed', findingCount: 0 },
       pcbReadiness: { passed: true, findingCount: 0 },
+      visualQa: { passed: true, findingCount: 0 },
     });
     expect(report.pcbReadiness).toMatchObject({
       passed: true,
@@ -117,19 +118,30 @@ describe('GeneratedSchematicValidationService', () => {
       },
       netlistSummary: { netCount: 1, endpointCount: 2 },
     });
+    expect(report.visualQa).toMatchObject({
+      passed: true,
+      blank: false,
+      objectCounts: { sheets: 1, symbols: 2, wires: 1, labels: 1, junctions: 0 },
+      sheetBounds: { minXmm: 0, minYmm: 0, maxXmm: 30, maxYmm: 10, widthMm: 30, heightMm: 10 },
+      overlapCount: 0,
+      unreadableTextCount: 0,
+    });
     expect(report.artifacts.map((artifact) => artifact.kind).sort()).toEqual([
       'bom-json',
+      'json',
       'manifest',
       'svg',
     ]);
     expect(writer.files.get('artifacts/review/schematic-review.svg')).toContain('Status: PASSED');
     expect(writer.files.get('artifacts/review/schematic-bom.json')).toContain('"references"');
+    expect(writer.files.get('artifacts/review/schematic-visual-qa.json')).toContain('"blank"');
     expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
       '"schematicFingerprint"',
     );
     expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
       '"pcbReadiness"',
     );
+    expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain('"visualQa"');
   });
 
   it('fails when generated netlist endpoints differ from intent', async () => {
@@ -198,6 +210,32 @@ describe('GeneratedSchematicValidationService', () => {
     );
   });
 
+  it('fails visual QA when generated schematic output is blank', async () => {
+    const writer = new MemoryWriter();
+    const report = await createService(blankModel(), writer, passedErc()).validate(
+      'intent.yaml',
+      'main.kicad_sch',
+      'artifacts/review',
+    );
+
+    expect(report.valid).toBe(false);
+    expect(report.checks.visualQa).toMatchObject({ passed: false, findingCount: 1 });
+    expect(report.visualQa).toMatchObject({
+      passed: false,
+      blank: true,
+      objectCounts: { sheets: 1, symbols: 0, wires: 0, labels: 0, junctions: 0 },
+      sheetBounds: { minXmm: 0, minYmm: 0, maxXmm: 0, maxYmm: 0, widthMm: 0, heightMm: 0 },
+    });
+    expect(report.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'SCH_VISUAL_QA_BLANK', severity: 'error' }),
+      ]),
+    );
+    expect(writer.files.get('artifacts/review/schematic-visual-qa.json')).toContain(
+      'SCH_VISUAL_QA_BLANK',
+    );
+  });
+
   it('returns a read-only PCB readiness report without writing artifacts', async () => {
     const writer = new MemoryWriter();
     const report = await createService(matchingModel(), writer, passedErc()).inspectPcbReadiness(
@@ -232,6 +270,16 @@ function matchingModel(): SchematicReadModel {
 
 function mismatchedModel(): SchematicReadModel {
   return schematicModel(point(30, 20));
+}
+
+function blankModel(): SchematicReadModel {
+  return {
+    ...matchingModel(),
+    symbols: [],
+    wires: [],
+    labels: [],
+    junctions: [],
+  };
 }
 
 function schematicModel(r1Pin: ReturnType<typeof point>): SchematicReadModel {
