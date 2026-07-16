@@ -64,10 +64,11 @@ duplicating schematic logic.
 - `pcb schematic resolve-symbols` resolves each component to one catalog symbol; missing or
   ambiguous symbols block generation when the catalog is populated.
 - `pcb schematic preview-kicad` is reviewed before generated KiCad files are written, including
-  symbol-resolution findings, placement regions, orthogonal wiring style, labels, power/ground
-  symbols, and no-connect markers.
+  symbol-resolution findings, placement regions, orthogonal wiring style, hierarchical sheet
+  ports, labels, power/ground symbols, and no-connect markers.
 - `pcb schematic write-kicad` consumes the reviewed preview plan so generated symbols, labels,
-  power/ground domains, and no-connect markers match the agent-facing contract.
+  hierarchical sheet pins, power/ground domains, and no-connect markers match the agent-facing
+  contract.
 - `pcb schematic hierarchy` reports the root-first sheet tree, page order, cross-sheet labels, and
   unresolved hierarchical labels before export.
 - `pcb schematic validate-generated` creates a validation manifest, review SVG, BOM JSON, and

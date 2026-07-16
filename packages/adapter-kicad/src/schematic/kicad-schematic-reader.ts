@@ -184,6 +184,20 @@ export class KicadSchematicReader implements SchematicReaderPort {
         };
       }),
     );
+    const sheetPinLabels = children(root, 'sheet').flatMap((sheetNode, sheetIndex) =>
+      children(sheetNode, 'pin').map((pinNode, pinIndex) => {
+        const id =
+          atom(child(pinNode, 'uuid')?.items[1]) ??
+          stableId(path, `sheet:${sheetIndex}:pin:${pinIndex}`);
+        return {
+          id,
+          name: atom(pinNode.items[1]) ?? `unnamed-sheet-pin-${pinIndex}`,
+          kind: 'hierarchical' as const,
+          position: point(child(pinNode, 'at')) ?? { x: 0, y: 0, unit: 'mm' as const },
+          source: source(id),
+        };
+      }),
+    );
     const sheets = children(root, 'sheet').map((node, index) => {
       const id = atom(child(node, 'uuid')?.items[1]) ?? stableId(path, `sheet:${index}`);
       const properties = children(node, 'property');
@@ -213,7 +227,7 @@ export class KicadSchematicReader implements SchematicReaderPort {
       ],
       symbols,
       wires,
-      labels,
+      labels: [...labels, ...sheetPinLabels],
       junctions,
       diagnostics,
     });

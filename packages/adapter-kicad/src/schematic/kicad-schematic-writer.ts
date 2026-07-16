@@ -6,6 +6,7 @@ import type { AssetWriterPort, SchematicWriterPort } from '@pcb/core';
 type Point = { x: number; y: number };
 type PinPlacement = { number: string; name: string; electricalType: string; relative: Point };
 type NetRoute = SchematicWritePreview['wiringPlan']['netRoutes'][number];
+type SheetPort = SchematicWritePreview['hierarchyPlan']['sheetPorts'][number];
 
 export class KicadSchematicWriter implements SchematicWriterPort {
   constructor(private readonly writer: AssetWriterPort) {}
@@ -42,15 +43,29 @@ function renderSheet(
     .filter((component) => component.sheetId === sheetId)
     .sort((left, right) => left.id.localeCompare(right.id));
   const placements = componentPlacements(components, sheetId, preview);
+  const sheetPorts = hierarchyPorts(intent, preview);
   const librarySymbols = renderLibrarySymbols(components);
   const symbols = components.map((component) =>
     renderComponent(component, placements.get(component.id)!),
   );
-  const wiresLabelsAndNoConnects = renderConnections(intent, sheetId, placements, preview);
+  const wiresLabelsAndNoConnects = renderConnections(
+    intent,
+    sheetId,
+    placements,
+    preview,
+    sheetPorts,
+  );
+  const sheetPortConnections = renderSheetPortConnections(intent, sheetId, sheetPorts, preview);
   const childSheets = intent.sheets
     .filter((candidate) => candidate.parentId === sheetId)
     .sort((left, right) => left.id.localeCompare(right.id))
-    .map((child, index) => renderChildSheet(child, index));
+    .map((child, index) =>
+      renderChildSheet(
+        child,
+        index,
+        sheetPorts.filter((port) => port.sheetId === child.id),
+      ),
+    );
   return `${[
     '(kicad_sch',
     '  (version 20250114)',
@@ -62,6 +77,7 @@ function renderSheet(
     librarySymbols,
     ...symbols,
     ...wiresLabelsAndNoConnects,
+    ...sheetPortConnections,
     ...childSheets,
     '  (sheet_instances',
     '    (path "/"',
@@ -228,6 +244,7 @@ function renderConnections(
   sheetId: string,
   placements: Map<string, Point>,
   preview?: SchematicWritePreview,
+  sheetPorts: SheetPort[] = [],
 ): string[] {
   const components = new Map(intent.components.map((component) => [component.id, component]));
   const nets = new Map(intent.nets.map((net) => [net.id, net]));
@@ -257,20 +274,32 @@ function renderConnections(
         const name = net?.name ?? connection.netId;
         const route =
           routes.get(connection.netId) ?? fallbackRoute(net, connection.endpoints.length);
+        const boundaryPort = sheetPorts.find(
+          (port) => port.sheetId === sheetId && port.netId === connection.netId,
+        );
         return [
           renderWire(
             pinPosition,
             labelPosition,
             stableUuid(`${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:wire`),
           ),
-          renderRouteLabel(
-            name,
-            route,
-            labelPosition,
-            stableUuid(
-              `${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:label:${endpointIndex}`,
-            ),
-          ),
+          boundaryPort
+            ? renderHierarchicalLabel(
+                name,
+                boundaryPort.direction,
+                labelPosition,
+                stableUuid(
+                  `${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:hierarchical-label:${endpointIndex}`,
+                ),
+              )
+            : renderRouteLabel(
+                name,
+                route,
+                labelPosition,
+                stableUuid(
+                  `${connection.id}:${endpoint.componentId}:${endpoint.pinNumber}:label:${endpointIndex}`,
+                ),
+              ),
         ];
       }),
     );
@@ -292,6 +321,37 @@ function renderConnections(
         }),
     );
   return [...connections, ...noConnects];
+}
+
+function renderSheetPortConnections(
+  intent: SchematicIntent,
+  sheetId: string,
+  sheetPorts: SheetPort[],
+  preview?: SchematicWritePreview,
+): string[] {
+  const nets = new Map(intent.nets.map((net) => [net.id, net]));
+  const routes = new Map(preview?.wiringPlan.netRoutes.map((route) => [route.netId, route]));
+  return sheetPorts
+    .filter((port) => port.parentSheetId === sheetId)
+    .flatMap((port) => {
+      const pinPosition = { x: port.xMm, y: port.yMm };
+      const labelPosition = { x: port.xMm - 8, y: port.yMm };
+      const net = nets.get(port.netId);
+      const route = routes.get(port.netId) ?? fallbackRoute(net, 2);
+      return [
+        renderWire(
+          pinPosition,
+          labelPosition,
+          stableUuid(`${port.sheetId}:${port.netId}:port-wire`),
+        ),
+        renderRouteLabel(
+          port.name,
+          route,
+          labelPosition,
+          stableUuid(`${port.sheetId}:${port.netId}:port-label`),
+        ),
+      ];
+    });
 }
 
 function renderWire(from: Point, to: Point, uuid: string): string {
@@ -343,6 +403,22 @@ function renderGlobalLabel(name: string, at: Point, uuid: string): string {
   ].join('\n');
 }
 
+function renderHierarchicalLabel(
+  name: string,
+  direction: SheetPort['direction'],
+  at: Point,
+  uuid: string,
+): string {
+  return [
+    `  (hierarchical_label "${quote(name)}"`,
+    `    (shape ${pinShape(direction)})`,
+    `    (at ${at.x} ${at.y} 0)`,
+    '    (effects (font (size 1.27 1.27)) (justify left))',
+    `    (uuid "${uuid}")`,
+    '  )',
+  ].join('\n');
+}
+
 function fallbackRoute(
   net: SchematicIntent['nets'][number] | undefined,
   endpointCount: number,
@@ -369,17 +445,131 @@ function fallbackRoute(
   };
 }
 
-function renderChildSheet(sheet: SchematicIntent['sheets'][number], index: number): string {
+function renderChildSheet(
+  sheet: SchematicIntent['sheets'][number],
+  index: number,
+  ports: SheetPort[],
+): string {
   const x = 30 + (index % 3) * 45;
   const y = 120 + Math.floor(index / 3) * 30;
+  const height = Math.max(18, 10 + ports.length * 5);
   return [
     '  (sheet',
     `    (at ${x} ${y})`,
-    '    (size 32 18)',
+    `    (size 40 ${height})`,
     `    (uuid "${stableUuid(sheet.id)}")`,
     `    (property "Sheetname" "${quote(sheet.name)}")`,
-    `    (property "Sheetfile" "${quote(sheet.file)}"))`,
+    `    (property "Sheetfile" "${quote(sheet.file)}")`,
+    ...ports.map((port, portIndex) =>
+      renderSheetPin(
+        port,
+        {
+          x,
+          y: Number((y + 5 + portIndex * 5).toFixed(2)),
+        },
+        stableUuid(`${sheet.id}:${port.netId}:sheet-pin`),
+      ),
+    ),
+    '  )',
   ].join('\n');
+}
+
+function renderSheetPin(port: SheetPort, at: Point, uuid: string): string {
+  return [
+    `    (pin "${quote(port.name)}" ${pinShape(port.direction)}`,
+    `      (at ${at.x} ${at.y} 180)`,
+    '      (effects (font (size 1.27 1.27)))',
+    `      (uuid "${uuid}")`,
+    '    )',
+  ].join('\n');
+}
+
+function hierarchyPorts(intent: SchematicIntent, preview?: SchematicWritePreview): SheetPort[] {
+  if (preview) return preview.hierarchyPlan.sheetPorts;
+  const componentSheetIds = new Map(
+    intent.components.map((component) => [component.id, component.sheetId]),
+  );
+  return intent.sheets
+    .filter((sheet) => sheet.parentId)
+    .flatMap((sheet): SheetPort[] => {
+      const descendantSheetIds = descendantSheetIdsFor(intent, sheet.id);
+      const siblings = intent.sheets
+        .filter((candidate) => candidate.parentId === sheet.parentId)
+        .sort((left, right) => left.id.localeCompare(right.id));
+      const index = siblings.findIndex((candidate) => candidate.id === sheet.id);
+      const x = 30 + (index % 3) * 45;
+      const y = 120 + Math.floor(index / 3) * 30;
+      return intent.nets
+        .flatMap((net) => {
+          const endpointSheetIds = intent.connections
+            .filter((connection) => connection.netId === net.id)
+            .flatMap((connection) =>
+              connection.endpoints.flatMap((endpoint) => {
+                const sheetId = componentSheetIds.get(endpoint.componentId);
+                return sheetId ? [sheetId] : [];
+              }),
+            );
+          const hasInsideEndpoint = endpointSheetIds.some((sheetId) =>
+            descendantSheetIds.has(sheetId),
+          );
+          const hasOutsideEndpoint = endpointSheetIds.some(
+            (sheetId) => !descendantSheetIds.has(sheetId),
+          );
+          if (!hasInsideEndpoint || !hasOutsideEndpoint) return [];
+          return [
+            {
+              sheetId: sheet.id,
+              parentSheetId: sheet.parentId!,
+              netId: net.id,
+              name: net.name,
+              direction: sheetPortDirection(net.domain),
+              side: 'left' as const,
+              xMm: x,
+              yMm: y,
+              reason: `Net ${net.name} crosses the ${sheet.name} sheet boundary.`,
+            },
+          ];
+        })
+        .sort(
+          (left, right) =>
+            left.name.localeCompare(right.name) || left.netId.localeCompare(right.netId),
+        )
+        .map((port, portIndex) => ({
+          ...port,
+          yMm: Number((y + 5 + portIndex * 5).toFixed(2)),
+        }));
+    })
+    .sort(
+      (left, right) =>
+        left.parentSheetId.localeCompare(right.parentSheetId) ||
+        left.sheetId.localeCompare(right.sheetId) ||
+        left.name.localeCompare(right.name) ||
+        left.netId.localeCompare(right.netId),
+    );
+}
+
+function descendantSheetIdsFor(intent: SchematicIntent, sheetId: string): Set<string> {
+  const result = new Set<string>([sheetId]);
+  const visit = (parentId: string): void => {
+    for (const child of intent.sheets.filter((sheet) => sheet.parentId === parentId)) {
+      result.add(child.id);
+      visit(child.id);
+    }
+  };
+  visit(sheetId);
+  return result;
+}
+
+function sheetPortDirection(
+  domain: SchematicIntent['nets'][number]['domain'],
+): SheetPort['direction'] {
+  if (domain === 'power' || domain === 'clock' || domain === 'reset' || domain === 'interface')
+    return 'input';
+  return 'bidirectional';
+}
+
+function pinShape(direction: SheetPort['direction']): string {
+  return direction === 'bidirectional' ? 'bidirectional' : direction;
 }
 
 function pinPlacements(component: SchematicIntent['components'][number]): PinPlacement[] {

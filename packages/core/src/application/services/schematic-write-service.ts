@@ -57,6 +57,7 @@ export function buildWritePreview(
 ): SchematicWritePreview {
   const placementPlan = buildPlacementPlan(intent);
   const wiringPlan = buildWiringPlan(intent);
+  const hierarchyPlan = buildHierarchyPlan(intent);
   const drawingSheet = resolveDrawingSheet(intent);
   const symbolResolutionFindings = symbolCatalog
     ? symbolResolutionFindingsForPreview(resolveIntentSymbols(intent, symbolCatalog))
@@ -93,6 +94,7 @@ export function buildWritePreview(
     connectionCount: intent.connections.length,
     placementPlan,
     wiringPlan,
+    hierarchyPlan,
     findings,
   });
 }
@@ -101,6 +103,8 @@ type PlacementPlan = SchematicWritePreview['placementPlan'];
 type ComponentPlacement = PlacementPlan['componentPlacements'][number];
 type WiringPlan = SchematicWritePreview['wiringPlan'];
 type NetRoute = WiringPlan['netRoutes'][number];
+type HierarchyPlan = SchematicWritePreview['hierarchyPlan'];
+type SheetPort = HierarchyPlan['sheetPorts'][number];
 type ResolvedDrawingSheet = SchematicWritePreview['drawingSheet'];
 
 const gridMm = 2.54;
@@ -196,6 +200,95 @@ function buildWiringPlan(intent: SchematicIntent): WiringPlan {
         left.pinNumber.localeCompare(right.pinNumber),
     );
   return { gridMm, netRoutes, noConnects };
+}
+
+function buildHierarchyPlan(intent: SchematicIntent): HierarchyPlan {
+  const componentSheetIds = new Map(
+    intent.components.map((component) => [component.id, component.sheetId]),
+  );
+  const rawPorts = new Map<string, Omit<SheetPort, 'side' | 'xMm' | 'yMm'>[]>();
+  for (const sheet of intent.sheets.filter((candidate) => candidate.parentId)) {
+    const descendantSheetIds = descendantSheetIdsFor(intent, sheet.id);
+    const ports = intent.nets.flatMap((net) => {
+      const endpointSheetIds = intent.connections
+        .filter((connection) => connection.netId === net.id)
+        .flatMap((connection) =>
+          connection.endpoints.flatMap((endpoint) => {
+            const sheetId = componentSheetIds.get(endpoint.componentId);
+            return sheetId ? [sheetId] : [];
+          }),
+        );
+      const hasInsideEndpoint = endpointSheetIds.some((sheetId) => descendantSheetIds.has(sheetId));
+      const hasOutsideEndpoint = endpointSheetIds.some(
+        (sheetId) => !descendantSheetIds.has(sheetId),
+      );
+      if (!hasInsideEndpoint || !hasOutsideEndpoint) return [];
+      return [
+        {
+          sheetId: sheet.id,
+          parentSheetId: sheet.parentId!,
+          netId: net.id,
+          name: net.name,
+          direction: sheetPortDirection(net.domain),
+          reason: `Net ${net.name} crosses the ${sheet.name} sheet boundary.`,
+        },
+      ];
+    });
+    rawPorts.set(
+      sheet.id,
+      ports.sort(
+        (left, right) =>
+          left.name.localeCompare(right.name) || left.netId.localeCompare(right.netId),
+      ),
+    );
+  }
+
+  const sheetPorts = [...rawPorts]
+    .flatMap(([sheetId, ports]) => {
+      const sheet = intent.sheets.find((candidate) => candidate.id === sheetId)!;
+      const siblings = intent.sheets
+        .filter((candidate) => candidate.parentId === sheet.parentId)
+        .sort((left, right) => left.id.localeCompare(right.id));
+      const box = childSheetBox(siblings.findIndex((candidate) => candidate.id === sheet.id));
+      return ports.map((port, index): SheetPort => ({
+        ...port,
+        side: 'left',
+        xMm: box.x,
+        yMm: Number((box.y + 5 + index * 5).toFixed(2)),
+      }));
+    })
+    .sort(
+      (left, right) =>
+        left.parentSheetId.localeCompare(right.parentSheetId) ||
+        left.sheetId.localeCompare(right.sheetId) ||
+        left.name.localeCompare(right.name) ||
+        left.netId.localeCompare(right.netId),
+    );
+  return { sheetPorts };
+}
+
+function descendantSheetIdsFor(intent: SchematicIntent, sheetId: string): Set<string> {
+  const result = new Set<string>([sheetId]);
+  const visit = (parentId: string): void => {
+    for (const child of intent.sheets.filter((sheet) => sheet.parentId === parentId)) {
+      result.add(child.id);
+      visit(child.id);
+    }
+  };
+  visit(sheetId);
+  return result;
+}
+
+function childSheetBox(index: number): { x: number; y: number } {
+  return { x: 30 + (index % 3) * 45, y: 120 + Math.floor(index / 3) * 30 };
+}
+
+function sheetPortDirection(
+  domain: SchematicIntent['nets'][number]['domain'],
+): SheetPort['direction'] {
+  if (domain === 'power' || domain === 'clock' || domain === 'reset' || domain === 'interface')
+    return 'input';
+  return 'bidirectional';
 }
 
 function resolveDrawingSheet(intent: SchematicIntent): ResolvedDrawingSheet {
