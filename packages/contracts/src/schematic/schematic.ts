@@ -107,6 +107,62 @@ export const schematicSummarySchema = z.object({
   diagnostics: z.array(diagnosticSchema),
 });
 
+export const schematicHierarchyFindingSchema = z.object({
+  code: z.string().min(1),
+  severity: z.enum(['info', 'warning', 'error']),
+  sheetId: z.string().min(1).optional(),
+  path: z.string().min(1).optional(),
+  message: z.string().min(1),
+  remediation: z.string().min(1),
+});
+
+export const schematicHierarchyReportSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  sourcePath: z.string().min(1),
+  sourceHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  valid: z.boolean(),
+  rootSheetId: z.string().min(1),
+  pageCount: z.number().int().nonnegative(),
+  pageOrder: z.array(z.string().min(1)),
+  sheets: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      file: z.string().min(1),
+      parentId: z.string().min(1).optional(),
+      depth: z.number().int().nonnegative(),
+      page: z.number().int().positive(),
+      childSheetIds: z.array(z.string().min(1)),
+      componentCount: z.number().int().nonnegative(),
+      labelCount: z.number().int().nonnegative(),
+      globalLabelCount: z.number().int().nonnegative(),
+      hierarchicalLabelCount: z.number().int().nonnegative(),
+    }),
+  ),
+  crossSheetNets: z.array(
+    z.object({
+      name: z.string().min(1),
+      kind: z.enum(['global', 'hierarchical', 'mixed']),
+      sheetIds: z.array(z.string().min(1)).min(2),
+      sheetFiles: z.array(z.string().min(1)).min(2),
+      labelCount: z.number().int().positive(),
+      connectedByNetlist: z.boolean(),
+    }),
+  ),
+  unresolvedCrossSheetLabels: z.array(
+    z.object({
+      name: z.string().min(1),
+      kind: z.enum(['hierarchical']),
+      sheetId: z.string().min(1),
+      sheetFile: z.string().min(1),
+      labelCount: z.number().int().positive(),
+    }),
+  ),
+  findings: z.array(schematicHierarchyFindingSchema),
+});
+
 export type SchematicReadModel = z.infer<typeof schematicReadModelSchema>;
 export type NormalizedNetlist = z.infer<typeof normalizedNetlistSchema>;
 export type SchematicSummary = z.infer<typeof schematicSummarySchema>;
+export type SchematicHierarchyFinding = z.infer<typeof schematicHierarchyFindingSchema>;
+export type SchematicHierarchyReport = z.infer<typeof schematicHierarchyReportSchema>;

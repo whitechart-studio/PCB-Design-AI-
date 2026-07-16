@@ -604,6 +604,16 @@ export function registerPcbTools(
     async ({ path }) => result(await schematicService.summary(path)),
   );
   server.registerTool(
+    'report_schematic_hierarchy',
+    {
+      title: 'Report schematic hierarchy',
+      description:
+        'Return deterministic sheet tree, page order, cross-sheet labels, and unresolved hierarchy findings.',
+      inputSchema: { path: z.string().min(1) },
+    },
+    async ({ path }) => result(await schematicService.hierarchy(path)),
+  );
+  server.registerTool(
     'run_engineering_erc',
     {
       title: 'Run engineering schematic checks',
