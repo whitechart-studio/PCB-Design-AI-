@@ -35,6 +35,31 @@ await writeFile(
 if (schematicGeneration.error) throw schematicGeneration.error;
 if (schematicGeneration.status !== 0)
   throw new Error(`Schematic generation failed with exit code ${schematicGeneration.status}.`);
+const generatedTiSchematic = resolve(evidence, 'generated-ti-schematic');
+await mkdir(generatedTiSchematic, { recursive: true });
+const tiSchematicGeneration = spawnSync(
+  process.execPath,
+  [
+    'apps/cli/dist/main.js',
+    'schematic',
+    'write-kicad',
+    'examples/schematic/ti-half-bridge-dual-channel.v1.yaml',
+    '--out',
+    generatedTiSchematic,
+  ],
+  { cwd: root, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
+);
+await writeFile(
+  resolve(evidence, 'ti-schematic-generation.stdout.log'),
+  tiSchematicGeneration.stdout ?? '',
+);
+await writeFile(
+  resolve(evidence, 'ti-schematic-generation.stderr.log'),
+  tiSchematicGeneration.stderr ?? '',
+);
+if (tiSchematicGeneration.error) throw tiSchematicGeneration.error;
+if (tiSchematicGeneration.status !== 0)
+  throw new Error(`TI schematic generation failed with exit code ${tiSchematicGeneration.status}.`);
 const cleanBoard = await readFile(
   resolve(root, 'fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb'),
   'utf8',
@@ -50,11 +75,16 @@ await writeFile(resolve(evidence, 'intentional-drc-failure.kicad_pcb'), invalidB
 
 const command = [
   'set -eu',
-  `mkdir -p /evidence/gerbers /evidence/drill /evidence/generated-schematic/svg ${containerHome}/.config ${containerHome}/.cache ${containerHome}/.local`,
+  `mkdir -p /evidence/gerbers /evidence/drill /evidence/generated-schematic/svg /evidence/generated-ti-schematic/svg ${containerHome}/.config ${containerHome}/.cache ${containerHome}/.local`,
   'kicad-cli version > /evidence/version.txt',
   'kicad-cli sch export pdf /evidence/generated-schematic/esp32_s3_usb_ti_power.kicad_sch --output /evidence/generated-schematic/esp32_s3_usb_ti_power.pdf',
   'kicad-cli sch export svg /evidence/generated-schematic/esp32_s3_usb_ti_power.kicad_sch --output /evidence/generated-schematic/svg',
+  'if command -v pdftoppm >/dev/null 2>&1; then pdftoppm -png -r 150 /evidence/generated-schematic/esp32_s3_usb_ti_power.pdf /evidence/generated-schematic/page; fi',
   'kicad-cli sch erc --format json --output /evidence/generated-schematic/erc.json /evidence/generated-schematic/esp32_s3_usb_ti_power.kicad_sch',
+  'kicad-cli sch export pdf /evidence/generated-ti-schematic/ti_dual_half_bridge.kicad_sch --output /evidence/generated-ti-schematic/ti_dual_half_bridge.pdf',
+  'kicad-cli sch export svg /evidence/generated-ti-schematic/ti_dual_half_bridge.kicad_sch --output /evidence/generated-ti-schematic/svg',
+  'if command -v pdftoppm >/dev/null 2>&1; then pdftoppm -png -r 150 /evidence/generated-ti-schematic/ti_dual_half_bridge.pdf /evidence/generated-ti-schematic/page; fi',
+  'kicad-cli sch erc --format json --output /evidence/generated-ti-schematic/erc.json /evidence/generated-ti-schematic/ti_dual_half_bridge.kicad_sch',
   'kicad-cli pcb drc --format json --output /evidence/drc.json /workspace/fixtures/kicad/9.0/four-layer-board/controller.kicad_pcb',
   'kicad-cli pcb drc --format json --output /evidence/invalid-drc.json /evidence/intentional-drc-failure.kicad_pcb',
   'kicad-cli sch erc --format json --output /evidence/erc.json /workspace/fixtures/kicad/9.0/hierarchical-schematic/conformance.kicad_sch',
@@ -102,6 +132,14 @@ await writeFile(resolve(evidence, 'container.stderr.log'), result.stderr ?? '');
 if (result.error) throw result.error;
 if (result.status !== 0)
   throw new Error(`KiCad E2E container failed with exit code ${result.status}.`);
+await ensurePng(
+  resolve(evidence, 'generated-schematic/esp32_s3_usb_ti_power.pdf'),
+  resolve(evidence, 'generated-schematic/page'),
+);
+await ensurePng(
+  resolve(evidence, 'generated-ti-schematic/ti_dual_half_bridge.pdf'),
+  resolve(evidence, 'generated-ti-schematic/page'),
+);
 
 const drc = JSON.parse(await readFile(resolve(evidence, 'drc.json'), 'utf8'));
 if (!drc || typeof drc !== 'object') throw new Error('KiCad DRC did not produce a JSON object.');
@@ -125,6 +163,11 @@ const generatedSchematicErc = JSON.parse(
 );
 if (!generatedSchematicErc || typeof generatedSchematicErc !== 'object')
   throw new Error('Generated schematic did not produce a KiCad ERC JSON report.');
+const generatedTiSchematicErc = JSON.parse(
+  await readFile(resolve(evidence, 'generated-ti-schematic/erc.json'), 'utf8'),
+);
+if (!generatedTiSchematicErc || typeof generatedTiSchematicErc !== 'object')
+  throw new Error('TI schematic did not produce a KiCad ERC JSON report.');
 const compatibilityPolicy = JSON.parse(
   await readFile(resolve(root, 'config/production-compatibility.v1.json'), 'utf8'),
 );
@@ -175,7 +218,7 @@ await writeFile(
       kicadVersion: actualKicadVersion,
       image: requiredKicad.image,
       mode: 'headless-container',
-      operations: ['erc', 'drc', 'pdf', 'svg', 'gerber', 'drill'].map((operation) => ({
+      operations: ['erc', 'drc', 'pdf', 'svg', 'png', 'gerber', 'drill'].map((operation) => ({
         operation,
         status: 'passed',
       })),
@@ -204,6 +247,19 @@ for (const required of [
     throw new Error(`Missing generated schematic evidence: ${required}`);
 if (!files.some((file) => file.includes('/generated-schematic/svg/') && file.endsWith('.svg')))
   throw new Error('KiCad did not produce generated schematic SVG evidence.');
+if (!files.some((file) => file.includes('/generated-schematic/page-') && file.endsWith('.png')))
+  throw new Error('Poppler did not produce generated schematic PNG evidence.');
+for (const required of [
+  'generated-ti-schematic/ti_dual_half_bridge.kicad_sch',
+  'generated-ti-schematic/ti_dual_half_bridge.pdf',
+  'generated-ti-schematic/erc.json',
+])
+  if (!files.some((file) => file.endsWith(required)))
+    throw new Error(`Missing TI schematic evidence: ${required}`);
+if (!files.some((file) => file.includes('/generated-ti-schematic/svg/') && file.endsWith('.svg')))
+  throw new Error('KiCad did not produce TI schematic SVG evidence.');
+if (!files.some((file) => file.includes('/generated-ti-schematic/page-') && file.endsWith('.png')))
+  throw new Error('Poppler did not produce TI schematic PNG evidence.');
 if (!files.some((file) => file.includes('/gerbers/') && /\.(gbr|gtl|gbl|g\d+)$/i.test(file)))
   throw new Error('KiCad did not produce Gerber evidence.');
 if (!files.some((file) => file.includes('/drill/') && /\.(drl|xln)$/i.test(file)))
@@ -233,4 +289,20 @@ async function walk(directory) {
     else if (entry.isFile() && (await stat(path)).size > 0) result.push(path);
   }
   return result;
+}
+
+async function ensurePng(pdf, prefix) {
+  const directory = resolve(prefix, '..');
+  const stem = prefix.slice(directory.length + 1);
+  if (
+    (await readdir(directory)).some((name) => name.startsWith(`${stem}-`) && name.endsWith('.png'))
+  )
+    return;
+  const conversion = spawnSync('pdftoppm', ['-png', '-r', '150', pdf, prefix], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (conversion.error) throw conversion.error;
+  if (conversion.status !== 0)
+    throw new Error(`PDF-to-PNG fallback failed with exit code ${conversion.status}.`);
 }

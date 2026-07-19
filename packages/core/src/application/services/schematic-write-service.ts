@@ -132,6 +132,13 @@ const regionOrder: ComponentPlacement['region'][] = [
 
 function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
   const placements: ComponentPlacement[] = [];
+  const regionHints = new Map(
+    intent.layoutHints
+      .filter(
+        (hint) => hint.kind === 'sheet-region' && hint.xMm !== undefined && hint.yMm !== undefined,
+      )
+      .flatMap((hint) => hint.objectIds.map((objectId) => [objectId, hint] as const)),
+  );
   for (const sheet of intent.sheets.sort((left, right) => left.id.localeCompare(right.id))) {
     const components = intent.components
       .filter((component) => component.sheetId === sheet.id)
@@ -143,16 +150,40 @@ function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
           left.component.id.localeCompare(right.component.id),
       );
     const nextY = new Map<ComponentPlacement['region'], number>();
+    const nextHintY = new Map<string, number>();
     for (const { component, region } of components) {
       const size = componentSize(component);
-      const yMm = nextY.get(region) ?? regionBaseY[region];
-      nextY.set(region, yMm + Math.max(18, size.heightMm + 8));
+      const hint = regionHints.get(component.id);
+      const xMm = hint?.xMm ?? regionX[region];
+      let yMm = hint
+        ? (nextHintY.get(hint.id) ?? hint.yMm!)
+        : (nextY.get(region) ?? regionBaseY[region]);
+      const spacing = Math.max(18, size.heightMm + 8);
+      while (
+        placements.some(
+          (placed) =>
+            placed.sheetId === sheet.id &&
+            rectanglesOverlap(placed, {
+              componentId: component.id,
+              reference: component.reference,
+              sheetId: sheet.id,
+              region,
+              xMm,
+              yMm,
+              ...size,
+              reason: placementReason(region),
+            }),
+        )
+      )
+        yMm += spacing;
+      if (hint) nextHintY.set(hint.id, yMm + spacing);
+      else nextY.set(region, yMm + spacing);
       placements.push({
         componentId: component.id,
         reference: component.reference,
         sheetId: sheet.id,
         region,
-        xMm: regionX[region],
+        xMm,
         yMm,
         ...size,
         reason: placementReason(region),

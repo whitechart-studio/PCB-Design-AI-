@@ -12,6 +12,7 @@ USER root
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
   && apt-get -o Acquire::ForceIPv4=true update \
   && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true upgrade -y --no-install-recommends \
+  && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends poppler-utils \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 

@@ -34,6 +34,39 @@ describe('KicadSchematicReader', () => {
     expect(result.sheets).toHaveLength(1);
   });
 
+  it('extracts drawing-sheet metadata and reports unsupported constructs', async () => {
+    const assets: AssetReaderPort = {
+      readText: () =>
+        Promise.resolve(`(kicad_sch
+          (version 20250114)
+          (uuid "root")
+          (paper "A3")
+          (title_block
+            (title "Gate driver")
+            (date "2026-07-16")
+            (rev "A")
+            (company "WhiteChart Studio")
+            (comment 1 "Reference fixture"))
+          (bus (pts (xy 10 10) (xy 20 10))))`),
+      exists: () => Promise.resolve(true),
+    };
+    const result = await new KicadSchematicReader(assets).read('reference.kicad_sch');
+    expect(result.drawingSheet).toEqual({
+      paper: 'A3',
+      title: 'Gate driver',
+      date: '2026-07-16',
+      revision: 'A',
+      company: 'WhiteChart Studio',
+      comments: ['Reference fixture'],
+    });
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'SCH_UNSUPPORTED_CONSTRUCT',
+        severity: 'warning',
+      }),
+    ]);
+  });
+
   it('returns located failures for malformed syntax', async () => {
     const assets: AssetReaderPort = {
       readText: () => Promise.resolve('(kicad_sch\n (version 1)'),

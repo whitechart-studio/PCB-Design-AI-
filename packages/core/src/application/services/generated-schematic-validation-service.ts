@@ -8,10 +8,17 @@ import {
   generatedSchematicValidationManifestSchema,
   type GeneratedSchematicValidationManifest,
   type NormalizedNetlist,
+  professionalSchematicCompileManifestSchema,
+  schematicVisualQaReportSchema,
+  type ProfessionalSchematicCompileManifest,
   type SchematicIntent,
   type SchematicIntentFinding,
   type SchematicReadModel,
+  type SchematicVisualQaReport,
+  type SchematicWriteResult,
 } from '@pcb/contracts';
+import { PcbError } from '../../domain/errors.js';
+import type { SchematicArtifactExporterPort } from '../ports/schematic-artifact-exporter-port.js';
 import type { AssetWriterPort } from '../ports/asset-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { parseSchematicIntent, validateSchematicIntent } from './schematic-intent-service.js';
@@ -28,7 +35,142 @@ export class GeneratedSchematicValidationService {
     private readonly writer: AssetWriterPort,
     private readonly ercRunner?: ErcRunner,
     private readonly clock: () => Date = () => new Date(),
+    private readonly artifactExporter?: SchematicArtifactExporterPort,
   ) {}
+
+  async exportVisualQa(
+    schematicPath: string,
+    outputDirectory: string,
+  ): Promise<SchematicVisualQaReport> {
+    if (!this.artifactExporter)
+      throw new PcbError(
+        'CAPABILITY_UNAVAILABLE',
+        'Schematic export and visual QA are not configured.',
+        'Configure the pinned KiCad runtime and Poppler pdftoppm exporter.',
+      );
+    const model = await this.schematicService.inspect(schematicPath);
+    const evidence = await this.artifactExporter.export(schematicPath, outputDirectory);
+    const blankArtifacts = evidence.artifacts.filter(
+      (artifact) =>
+        artifact.bytes < 1024 || (artifact.kind === 'svg' && (artifact.pathCount ?? 0) < 10),
+    );
+    const diagonalWireCount = model.wires.filter((wire) =>
+      wire.points.slice(1).some((point, index) => {
+        const previous = wire.points[index]!;
+        return previous.x !== point.x && previous.y !== point.y;
+      }),
+    ).length;
+    const symbolLabelOverlapCount = model.labels.filter((label) =>
+      model.symbols.some(
+        (symbol) =>
+          symbol.source.path === label.source.path &&
+          Math.abs(symbol.position.x - label.position.x) < 4 &&
+          Math.abs(symbol.position.y - label.position.y) < 4,
+      ),
+    ).length;
+    const unreadableTextCount = evidence.artifacts.reduce(
+      (count, artifact) => count + (artifact.unreadableTextCount ?? 0),
+      0,
+    );
+    const findings: SchematicVisualQaReport['findings'] = [];
+    for (const kind of ['pdf', 'svg', 'png'] as const)
+      if (!evidence.artifacts.some((artifact) => artifact.kind === kind))
+        findings.push({
+          code: 'SCH_VISUAL_ARTIFACT_MISSING',
+          severity: 'error',
+          message: `Schematic export did not produce a ${kind.toUpperCase()} artifact.`,
+          remediation: 'Use the pinned KiCad and Poppler export runtime and retry.',
+        });
+    for (const artifact of blankArtifacts)
+      findings.push({
+        code: 'SCH_VISUAL_ARTIFACT_BLANK',
+        severity: 'error',
+        artifactPath: artifact.path,
+        message: `${artifact.kind.toUpperCase()} artifact is blank or structurally empty.`,
+        remediation: 'Inspect KiCad export logs and generated schematic sheet geometry.',
+      });
+    if (diagonalWireCount > 0)
+      findings.push({
+        code: 'SCH_VISUAL_DIAGONAL_WIRE',
+        severity: 'error',
+        message: `${diagonalWireCount} wire(s) contain non-orthogonal segments.`,
+        remediation: 'Route schematic wires using horizontal and vertical grid segments.',
+      });
+    if (unreadableTextCount > 0)
+      findings.push({
+        code: 'SCH_VISUAL_UNREADABLE_TEXT',
+        severity: 'error',
+        message: `${unreadableTextCount} rendered text element(s) are below the visual threshold.`,
+        remediation: 'Increase annotation size before publishing the schematic.',
+      });
+    if (symbolLabelOverlapCount > 0)
+      findings.push({
+        code: 'SCH_VISUAL_SYMBOL_LABEL_OVERLAP',
+        severity: 'error',
+        message: `${symbolLabelOverlapCount} label(s) overlap component body clearance.`,
+        remediation: 'Move labels outside component body clearance and regenerate.',
+      });
+    return schematicVisualQaReportSchema.parse({
+      schemaVersion: '1.0',
+      sourcePath: model.sourcePath,
+      sourceHash: model.sourceHash,
+      kicadVersion: evidence.kicadVersion,
+      valid: !findings.some((finding) => finding.severity === 'error'),
+      metrics: {
+        sheetCount: model.sheets.length,
+        pdfCount: evidence.artifacts.filter((artifact) => artifact.kind === 'pdf').length,
+        svgCount: evidence.artifacts.filter((artifact) => artifact.kind === 'svg').length,
+        pngCount: evidence.artifacts.filter((artifact) => artifact.kind === 'png').length,
+        blankArtifactCount: blankArtifacts.length,
+        diagonalWireCount,
+        unreadableTextCount,
+        overlapCount: symbolLabelOverlapCount,
+        symbolLabelOverlapCount,
+        junctionCount: model.junctions.length,
+        sheetBounds: evidence.artifacts
+          .filter(
+            (artifact) =>
+              artifact.kind === 'svg' &&
+              artifact.page !== undefined &&
+              artifact.width !== undefined &&
+              artifact.height !== undefined,
+          )
+          .map((artifact) => ({
+            page: artifact.page!,
+            width: artifact.width!,
+            height: artifact.height!,
+            unit: 'mm' as const,
+          })),
+      },
+      artifacts: evidence.artifacts,
+      findings,
+    });
+  }
+
+  async compile(
+    intentPath: string,
+    write: SchematicWriteResult,
+    artifactsDirectory: string,
+  ): Promise<ProfessionalSchematicCompileManifest> {
+    const visualQa = await this.exportVisualQa(write.rootPath, join(artifactsDirectory, 'exports'));
+    const validation = await this.validate(intentPath, write.rootPath, artifactsDirectory);
+    const manifestPath = join(artifactsDirectory, 'professional-compile-manifest.json');
+    const evidence = {
+      schemaVersion: '1.0',
+      valid: visualQa.valid && validation.valid,
+      write,
+      visualQa,
+      validation,
+    } as const;
+    const manifestFingerprint = fingerprint(stableJson(evidence));
+    const manifest = professionalSchematicCompileManifestSchema.parse({
+      ...evidence,
+      manifestPath,
+      manifestFingerprint,
+    });
+    await this.writer.writeText(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    return manifest;
+  }
 
   async validate(
     intentPath: string,

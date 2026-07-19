@@ -1,0 +1,523 @@
+schemaVersion: '1.0'
+id: intent:ti-dual-half-bridge-reference
+title: Dual-channel gate-driver and half-bridge reference
+drawingSheet:
+  paper: A4
+  title: Dual-channel gate-driver and half-bridge reference
+  revision: A
+  date: 2026-07-16
+  company: WhiteChart Studio
+  engineer: PCB Design AI
+  project: Professional Schematic Benchmark
+  sourceRevision: ti-reference-fixture-v1
+  fields:
+    Certification: Reference-grade, not production-certified
+sheets:
+  - id: sheet:root
+    name: Gate Driver and Power Stage
+    file: ti_dual_half_bridge.kicad_sch
+    purpose: Two aligned bootstrap gate-driver and MOSFET half-bridge channels
+components:
+  - id: component:j1
+    reference: J1
+    value: CONTROL_AND_POWER
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Connector_Generic:Conn_01x04',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Connector_Molex:Molex_Micro-Fit_3.0_43650-0400_1x04_P3.00mm_Horizontal',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: '43650-0400', Role: input-connector }
+    pins:
+      - { number: '1', name: PWM1, requiredNetId: 'net:pwm1' }
+      - { number: '2', name: PWM2, requiredNetId: 'net:pwm2' }
+      - { number: '3', name: VIN, requiredNetId: 'net:vin' }
+      - { number: '4', name: GND, requiredNetId: 'net:gnd' }
+  - id: component:u1
+    reference: U1
+    value: IR2110
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Driver_FET:IR2110',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'IR2110STRPBF', Role: gate-driver-channel-1 }
+    pins:
+      - { number: '1', name: HIN, requiredNetId: 'net:pwm1' }
+      - { number: '2', name: LIN, requiredNetId: 'net:pwm1' }
+      - { number: '3', name: HO, requiredNetId: 'net:ho1' }
+      - { number: '4', name: LO, requiredNetId: 'net:lo1' }
+      - { number: '5', name: VS, requiredNetId: 'net:hs1' }
+      - { number: '6', name: VB, requiredNetId: 'net:boot1' }
+  - id: component:u2
+    reference: U2
+    value: IR2110
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Driver_FET:IR2110',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'IR2110STRPBF', Role: gate-driver-channel-2 }
+    pins:
+      - { number: '1', name: HIN, requiredNetId: 'net:pwm2' }
+      - { number: '2', name: LIN, requiredNetId: 'net:pwm2' }
+      - { number: '3', name: HO, requiredNetId: 'net:ho2' }
+      - { number: '4', name: LO, requiredNetId: 'net:lo2' }
+      - { number: '5', name: VS, requiredNetId: 'net:hs2' }
+      - { number: '6', name: VB, requiredNetId: 'net:boot2' }
+  - id: component:q1
+    reference: Q1
+    value: CSD19536KCS
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Transistor_FET:Q_NMOS_GDS',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Package_TO_SOT_THT:TO-220-3_Vertical',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'CSD19536KCS', Role: channel-1-high-side }
+    pins:
+      - { number: '1', name: G, requiredNetId: 'net:ho1' }
+      - { number: '2', name: D, requiredNetId: 'net:vin' }
+      - { number: '3', name: S, requiredNetId: 'net:hs1' }
+  - id: component:q2
+    reference: Q2
+    value: CSD19536KCS
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Transistor_FET:Q_NMOS_GDS',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Package_TO_SOT_THT:TO-220-3_Vertical',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'CSD19536KCS', Role: channel-1-low-side }
+    pins:
+      - { number: '1', name: G, requiredNetId: 'net:lo1' }
+      - { number: '2', name: D, requiredNetId: 'net:hs1' }
+      - { number: '3', name: S, requiredNetId: 'net:gnd' }
+  - id: component:q3
+    reference: Q3
+    value: CSD19536KCS
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Transistor_FET:Q_NMOS_GDS',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Package_TO_SOT_THT:TO-220-3_Vertical',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'CSD19536KCS', Role: channel-2-high-side }
+    pins:
+      - { number: '1', name: G, requiredNetId: 'net:ho2' }
+      - { number: '2', name: D, requiredNetId: 'net:vin' }
+      - { number: '3', name: S, requiredNetId: 'net:hs2' }
+  - id: component:q4
+    reference: Q4
+    value: CSD19536KCS
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Transistor_FET:Q_NMOS_GDS',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Package_TO_SOT_THT:TO-220-3_Vertical',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'CSD19536KCS', Role: channel-2-low-side }
+    pins:
+      - { number: '1', name: G, requiredNetId: 'net:lo2' }
+      - { number: '2', name: D, requiredNetId: 'net:hs2' }
+      - { number: '3', name: S, requiredNetId: 'net:gnd' }
+  - id: component:d1
+    reference: D1
+    value: ES1D
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Device:D',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Diode_SMD:D_SMA',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: ES1D, Role: bootstrap-channel-1 }
+    pins:
+      - { number: '1', name: K, requiredNetId: 'net:boot1' }
+      - { number: '2', name: A, requiredNetId: 'net:vin' }
+  - id: component:c1
+    reference: C1
+    value: 100n
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Device:C',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Capacitor_SMD:C_0603_1608Metric',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'C0603C104K5RACTU', Role: bootstrap-channel-1 }
+    pins:
+      - { number: '1', name: A, requiredNetId: 'net:boot1' }
+      - { number: '2', name: B, requiredNetId: 'net:hs1' }
+  - id: component:d2
+    reference: D2
+    value: ES1D
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Device:D',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Diode_SMD:D_SMA',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: ES1D, Role: bootstrap-channel-2 }
+    pins:
+      - { number: '1', name: K, requiredNetId: 'net:boot2' }
+      - { number: '2', name: A, requiredNetId: 'net:vin' }
+  - id: component:c2
+    reference: C2
+    value: 100n
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Device:C',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Capacitor_SMD:C_0603_1608Metric',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'C0603C104K5RACTU', Role: bootstrap-channel-2 }
+    pins:
+      - { number: '1', name: A, requiredNetId: 'net:boot2' }
+      - { number: '2', name: B, requiredNetId: 'net:hs2' }
+  - id: component:l1
+    reference: L1
+    value: 10uH
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Device:L',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Inductor_SMD:L_12.0x12.0_H6.0',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'SER2915H-103KL', Role: output-filter-channel-1 }
+    pins:
+      - { number: '1', name: A, requiredNetId: 'net:hs1' }
+      - { number: '2', name: B, requiredNetId: 'net:out1' }
+  - id: component:l2
+    reference: L2
+    value: 10uH
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Device:L',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'Inductor_SMD:L_12.0x12.0_H6.0',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: 'SER2915H-103KL', Role: output-filter-channel-2 }
+    pins:
+      - { number: '1', name: A, requiredNetId: 'net:hs2' }
+      - { number: '2', name: B, requiredNetId: 'net:out2' }
+  - id: component:j2
+    reference: J2
+    value: POWER_OUTPUTS
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: 'Connector_Generic:Conn_01x03',
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      }
+    footprint:
+      {
+        assetId: 'TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1.5-3_1x03_P5.00mm_Horizontal',
+        revision: '1',
+        fingerprint: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }
+    fields: { MPN: '1715035', Role: output-connector }
+    pins:
+      - { number: '1', name: OUT1, requiredNetId: 'net:out1' }
+      - { number: '2', name: OUT2, requiredNetId: 'net:out2' }
+      - { number: '3', name: GND, requiredNetId: 'net:gnd' }
+nets:
+  - { id: 'net:vin', name: VIN, domain: power, required: true }
+  - { id: 'net:gnd', name: GND, domain: ground, required: true }
+  - { id: 'net:pwm1', name: PWM1, domain: interface, required: true }
+  - { id: 'net:pwm2', name: PWM2, domain: interface, required: true }
+  - { id: 'net:ho1', name: HO1, domain: signal, required: true }
+  - { id: 'net:lo1', name: LO1, domain: signal, required: true }
+  - { id: 'net:hs1', name: HS1, domain: power, required: true }
+  - { id: 'net:boot1', name: HB1, domain: power, required: true }
+  - { id: 'net:ho2', name: HO2, domain: signal, required: true }
+  - { id: 'net:lo2', name: LO2, domain: signal, required: true }
+  - { id: 'net:hs2', name: HS2, domain: power, required: true }
+  - { id: 'net:boot2', name: HB2, domain: power, required: true }
+  - { id: 'net:out1', name: OUT1, domain: power, required: true }
+  - { id: 'net:out2', name: OUT2, domain: power, required: true }
+connections:
+  - id: connection:vin
+    netId: net:vin
+    rationale: DC bus feeds both half bridges and bootstrap diodes.
+    endpoints:
+      - { componentId: 'component:j1', pinNumber: '3' }
+      - { componentId: 'component:q1', pinNumber: '2' }
+      - { componentId: 'component:q3', pinNumber: '2' }
+      - { componentId: 'component:d1', pinNumber: '2' }
+      - { componentId: 'component:d2', pinNumber: '2' }
+  - id: connection:gnd
+    netId: net:gnd
+    rationale: Common power return for both channels.
+    endpoints:
+      - { componentId: 'component:j1', pinNumber: '4' }
+      - { componentId: 'component:q2', pinNumber: '3' }
+      - { componentId: 'component:q4', pinNumber: '3' }
+      - { componentId: 'component:j2', pinNumber: '3' }
+  - id: connection:pwm1
+    netId: net:pwm1
+    endpoints:
+      - { componentId: 'component:j1', pinNumber: '1' }
+      - { componentId: 'component:u1', pinNumber: '1' }
+      - { componentId: 'component:u1', pinNumber: '2' }
+  - id: connection:pwm2
+    netId: net:pwm2
+    endpoints:
+      - { componentId: 'component:j1', pinNumber: '2' }
+      - { componentId: 'component:u2', pinNumber: '1' }
+      - { componentId: 'component:u2', pinNumber: '2' }
+  - {
+      id: 'connection:ho1',
+      netId: 'net:ho1',
+      endpoints:
+        [
+          { componentId: 'component:u1', pinNumber: '3' },
+          { componentId: 'component:q1', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:lo1',
+      netId: 'net:lo1',
+      endpoints:
+        [
+          { componentId: 'component:u1', pinNumber: '4' },
+          { componentId: 'component:q2', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:boot1',
+      netId: 'net:boot1',
+      endpoints:
+        [
+          { componentId: 'component:u1', pinNumber: '6' },
+          { componentId: 'component:d1', pinNumber: '1' },
+          { componentId: 'component:c1', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:hs1',
+      netId: 'net:hs1',
+      endpoints:
+        [
+          { componentId: 'component:u1', pinNumber: '5' },
+          { componentId: 'component:q1', pinNumber: '3' },
+          { componentId: 'component:q2', pinNumber: '2' },
+          { componentId: 'component:c1', pinNumber: '2' },
+          { componentId: 'component:l1', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:out1',
+      netId: 'net:out1',
+      endpoints:
+        [
+          { componentId: 'component:l1', pinNumber: '2' },
+          { componentId: 'component:j2', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:ho2',
+      netId: 'net:ho2',
+      endpoints:
+        [
+          { componentId: 'component:u2', pinNumber: '3' },
+          { componentId: 'component:q3', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:lo2',
+      netId: 'net:lo2',
+      endpoints:
+        [
+          { componentId: 'component:u2', pinNumber: '4' },
+          { componentId: 'component:q4', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:boot2',
+      netId: 'net:boot2',
+      endpoints:
+        [
+          { componentId: 'component:u2', pinNumber: '6' },
+          { componentId: 'component:d2', pinNumber: '1' },
+          { componentId: 'component:c2', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:hs2',
+      netId: 'net:hs2',
+      endpoints:
+        [
+          { componentId: 'component:u2', pinNumber: '5' },
+          { componentId: 'component:q3', pinNumber: '3' },
+          { componentId: 'component:q4', pinNumber: '2' },
+          { componentId: 'component:c2', pinNumber: '2' },
+          { componentId: 'component:l2', pinNumber: '1' },
+        ],
+    }
+  - {
+      id: 'connection:out2',
+      netId: 'net:out2',
+      endpoints:
+        [
+          { componentId: 'component:l2', pinNumber: '2' },
+          { componentId: 'component:j2', pinNumber: '2' },
+        ],
+    }
+supportCircuits:
+  - id: support:bootstrap-1
+    kind: bootstrap-gate-drive
+    sheetId: sheet:root
+    generatedComponentIds: ['component:d1', 'component:c1']
+    netIds: ['net:vin', 'net:boot1', 'net:hs1']
+    rationale: Channel 1 high-side floating supply.
+  - id: support:bootstrap-2
+    kind: bootstrap-gate-drive
+    sheetId: sheet:root
+    generatedComponentIds: ['component:d2', 'component:c2']
+    netIds: ['net:vin', 'net:boot2', 'net:hs2']
+    rationale: Channel 2 high-side floating supply.
+layoutHints:
+  - id: layout:dual-channel-flow
+    kind: left-to-right-flow
+    objectIds:
+      [
+        'component:j1',
+        'component:u1',
+        'component:u2',
+        'component:q1',
+        'component:q2',
+        'component:q3',
+        'component:q4',
+        'component:j2',
+      ]
+  - { id: 'layout:inputs', kind: sheet-region, objectIds: ['component:j1'], xMm: 30, yMm: 80 }
+  - {
+      id: 'layout:bootstrap-1',
+      kind: sheet-region,
+      objectIds: ['component:d1', 'component:c1'],
+      xMm: 60,
+      yMm: 38,
+    }
+  - {
+      id: 'layout:bootstrap-2',
+      kind: sheet-region,
+      objectIds: ['component:d2', 'component:c2'],
+      xMm: 60,
+      yMm: 108,
+    }
+  - { id: 'layout:driver-1', kind: sheet-region, objectIds: ['component:u1'], xMm: 105, yMm: 58 }
+  - { id: 'layout:driver-2', kind: sheet-region, objectIds: ['component:u2'], xMm: 105, yMm: 128 }
+  - {
+      id: 'layout:bridge-1',
+      kind: sheet-region,
+      objectIds: ['component:q1', 'component:q2'],
+      xMm: 160,
+      yMm: 42,
+    }
+  - {
+      id: 'layout:bridge-2',
+      kind: sheet-region,
+      objectIds: ['component:q3', 'component:q4'],
+      xMm: 160,
+      yMm: 112,
+    }
+  - { id: 'layout:filter-1', kind: sheet-region, objectIds: ['component:l1'], xMm: 215, yMm: 58 }
+  - { id: 'layout:filter-2', kind: sheet-region, objectIds: ['component:l2'], xMm: 215, yMm: 128 }
+  - { id: 'layout:outputs', kind: sheet-region, objectIds: ['component:j2'], xMm: 260, yMm: 95 }
+approvalGates:
+  - id: gate:reference-only
+    check: Engineering review required before hardware use
+    status: warning

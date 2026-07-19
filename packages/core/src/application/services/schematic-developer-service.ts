@@ -79,6 +79,19 @@ export class SchematicDeveloperService {
           safety: 'writes only to approved output roots',
         },
         {
+          command: 'pcb schematic compile <intent> --out <dir> --artifacts <evidence-directory>',
+          mutates: true,
+          output: 'KiCad schematic, PDF/SVG/PNG exports, ERC, BOM, readiness, and visual QA',
+          safety:
+            'writes deterministic design and evidence artifacts only inside approved output roots',
+        },
+        {
+          command: 'pcb schematic import-reference <schematic> --source <id> --license <license>',
+          mutates: false,
+          output: 'normalized licensed schematic layout and style report',
+          safety: 'records provenance and reports unsupported constructs without silent loss',
+        },
+        {
           command: 'pcb schematic validate-generated <intent> <schematic>',
           mutates: false,
           output: 'generated schematic validation report',
@@ -111,6 +124,7 @@ export class SchematicDeveloperService {
         'validate SchematicIntent',
         'preview KiCad generation without writing files',
         'write KiCad schematic files',
+        'export KiCad-native PDF, SVG, and PNG evidence',
         'inspect hierarchy and page order',
         'validate generated schematic and review artifacts',
         'check PCB readiness before layout handoff',

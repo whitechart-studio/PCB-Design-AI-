@@ -41,6 +41,7 @@ const readOnlyTools = [
   'get_schematic_netlist',
   'summarize_schematic',
   'report_schematic_hierarchy',
+  'import_schematic_reference',
   'run_engineering_erc',
   'inspect_board_geometry',
   'analyze_board_mechanics',
@@ -73,6 +74,8 @@ const artifactWriteTools = [
   'review_board_mechanics_3d',
   'apply_edit_transaction',
   'recover_edit_transaction',
+  'export_schematic_visual_qa',
+  'compile_professional_schematic',
 ] as const;
 
 export const mcpToolSurface = [

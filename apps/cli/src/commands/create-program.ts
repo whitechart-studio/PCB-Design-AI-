@@ -494,6 +494,15 @@ export function createProgram(
       if (!report.valid) process.exitCode = 5;
     });
   schematic
+    .command('import-reference')
+    .description('Import a KiCad schematic into a normalized licensed layout/style report')
+    .argument('<path>')
+    .requiredOption('--source <source>', 'reference URL, document ID, or repository path')
+    .requiredOption('--license <license>', 'SPDX license or reviewed usage designation')
+    .action(async (path: string, options: { source: string; license: string }) =>
+      printJson(await schematicService.reference(path, options)),
+    );
+  schematic
     .command('resolve')
     .description('Resolve user connection intent against the schematic knowledge base')
     .argument('<expression>')
@@ -563,6 +572,35 @@ export function createProgram(
     .action(async (intent: string, options: { out: string }) =>
       printJson(await schematicWriteService.writeKicad(intent, options.out)),
     );
+  schematic
+    .command('export-qa')
+    .description('Export KiCad-native PDF/SVG/PNG evidence and run visual quality gates')
+    .argument('<schematic>')
+    .requiredOption('--out <dir>', 'workspace artifact output directory')
+    .action(async (schematicPath: string, options: { out: string }) => {
+      const report = await generatedSchematicValidationService.exportVisualQa(
+        schematicPath,
+        options.out,
+      );
+      printJson(report);
+      if (!report.valid) process.exitCode = 5;
+    });
+  schematic
+    .command('compile')
+    .description('Run the professional no-GUI intent-to-KiCad export and validation workflow')
+    .argument('<intent>')
+    .requiredOption('--out <dir>', 'workspace KiCad output directory')
+    .requiredOption('--artifacts <dir>', 'workspace evidence directory')
+    .action(async (intent: string, options: { out: string; artifacts: string }) => {
+      const write = await schematicWriteService.writeKicad(intent, options.out);
+      const manifest = await generatedSchematicValidationService.compile(
+        intent,
+        write,
+        options.artifacts,
+      );
+      printJson(manifest);
+      if (!manifest.valid) process.exitCode = 5;
+    });
   schematic
     .command('validate-generated')
     .description(

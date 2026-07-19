@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { CheckReport, SchematicIntent, SchematicReadModel } from '@pcb/contracts';
+import type {
+  CheckReport,
+  SchematicExportEvidence,
+  SchematicIntent,
+  SchematicReadModel,
+} from '@pcb/contracts';
 import type { AssetWriterPort } from '../ports/asset-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { GeneratedSchematicValidationService } from './generated-schematic-validation-service.js';
@@ -247,6 +252,35 @@ describe('GeneratedSchematicValidationService', () => {
     expect(report.bom.rows.map((row) => row.references)).toEqual([['R1'], ['U1']]);
     expect(writer.files.size).toBe(0);
   });
+
+  it('compiles deterministic PDF, SVG, PNG, validation, and readiness evidence', async () => {
+    const writer = new MemoryWriter();
+    const service = createService(matchingModel(), writer, passedErc(), intent, exportEvidence());
+    const report = await service.compile(
+      'intent.yaml',
+      {
+        schemaVersion: '1.0',
+        intentId: intent.id,
+        rootPath: 'artifacts/generated/main.kicad_sch',
+        writtenFiles: ['artifacts/generated/main.kicad_sch'],
+        deterministic: true,
+      },
+      'artifacts/review',
+    );
+
+    expect(report.valid).toBe(true);
+    expect(report.visualQa.metrics).toMatchObject({
+      pdfCount: 1,
+      svgCount: 1,
+      pngCount: 1,
+      blankArtifactCount: 0,
+      diagonalWireCount: 0,
+    });
+    expect(report.validation.pcbReadiness.passed).toBe(true);
+    expect(report.manifestPath).toBe('artifacts/review/professional-compile-manifest.json');
+    expect(report.manifestFingerprint).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(writer.files.has(report.manifestPath)).toBe(true);
+  });
 });
 
 function createService(
@@ -254,6 +288,7 @@ function createService(
   writer: MemoryWriter,
   ercReport: CheckReport,
   document: SchematicIntent = intent,
+  evidence?: SchematicExportEvidence,
 ) {
   return new GeneratedSchematicValidationService(
     new FakeDocuments(document),
@@ -261,7 +296,41 @@ function createService(
     writer,
     { runErc: () => Promise.resolve(ercReport) },
     () => new Date('2026-07-13T00:00:00.000Z'),
+    evidence ? { export: () => Promise.resolve(evidence) } : undefined,
   );
+}
+
+function exportEvidence(): SchematicExportEvidence {
+  return {
+    schemaVersion: '1.0',
+    sourcePath: 'artifacts/generated/main.kicad_sch',
+    kicadVersion: '9.0.9',
+    artifacts: [
+      {
+        kind: 'pdf',
+        path: 'artifacts/review/exports/schematic.pdf',
+        fingerprint,
+        bytes: 4096,
+      },
+      {
+        kind: 'svg',
+        path: 'artifacts/review/exports/schematic-page-01.svg',
+        fingerprint,
+        bytes: 4096,
+        page: 1,
+        pathCount: 100,
+        textCount: 0,
+        unreadableTextCount: 0,
+      },
+      {
+        kind: 'png',
+        path: 'artifacts/review/exports/schematic-page-01.png',
+        fingerprint,
+        bytes: 4096,
+        page: 1,
+      },
+    ],
+  };
 }
 
 function matchingModel(): SchematicReadModel {

@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
+import { schematicReferenceReportSchema } from '@pcb/contracts';
 import type {
   NormalizedNetlist,
   SchematicHierarchyFinding,
   SchematicHierarchyReport,
   SchematicReadModel,
+  SchematicReferenceReport,
   SchematicSummary,
 } from '@pcb/contracts';
 import type { SchematicReaderPort } from '../ports/schematic-reader-port.js';
@@ -13,7 +15,10 @@ const coordinateKey = (scope: string, x: number, y: number) =>
   `${scope}:${x.toFixed(6)},${y.toFixed(6)}`;
 
 export class SchematicService {
-  public constructor(private readonly reader: SchematicReaderPort) {}
+  public constructor(
+    private readonly reader: SchematicReaderPort,
+    private readonly clock: () => Date = () => new Date(),
+  ) {}
 
   public inspect(path: string): Promise<SchematicReadModel> {
     return this.reader.read(path);
@@ -213,6 +218,71 @@ export class SchematicService {
     };
   }
 
+  public async reference(
+    path: string,
+    provenance: { source: string; license: string },
+  ): Promise<SchematicReferenceReport> {
+    const model = await this.reader.read(path);
+    const netlist = await this.netlist(path);
+    const orthogonalWireCount = model.wires.filter((wire) =>
+      wire.points.slice(1).every((point, index) => {
+        const previous = wire.points[index]!;
+        return previous.x === point.x || previous.y === point.y;
+      }),
+    ).length;
+    const diagonalWireCount = model.wires.length - orthogonalWireCount;
+    const unsupportedConstructs = [
+      ...new Set(
+        model.diagnostics
+          .filter((item) => item.code === 'SCH_UNSUPPORTED_CONSTRUCT')
+          .map((item) => item.message),
+      ),
+    ].sort();
+    const findings = model.diagnostics
+      .filter((item) => item.severity !== 'info')
+      .map((item) => ({
+        code: item.code,
+        severity: item.severity,
+        location: { objectType: 'schematic', path: model.sourcePath },
+        message: item.message,
+        remediation:
+          item.code === 'SCH_UNSUPPORTED_CONSTRUCT'
+            ? 'Review the original KiCad source before using this reference as a generation fixture.'
+            : 'Resolve the source diagnostic before approving the reference fixture.',
+      }));
+    return schematicReferenceReportSchema.parse({
+      schemaVersion: '1.0',
+      sourcePath: model.sourcePath,
+      sourceHash: model.sourceHash,
+      provenance: {
+        source: provenance.source,
+        license: provenance.license,
+        importedAt: this.clock().toISOString(),
+      },
+      kicadVersion: model.kicadVersion,
+      ...(model.drawingSheet ? { drawingSheet: model.drawingSheet } : {}),
+      counts: {
+        sheets: model.sheets.length,
+        symbols: model.symbols.length,
+        wires: model.wires.length,
+        labels: model.labels.length,
+        junctions: model.junctions.length,
+        nets: netlist.nets.length,
+      },
+      layout: {
+        orthogonalWireCount,
+        diagonalWireCount,
+        alignedColumns: alignedCoordinates(model.symbols.map((symbol) => symbol.position.x)),
+        alignedRows: alignedCoordinates(model.symbols.map((symbol) => symbol.position.y)),
+        repeatedChannels: repeatedChannels(netlist.nets.map((net) => net.name)),
+      },
+      functionalBlocks: functionalBlocks(model),
+      netNames: netlist.nets.map((net) => net.name).sort(),
+      unsupportedConstructs,
+      findings,
+    });
+  }
+
   public async hierarchy(path: string): Promise<SchematicHierarchyReport> {
     const model = await this.reader.read(path);
     const netlist = await this.netlist(path);
@@ -409,6 +479,68 @@ export class SchematicService {
       ),
     };
   }
+}
+
+function alignedCoordinates(values: number[]): number[] {
+  const counts = new Map<number, number>();
+  for (const value of values) {
+    const coordinate = Number(value.toFixed(2));
+    counts.set(coordinate, (counts.get(coordinate) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([coordinate]) => coordinate)
+    .sort((left, right) => left - right);
+}
+
+function repeatedChannels(names: string[]): Array<{ stem: string; members: string[] }> {
+  const groups = new Map<string, string[]>();
+  for (const name of names) {
+    const match = /^(.*?)[_-]?(\d+)$/.exec(name);
+    if (!match?.[1]) continue;
+    const members = groups.get(match[1]) ?? [];
+    members.push(name);
+    groups.set(match[1], members);
+  }
+  return [...groups.entries()]
+    .filter(([, members]) => members.length >= 2)
+    .map(([stem, members]) => ({ stem, members: members.sort() }))
+    .sort((left, right) => left.stem.localeCompare(right.stem));
+}
+
+function functionalBlocks(model: SchematicReadModel) {
+  const definitions = [
+    {
+      id: 'input-interface',
+      label: 'Input and connector interface',
+      matches: (reference: string, libraryId: string) =>
+        /^[JP]/.test(reference) || /Connector|USB/i.test(libraryId),
+    },
+    {
+      id: 'control',
+      label: 'Control and driver',
+      matches: (reference: string, libraryId: string) =>
+        /^U/.test(reference) || /Driver|Amplifier|MCU/i.test(libraryId),
+    },
+    {
+      id: 'power-stage',
+      label: 'Power stage and output filter',
+      matches: (reference: string, libraryId: string) =>
+        /^[QL]/.test(reference) || /MOSFET|Transistor|Inductor/i.test(libraryId),
+    },
+    {
+      id: 'support',
+      label: 'Passive and protection support',
+      matches: (reference: string) => /^[RCD]/.test(reference),
+    },
+  ];
+  return definitions.flatMap((definition) => {
+    const references = model.symbols
+      .filter((symbol) => definition.matches(symbol.reference.toUpperCase(), symbol.libraryId))
+      .map((symbol) => symbol.reference)
+      .sort();
+    return references.length ? [{ id: definition.id, label: definition.label, references }] : [];
+  });
 }
 
 type LabelGroup = {

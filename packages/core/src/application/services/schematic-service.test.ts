@@ -95,6 +95,53 @@ describe('SchematicService', () => {
     expect(result.components.map((component) => component.reference)).toEqual(['J1', 'R1']);
   });
 
+  it('imports licensed reference layout grammar without silent construct loss', async () => {
+    const referenceModel: SchematicReadModel = {
+      ...model,
+      drawingSheet: {
+        paper: 'A3',
+        title: 'Half bridge reference',
+        revision: 'A',
+        company: 'Reference Vendor',
+        comments: ['Application-note fixture'],
+      },
+      labels: model.labels.map((label, index) => ({
+        ...label,
+        name: `HO${index + 1}`,
+      })),
+      diagnostics: [
+        {
+          code: 'SCH_UNSUPPORTED_CONSTRUCT',
+          severity: 'warning',
+          message: '1 bus construct(s) are preserved in the source but not normalized.',
+        },
+      ],
+    };
+    const result = await new SchematicService(
+      { read: () => Promise.resolve(referenceModel) },
+      () => new Date('2026-07-16T00:00:00.000Z'),
+    ).reference('controller.kicad_sch', {
+      source: 'vendor-application-note-1',
+      license: 'review-only',
+    });
+
+    expect(result.provenance).toEqual({
+      source: 'vendor-application-note-1',
+      license: 'review-only',
+      importedAt: '2026-07-16T00:00:00.000Z',
+    });
+    expect(result.layout).toMatchObject({
+      orthogonalWireCount: 2,
+      diagonalWireCount: 0,
+      repeatedChannels: [{ stem: 'HO', members: ['HO1', 'HO2'] }],
+    });
+    expect(result.functionalBlocks.map((block) => block.id)).toEqual([
+      'input-interface',
+      'support',
+    ]);
+    expect(result.unsupportedConstructs).toHaveLength(1);
+  });
+
   it('reports hierarchy tree, page order, and cross-sheet nets', async () => {
     const hierarchical = hierarchicalModel();
     const result = await new SchematicService({
