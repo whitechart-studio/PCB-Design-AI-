@@ -556,9 +556,14 @@ export function registerPcbTools(
       title: 'Preview KiCad schematic generation',
       description:
         'Return the deterministic sheet/component/net write plan and structural findings without writing KiCad files.',
-      inputSchema: { intentPath: z.string().min(1) },
+      inputSchema: { intentPath: z.string().min(1), production: z.boolean().optional() },
     },
-    async ({ intentPath }) => result(await schematicWriteService.previewKicad(intentPath)),
+    async ({ intentPath, production }) =>
+      result(
+        await schematicWriteService.previewKicad(intentPath, {
+          ...(production === undefined ? {} : { production }),
+        }),
+      ),
   );
   server.registerTool(
     'write_kicad_schematic_preview',
@@ -569,10 +574,15 @@ export function registerPcbTools(
       inputSchema: {
         intentPath: z.string().min(1),
         outputDirectory: z.string().min(1),
+        production: z.boolean().optional(),
       },
     },
-    async ({ intentPath, outputDirectory }, extra) =>
-      trackedResult(extra, () => schematicWriteService.writeKicad(intentPath, outputDirectory)),
+    async ({ intentPath, outputDirectory, production }, extra) =>
+      trackedResult(extra, () =>
+        schematicWriteService.writeKicad(intentPath, outputDirectory, {
+          ...(production === undefined ? {} : { production }),
+        }),
+      ),
   );
   server.registerTool(
     'validate_generated_schematic',

@@ -221,10 +221,13 @@ describe('registerPcbTools', () => {
       {
         intentPath: 'intent.yaml',
         outputDirectory: 'artifacts/preview',
+        production: true,
       },
       { _meta: { progressToken: 'write-1' }, sendNotification },
     );
-    expect(writeKicad).toHaveBeenCalledWith('intent.yaml', 'artifacts/preview');
+    expect(writeKicad).toHaveBeenCalledWith('intent.yaml', 'artifacts/preview', {
+      production: true,
+    });
     expect(sendNotification).toHaveBeenNthCalledWith(1, {
       method: 'notifications/progress',
       params: {

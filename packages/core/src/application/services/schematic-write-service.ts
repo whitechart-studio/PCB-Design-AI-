@@ -26,9 +26,13 @@ export class SchematicWriteService {
     private readonly symbolStore?: SchematicKnowledgeStorePort,
   ) {}
 
-  async writeKicad(intentPath: string, outputDirectory: string): Promise<SchematicWriteResult> {
+  async writeKicad(
+    intentPath: string,
+    outputDirectory: string,
+    options: SchematicWriteOptions = {},
+  ): Promise<SchematicWriteResult> {
     const intent = parseSchematicIntent(await this.documents.load(intentPath));
-    const preview = buildWritePreview(intent, await this.optionalSymbolCatalog());
+    const preview = buildWritePreview(intent, await this.optionalSymbolCatalog(), options);
     if (!preview.valid)
       throw new PcbError(
         'ENGINEERING_VALIDATION_FAILED',
@@ -41,10 +45,14 @@ export class SchematicWriteService {
     });
   }
 
-  async previewKicad(intentPath: string): Promise<SchematicWritePreview> {
+  async previewKicad(
+    intentPath: string,
+    options: SchematicWriteOptions = {},
+  ): Promise<SchematicWritePreview> {
     return buildWritePreview(
       parseSchematicIntent(await this.documents.load(intentPath)),
       await this.optionalSymbolCatalog(),
+      options,
     );
   }
 
@@ -56,6 +64,7 @@ export class SchematicWriteService {
 export function buildWritePreview(
   intent: SchematicIntent,
   symbolCatalog?: SchematicKnowledgeCatalog,
+  options: SchematicWriteOptions = {},
 ): SchematicWritePreview {
   const symbolResolutionReport = symbolCatalog
     ? resolveIntentSymbols(intent, symbolCatalog)
@@ -79,6 +88,7 @@ export function buildWritePreview(
     ...validateSymbolPinCoverage(intent, resolvedSymbolsByComponent),
     ...validatePlacementPlan(placementPlan, drawingSheet),
     ...validateWiringPlan(intent, wiringPlan),
+    ...validateProductionGeometry(placementPlan, options),
   ];
   const root = rootSheet(intent);
   const preview = {
@@ -121,6 +131,9 @@ type NetRoute = WiringPlan['netRoutes'][number];
 type HierarchyPlan = SchematicWritePreview['hierarchyPlan'];
 type SheetPort = HierarchyPlan['sheetPorts'][number];
 type ResolvedDrawingSheet = SchematicWritePreview['drawingSheet'];
+export type SchematicWriteOptions = {
+  production?: boolean;
+};
 
 const gridMm = 2.54;
 const regionX: Record<ComponentPlacement['region'], number> = {
@@ -716,6 +729,28 @@ function validateWiringPlan(intent: SchematicIntent, plan: WiringPlan): Schemati
         `Net ${route.name} has an invalid orthogonal segment count.`,
         'Regenerate the wiring plan using horizontal/vertical segment pairs.',
       );
+  return findings;
+}
+
+function validateProductionGeometry(
+  plan: PlacementPlan,
+  options: SchematicWriteOptions,
+): SchematicIntentFinding[] {
+  if (!options.production) return [];
+  const findings: SchematicIntentFinding[] = [];
+  for (const placement of plan.componentPlacements) {
+    const generatedPins = placement.pinPlacements.filter((pin) => pin.source !== 'catalog');
+    if (placement.geometrySource === 'catalog' && generatedPins.length === 0) continue;
+    add(
+      findings,
+      'SCH_SYMBOL_GEOMETRY_REQUIRED',
+      'error',
+      'component',
+      placement.componentId,
+      `${placement.reference} does not have complete catalog-backed KiCad symbol geometry.`,
+      'Ingest the exact KiCad symbol library and require all intent pins to resolve to catalog pins with geometry before production schematic generation.',
+    );
+  }
   return findings;
 }
 

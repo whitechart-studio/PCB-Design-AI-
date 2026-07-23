@@ -23,8 +23,8 @@ pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
 pcb schematic intent validate intent.yaml
 pcb schematic resolve-symbols intent.yaml
-pcb schematic preview-kicad intent.yaml
-pcb schematic write-kicad intent.yaml --out artifacts/design
+pcb schematic preview-kicad intent.yaml --production
+pcb schematic write-kicad intent.yaml --out artifacts/design --production
 pcb schematic hierarchy artifacts/design/main.kicad_sch
 pcb schematic validate-generated intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
 pcb schematic pcb-readiness intent.yaml artifacts/design/main.kicad_sch --artifacts artifacts/review
@@ -76,9 +76,11 @@ duplicating schematic logic.
   symbol-resolution findings, placement regions, orthogonal wiring style, hierarchical sheet
   ports, labels, power/ground symbols, no-connect markers, and the `productionQuality` score for
   intent semantics, title block, symbol geometry, placement, routing, hierarchy, and PCB handoff.
+  In `--production` mode, every emitted symbol and pin must come from catalog-backed KiCad geometry;
+  generated fallback geometry is a blocking finding.
 - `pcb schematic write-kicad` consumes the reviewed preview plan so generated symbols, labels,
   hierarchical sheet pins, power/ground domains, and no-connect markers match the agent-facing
-  contract.
+  contract. Production writes should use `--production` after symbol libraries are ingested.
 - `pcb schematic hierarchy` reports the root-first sheet tree, page order, cross-sheet labels, and
   unresolved hierarchical labels before export.
 - `pcb schematic validate-generated` creates a validation manifest, review SVG, BOM JSON, visual QA

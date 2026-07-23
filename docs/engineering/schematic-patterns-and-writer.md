@@ -86,8 +86,8 @@ Missing support-circuit intelligence or ambiguous component identity blocks gene
 ```bash
 pcb schematic intent validate fixtures/schematic-intent/valid.v1.yaml
 pcb schematic resolve-symbols fixtures/schematic-intent/valid.v1.yaml
-pcb schematic preview-kicad fixtures/schematic-intent/valid.v1.yaml
-pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifacts/generated
+pcb schematic preview-kicad fixtures/schematic-intent/valid.v1.yaml --production
+pcb schematic write-kicad fixtures/schematic-intent/valid.v1.yaml --out artifacts/generated --production
 pcb schematic inspect artifacts/generated/main.kicad_sch
 ```
 
@@ -127,6 +127,9 @@ writer mutates files:
 - `productionQuality` scores intent semantics, title block metadata, symbol geometry, placement,
   routing, hierarchy, and PCB handoff. Each category must meet the default threshold of 70 for the
   preview to be considered production-ready, even when the KiCad file itself is syntactically valid.
+  When `--production` is used, complete catalog-backed symbol and pin geometry is also required.
+  Fallback intent-generated geometry is allowed for draft previews but becomes
+  `SCH_SYMBOL_GEOMETRY_REQUIRED` in production mode.
 
 The KiCad writer consumes the preview plan when it emits `.kicad_sch` files. Components are written
 at the preview coordinates, route labels follow the selected local/global/power/ground style, and

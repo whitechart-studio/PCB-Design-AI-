@@ -508,9 +508,18 @@ describe('SchematicWriteService', () => {
         footprints: [],
         referencePatterns: [],
       }),
-    ).previewKicad('intent.yaml');
+    ).previewKicad('intent.yaml', { production: true });
 
     expect(preview.valid).toBe(true);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:symbol-geometry',
+          score: 100,
+          passed: true,
+        }),
+      ]),
+    );
     expect(preview.placementPlan.componentPlacements).toEqual([
       expect.objectContaining({
         componentId: 'component:u1',
@@ -530,6 +539,38 @@ describe('SchematicWriteService', () => {
         ],
       }),
     ]);
+  });
+
+  it('blocks production previews that rely on generated symbol geometry', async () => {
+    const writer = new FakeWriter();
+    const service = new SchematicWriteService(new FakeDocuments(intent), writer);
+
+    const preview = await service.previewKicad('intent.yaml', { production: true });
+
+    expect(preview.valid).toBe(false);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:symbol-geometry',
+          passed: false,
+        }),
+      ]),
+    );
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_SYMBOL_GEOMETRY_REQUIRED',
+          severity: 'error',
+          location: { objectType: 'component', objectId: 'component:u1' },
+        }),
+      ]),
+    );
+    await expect(
+      service.writeKicad('intent.yaml', 'out', { production: true }),
+    ).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+    expect(writer.writes).toBe(0);
   });
 
   it('blocks resolved symbols that do not expose intent pins', async () => {

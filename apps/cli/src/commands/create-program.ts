@@ -572,14 +572,26 @@ export function createProgram(
     .command('preview-kicad')
     .description('Preview deterministic KiCad schematic generation without writing files')
     .argument('<intent>')
-    .action(async (intent: string) => printJson(await schematicWriteService.previewKicad(intent)));
+    .option('--production', 'require production-grade catalog-backed symbol geometry')
+    .action(async (intent: string, options: { production?: boolean }) => {
+      const preview = await schematicWriteService.previewKicad(intent, {
+        production: Boolean(options.production),
+      });
+      printJson(preview);
+      if (!preview.valid) process.exitCode = 5;
+    });
   schematic
     .command('write-kicad')
     .description('Write deterministic KiCad schematic files from valid schematic intent')
     .argument('<intent>')
     .requiredOption('--out <dir>', 'workspace output directory')
-    .action(async (intent: string, options: { out: string }) =>
-      printJson(await schematicWriteService.writeKicad(intent, options.out)),
+    .option('--production', 'require production-grade catalog-backed symbol geometry')
+    .action(async (intent: string, options: { out: string; production?: boolean }) =>
+      printJson(
+        await schematicWriteService.writeKicad(intent, options.out, {
+          production: Boolean(options.production),
+        }),
+      ),
     );
   schematic
     .command('validate-generated')
