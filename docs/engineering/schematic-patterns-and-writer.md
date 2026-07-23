@@ -40,6 +40,9 @@ Use `pcb schematic resolve-symbols path/to/intent.yaml` after drafting or editin
 resolver accepts exact catalog IDs, KiCad library IDs, and unambiguous symbol aliases. A populated
 catalog blocks missing or ambiguous component symbols before KiCad files are written; an empty
 catalog remains a warning so early projects can still preview structure while they ingest libraries.
+When a component resolves to a real KiCad symbol, every intent pin must exist on that symbol. Pin
+mismatches are blocking errors because the writer must not create fallback pins on top of a real
+library symbol.
 
 ## Learn from reference schematics
 

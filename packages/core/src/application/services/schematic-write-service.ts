@@ -75,6 +75,7 @@ export function buildWritePreview(
     ...symbolResolutionFindings,
     ...validateWriteStructure(intent),
     ...validateDrawingSheet(intent, drawingSheet),
+    ...validateSymbolPinCoverage(intent, resolvedSymbolsByComponent),
     ...validatePlacementPlan(placementPlan, drawingSheet),
     ...validateWiringPlan(intent, wiringPlan),
   ];
@@ -530,6 +531,33 @@ function resolvedSymbolRecordsByComponent(
       return symbol ? [[component.componentId, symbol] as const] : [];
     }),
   );
+}
+
+function validateSymbolPinCoverage(
+  intent: SchematicIntent,
+  resolvedSymbolsByComponent: Map<string, SymbolCatalogRecord>,
+): SchematicIntentFinding[] {
+  const findings: SchematicIntentFinding[] = [];
+  for (const component of intent.components) {
+    const symbol = resolvedSymbolsByComponent.get(component.id);
+    if (!symbol) continue;
+    const symbolPinNumbers = new Set(symbol.pins.map((pin) => pin.number));
+    const missingPinNumbers = component.pins
+      .map((pin) => pin.number)
+      .filter((pinNumber) => !symbolPinNumbers.has(pinNumber))
+      .sort((left, right) => left.localeCompare(right));
+    if (missingPinNumbers.length === 0) continue;
+    add(
+      findings,
+      'SCH_SYMBOL_PIN_MISMATCH',
+      'error',
+      'component',
+      component.id,
+      `${component.reference} uses pin(s) ${missingPinNumbers.join(', ')} that do not exist on resolved symbol ${symbol.libraryId}.`,
+      'Correct the intent pin numbers or resolve the component to the KiCad symbol variant that exposes those pins.',
+    );
+  }
+  return findings;
 }
 
 function placementReason(region: ComponentPlacement['region']): string {

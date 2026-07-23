@@ -475,6 +475,52 @@ describe('SchematicWriteService', () => {
     ]);
   });
 
+  it('blocks resolved symbols that do not expose intent pins', async () => {
+    const mismatchedIntent: SchematicIntent = {
+      ...intent,
+      components: [
+        {
+          ...intent.components[0]!,
+          pins: [{ number: '2', name: 'BOOT', requiredNetId: 'net:vin', noConnect: false }],
+        },
+      ],
+      connections: [
+        {
+          ...intent.connections[0]!,
+          endpoints: [{ componentId: 'component:u1', pinNumber: '2' }],
+        },
+      ],
+    };
+    const writer = new FakeWriter();
+    const service = new SchematicWriteService(
+      new FakeDocuments(mismatchedIntent),
+      writer,
+      new FakeStore({
+        schemaVersion: '1.0',
+        symbols: [symbol('symbol:mcu')],
+        footprints: [],
+        referencePatterns: [],
+      }),
+    );
+
+    const preview = await service.previewKicad('intent.yaml');
+
+    expect(preview.valid).toBe(false);
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_SYMBOL_PIN_MISMATCH',
+          severity: 'error',
+          location: { objectType: 'component', objectId: 'component:u1' },
+        }),
+      ]),
+    );
+    await expect(service.writeKicad('intent.yaml', 'out')).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+    expect(writer.writes).toBe(0);
+  });
+
   it('includes deterministic placement and orthogonal wiring plans in previews', async () => {
     const preview = await new SchematicWriteService(
       new FakeDocuments(layoutIntent),
