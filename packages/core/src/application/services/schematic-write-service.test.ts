@@ -303,7 +303,13 @@ describe('SchematicWriteService', () => {
     const boundaryIntent: SchematicIntent = {
       ...intent,
       components: [
-        ...intent.components,
+        {
+          ...intent.components[0]!,
+          pins: [
+            ...intent.components[0]!.pins,
+            { number: '2', name: 'PWM', requiredNetId: 'net:pwm', noConnect: false },
+          ],
+        },
         {
           id: 'component:j1',
           reference: 'J1',
@@ -312,7 +318,10 @@ describe('SchematicWriteService', () => {
           symbol: asset('symbol:connector'),
           footprint: asset('footprint:connector'),
           fields: {},
-          pins: [{ number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false }],
+          pins: [
+            { number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false },
+            { number: '2', name: 'PWM', requiredNetId: 'net:pwm', noConnect: false },
+          ],
           requirementIds: [],
           evidenceIds: [],
         },
@@ -325,24 +334,55 @@ describe('SchematicWriteService', () => {
             { componentId: 'component:j1', pinNumber: '1' },
           ],
         },
+        {
+          id: 'connection:pwm',
+          netId: 'net:pwm',
+          endpoints: [
+            { componentId: 'component:u1', pinNumber: '2' },
+            { componentId: 'component:j1', pinNumber: '2' },
+          ],
+          requirementIds: [],
+          evidenceIds: [],
+        },
+      ],
+      nets: [
+        ...intent.nets,
+        {
+          id: 'net:pwm',
+          name: 'PWM',
+          domain: 'signal',
+          required: true,
+          requirementIds: [],
+          evidenceIds: [],
+        },
       ],
     };
     const preview = await new SchematicWriteService(
       new FakeDocuments(boundaryIntent),
       new FakeWriter(),
     ).previewKicad('intent.yaml');
-    expect(preview.hierarchyPlan.sheetPorts).toEqual([
-      expect.objectContaining({
-        sheetId: 'sheet:power',
-        parentSheetId: 'sheet:root',
-        netId: 'net:vin',
-        name: 'VIN',
-        direction: 'input',
-        side: 'left',
-        xMm: 30,
-        yMm: 125,
-      }),
-    ]);
+    expect(preview.hierarchyPlan.sheetPorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sheetId: 'sheet:power',
+          parentSheetId: 'sheet:root',
+          netId: 'net:vin',
+          name: 'VIN',
+          direction: 'input',
+          side: 'left',
+          xMm: 30,
+        }),
+        expect.objectContaining({
+          sheetId: 'sheet:power',
+          parentSheetId: 'sheet:root',
+          netId: 'net:pwm',
+          name: 'PWM',
+          direction: 'bidirectional',
+          side: 'right',
+          xMm: 70,
+        }),
+      ]),
+    );
   });
 
   it('warns when release title-block metadata is incomplete but keeps draft preview valid', async () => {

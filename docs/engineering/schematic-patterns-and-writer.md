@@ -119,7 +119,8 @@ writer mutates files:
 - `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for
   ERC-compatible output.
 - `hierarchyPlan.sheetPorts` lists deterministic parent/child sheet pins for nets that cross sheet
-  boundaries, including direction, side, and generated coordinates.
+  boundaries, including direction, side, and generated coordinates. Input-like ports are placed on
+  the left edge; bidirectional and output-like ports are placed on the right edge.
 - Preview findings include blocking placement overlap and required-net connectivity checks before
   schematic generation.
 

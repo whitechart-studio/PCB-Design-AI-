@@ -139,6 +139,7 @@ const regionOrder: ComponentPlacement['region'][] = [
   'right-output',
   'bottom-ground',
 ];
+const childSheetWidthMm = 40;
 
 function buildPlacementPlan(
   intent: SchematicIntent,
@@ -321,12 +322,15 @@ function buildHierarchyPlan(intent: SchematicIntent): HierarchyPlan {
         .filter((candidate) => candidate.parentId === sheet.parentId)
         .sort((left, right) => left.id.localeCompare(right.id));
       const box = childSheetBox(siblings.findIndex((candidate) => candidate.id === sheet.id));
-      return ports.map((port, index): SheetPort => ({
-        ...port,
-        side: 'left',
-        xMm: box.x,
-        yMm: Number((box.y + 5 + index * 5).toFixed(2)),
-      }));
+      return ports.map((port, index): SheetPort => {
+        const side = sheetPortSide(port.direction);
+        return {
+          ...port,
+          side,
+          xMm: side === 'left' ? box.x : box.x + childSheetWidthMm,
+          yMm: Number((box.y + 5 + index * 5).toFixed(2)),
+        };
+      });
     })
     .sort(
       (left, right) =>
@@ -360,6 +364,10 @@ function sheetPortDirection(
   if (domain === 'power' || domain === 'clock' || domain === 'reset' || domain === 'interface')
     return 'input';
   return 'bidirectional';
+}
+
+function sheetPortSide(direction: SheetPort['direction']): SheetPort['side'] {
+  return direction === 'input' ? 'left' : 'right';
 }
 
 function resolveDrawingSheet(intent: SchematicIntent): ResolvedDrawingSheet {

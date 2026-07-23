@@ -426,6 +426,7 @@ describe('KicadSchematicWriter', () => {
       pins: [
         { number: '1', name: '3V3', requiredNetId: 'net:3v3', noConnect: false },
         { number: '2', name: 'RST', requiredNetId: 'net:rst', noConnect: false },
+        { number: '3', name: 'SIG', requiredNetId: 'net:sig', noConnect: false },
       ],
       requirementIds: [],
       evidenceIds: [],
@@ -462,24 +463,56 @@ describe('KicadSchematicWriter', () => {
         .map((component) => ({
           ...component,
           sheetId: 'sheet:regulator',
+          pins:
+            component.id === 'component:u1'
+              ? [
+                  ...component.pins,
+                  { number: '2', name: 'SIG', requiredNetId: 'net:sig', noConnect: false },
+                ]
+              : component.pins,
         }))
         .concat(rootConnector),
-      connections: intent.connections.map((connection) =>
-        connection.netId === 'net:3v3'
-          ? {
-              ...connection,
-              endpoints: [...connection.endpoints, { componentId: 'component:j1', pinNumber: '1' }],
-            }
-          : connection.netId === 'net:rst'
+      nets: [
+        ...intent.nets,
+        {
+          id: 'net:sig',
+          name: 'SIG',
+          domain: 'signal',
+          required: true,
+          requirementIds: [],
+          evidenceIds: [],
+        },
+      ],
+      connections: intent.connections
+        .map((connection) =>
+          connection.netId === 'net:3v3'
             ? {
                 ...connection,
                 endpoints: [
                   ...connection.endpoints,
-                  { componentId: 'component:j1', pinNumber: '2' },
+                  { componentId: 'component:j1', pinNumber: '1' },
                 ],
               }
-            : connection,
-      ),
+            : connection.netId === 'net:rst'
+              ? {
+                  ...connection,
+                  endpoints: [
+                    ...connection.endpoints,
+                    { componentId: 'component:j1', pinNumber: '2' },
+                  ],
+                }
+              : connection,
+        )
+        .concat({
+          id: 'connection:sig',
+          netId: 'net:sig',
+          endpoints: [
+            { componentId: 'component:u1', pinNumber: '2' },
+            { componentId: 'component:j1', pinNumber: '3' },
+          ],
+          requirementIds: [],
+          evidenceIds: [],
+        }),
     };
 
     const assets = new MemoryAssets();
@@ -503,6 +536,9 @@ describe('KicadSchematicWriter', () => {
     );
     expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "3V3" input');
     expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "RST" input');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "SIG" bidirectional');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(at 70 135 0)');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(wire (pts (xy 70 135) (xy 78 135))');
     expect(assets.files.get('out/main.kicad_sch')).toContain('(page "1")');
     expect(assets.files.get('out/power.kicad_sch')).toContain(
       '(property "Sheetfile" "regulator.kicad_sch")',

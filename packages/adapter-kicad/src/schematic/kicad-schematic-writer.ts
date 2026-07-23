@@ -14,6 +14,7 @@ type WriterComponentPlacement = {
 };
 type NetRoute = SchematicWritePreview['wiringPlan']['netRoutes'][number];
 type SheetPort = SchematicWritePreview['hierarchyPlan']['sheetPorts'][number];
+const childSheetWidthMm = 40;
 
 export class KicadSchematicWriter implements SchematicWriterPort {
   constructor(private readonly writer: AssetWriterPort) {}
@@ -371,7 +372,7 @@ function renderSheetPortConnections(
     .filter((port) => port.parentSheetId === sheetId)
     .flatMap((port) => {
       const pinPosition = { x: port.xMm, y: port.yMm };
-      const labelPosition = { x: port.xMm - 8, y: port.yMm };
+      const labelPosition = { x: port.xMm + (port.side === 'left' ? -8 : 8), y: port.yMm };
       const net = nets.get(port.netId);
       const route = routes.get(port.netId) ?? fallbackRoute(net, 2);
       return [
@@ -492,7 +493,7 @@ function renderChildSheet(
   return [
     '  (sheet',
     `    (at ${x} ${y})`,
-    `    (size 40 ${height})`,
+    `    (size ${childSheetWidthMm} ${height})`,
     `    (uuid "${stableUuid(sheet.id)}")`,
     `    (property "Sheetname" "${quote(sheet.name)}")`,
     `    (property "Sheetfile" "${quote(sheet.file)}")`,
@@ -500,7 +501,7 @@ function renderChildSheet(
       renderSheetPin(
         port,
         {
-          x,
+          x: port.side === 'left' ? x : x + childSheetWidthMm,
           y: Number((y + 5 + portIndex * 5).toFixed(2)),
         },
         stableUuid(`${sheet.id}:${port.netId}:sheet-pin`),
@@ -513,7 +514,7 @@ function renderChildSheet(
 function renderSheetPin(port: SheetPort, at: Point, uuid: string): string {
   return [
     `    (pin "${quote(port.name)}" ${pinShape(port.direction)}`,
-    `      (at ${at.x} ${at.y} 180)`,
+    `      (at ${at.x} ${at.y} ${port.side === 'left' ? 180 : 0})`,
     '      (effects (font (size 1.27 1.27)))',
     `      (uuid "${uuid}")`,
     '    )',
@@ -552,15 +553,17 @@ function hierarchyPorts(intent: SchematicIntent, preview?: SchematicWritePreview
             (sheetId) => !descendantSheetIds.has(sheetId),
           );
           if (!hasInsideEndpoint || !hasOutsideEndpoint) return [];
+          const direction = sheetPortDirection(net.domain);
+          const side = sheetPortSide(direction);
           return [
             {
               sheetId: sheet.id,
               parentSheetId: sheet.parentId!,
               netId: net.id,
               name: net.name,
-              direction: sheetPortDirection(net.domain),
-              side: 'left' as const,
-              xMm: x,
+              direction,
+              side,
+              xMm: side === 'left' ? x : x + childSheetWidthMm,
               yMm: y,
               reason: `Net ${net.name} crosses the ${sheet.name} sheet boundary.`,
             },
@@ -602,6 +605,10 @@ function sheetPortDirection(
   if (domain === 'power' || domain === 'clock' || domain === 'reset' || domain === 'interface')
     return 'input';
   return 'bidirectional';
+}
+
+function sheetPortSide(direction: SheetPort['direction']): SheetPort['side'] {
+  return direction === 'input' ? 'left' : 'right';
 }
 
 function pinShape(direction: SheetPort['direction']): string {
