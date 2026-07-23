@@ -599,6 +599,48 @@ describe('SchematicWriteService', () => {
       placements.find((placement) => placement.componentId === 'component:tp1')?.reason,
     ).toContain('layout:testpoint-region');
   });
+
+  it('blocks placement previews that push components outside the drawing frame', async () => {
+    const outOfFrameIntent: SchematicIntent = {
+      ...layoutIntent,
+      drawingSheet: {
+        paper: 'A4',
+        title: 'Out of frame test',
+        revision: 'A',
+        date: '2026-07-23',
+        engineer: 'Codex',
+        fields: {},
+      },
+      layoutHints: [
+        {
+          id: 'layout:bad-coordinate',
+          kind: 'sheet-region',
+          objectIds: ['component:q1'],
+          xMm: 290,
+          yMm: 190,
+        },
+      ],
+    };
+
+    const writer = new FakeWriter();
+    const service = new SchematicWriteService(new FakeDocuments(outOfFrameIntent), writer);
+    const preview = await service.previewKicad('layout-intent.yaml');
+
+    expect(preview.valid).toBe(false);
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_PLACE_COMPONENT_OUT_OF_FRAME',
+          severity: 'error',
+          location: { objectType: 'component', objectId: 'component:q1' },
+        }),
+      ]),
+    );
+    await expect(service.writeKicad('layout-intent.yaml', 'out')).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+    expect(writer.writes).toBe(0);
+  });
 });
 
 function asset(assetId: string) {

@@ -109,7 +109,8 @@ writer mutates files:
   relative connection point, angle, length, and graphic end. Existing `layoutHints` are applied
   before validation: `sheet-region` can pin exact preview coordinates, `left-to-right-flow` can
   force ordered block flow, and `relative-placement` can place support parts from an anchor
-  component.
+  component. Placement validation fails closed when a hinted or generated component extends outside
+  the usable drawing frame for the selected paper size.
 - `wiringPlan.netRoutes` chooses the visual representation for each net: orthogonal wire segments,
   local/global labels, power symbols, ground symbols, or intentionally empty no-connect nets.
 - `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for

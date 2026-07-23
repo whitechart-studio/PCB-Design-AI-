@@ -75,7 +75,7 @@ export function buildWritePreview(
     ...symbolResolutionFindings,
     ...validateWriteStructure(intent),
     ...validateDrawingSheet(intent, drawingSheet),
-    ...validatePlacementPlan(placementPlan),
+    ...validatePlacementPlan(placementPlan, drawingSheet),
     ...validateWiringPlan(intent, wiringPlan),
   ];
   const root = rootSheet(intent);
@@ -568,10 +568,24 @@ function routeReason(style: NetRoute['style']): string {
   return `Two-endpoint net can use orthogonal wire segments on the schematic grid.`;
 }
 
-function validatePlacementPlan(plan: PlacementPlan): SchematicIntentFinding[] {
+function validatePlacementPlan(
+  plan: PlacementPlan,
+  drawingSheet: ResolvedDrawingSheet,
+): SchematicIntentFinding[] {
   const findings: SchematicIntentFinding[] = [];
+  const bounds = usableSheetBounds(drawingSheet.paper);
   for (let leftIndex = 0; leftIndex < plan.componentPlacements.length; leftIndex += 1) {
     const left = plan.componentPlacements[leftIndex]!;
+    if (outsideBounds(left, bounds))
+      add(
+        findings,
+        'SCH_PLACE_COMPONENT_OUT_OF_FRAME',
+        'error',
+        'component',
+        left.componentId,
+        `${left.reference} extends outside the ${drawingSheet.paper} drawing frame.`,
+        'Move the component with layout hints, choose a larger drawing sheet, or split the schematic across sheets.',
+      );
     for (
       let rightIndex = leftIndex + 1;
       rightIndex < plan.componentPlacements.length;
@@ -592,6 +606,48 @@ function validatePlacementPlan(plan: PlacementPlan): SchematicIntentFinding[] {
     }
   }
   return findings;
+}
+
+function usableSheetBounds(paper: string): {
+  minXmm: number;
+  minYmm: number;
+  maxXmm: number;
+  maxYmm: number;
+} {
+  const sheet = paperSizeMm(paper);
+  const marginMm = 12;
+  return {
+    minXmm: marginMm,
+    minYmm: marginMm,
+    maxXmm: sheet.widthMm - marginMm,
+    maxYmm: sheet.heightMm - marginMm,
+  };
+}
+
+function paperSizeMm(paper: string): { widthMm: number; heightMm: number } {
+  const normalized = paper.trim().toUpperCase();
+  const sizes: Record<string, { widthMm: number; heightMm: number }> = {
+    A4: { widthMm: 297, heightMm: 210 },
+    A3: { widthMm: 420, heightMm: 297 },
+    A2: { widthMm: 594, heightMm: 420 },
+    A1: { widthMm: 841, heightMm: 594 },
+    A0: { widthMm: 1189, heightMm: 841 },
+    LETTER: { widthMm: 279.4, heightMm: 215.9 },
+    LEGAL: { widthMm: 355.6, heightMm: 215.9 },
+  };
+  return sizes[normalized] ?? sizes['A4']!;
+}
+
+function outsideBounds(
+  placement: ComponentPlacement,
+  bounds: ReturnType<typeof usableSheetBounds>,
+): boolean {
+  return (
+    placement.xMm < bounds.minXmm ||
+    placement.yMm < bounds.minYmm ||
+    placement.xMm + placement.widthMm > bounds.maxXmm ||
+    placement.yMm + placement.heightMm > bounds.maxYmm
+  );
 }
 
 function validateWiringPlan(intent: SchematicIntent, plan: WiringPlan): SchematicIntentFinding[] {
