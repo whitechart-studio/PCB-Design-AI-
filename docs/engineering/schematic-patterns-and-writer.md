@@ -127,9 +127,10 @@ The KiCad writer consumes the preview plan when it emits `.kicad_sch` files. Com
 at the preview coordinates, route labels follow the selected local/global/power/ground style, and
 intent pins marked `noConnect` become explicit KiCad no-connect markers. If catalog-backed pin
 geometry is present, embedded library symbols and wire endpoints use those KiCad pin coordinates
-instead of generated fallback pin positions. Domain metadata is emitted as deterministic hidden
-schematic text so downstream visual QA can distinguish power, ground, and signal labels without
-changing netlist parsing.
+instead of generated fallback pin positions. Label stubs are placed outward from the catalog pin
+angle, so left, right, top, and bottom pins get readable local wiring. Domain metadata is emitted as
+deterministic hidden schematic text so downstream visual QA can distinguish power, ground, and
+signal labels without changing netlist parsing.
 
 ## Drawing sheet metadata
 

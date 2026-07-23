@@ -293,10 +293,7 @@ function renderConnections(
         );
         if (!pin) return [];
         const pinPosition = { x: placement.x + pin.xMm, y: placement.y + pin.yMm };
-        const labelPosition = {
-          x: pinPosition.x + (pin.xMm <= 0 ? -8 : 8),
-          y: pinPosition.y,
-        };
+        const labelPosition = outwardLabelPosition(pin, pinPosition);
         const net = nets.get(connection.netId);
         const name = net?.name ?? connection.netId;
         const route =
@@ -351,6 +348,15 @@ function renderConnections(
         }),
     );
   return [...connections, ...noConnects];
+}
+
+function outwardLabelPosition(pin: PinPlacement, pinPosition: Point): Point {
+  const radians = (normalizedAngle(pin.angleDeg) * Math.PI) / 180;
+  const distanceMm = 8;
+  return {
+    x: roundMm(pinPosition.x - Math.cos(radians) * distanceMm),
+    y: roundMm(pinPosition.y - Math.sin(radians) * distanceMm),
+  };
 }
 
 function renderSheetPortConnections(
@@ -675,4 +681,12 @@ function stableUuid(value: string): string {
 
 function quote(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function normalizedAngle(angleDeg: number): number {
+  return ((angleDeg % 360) + 360) % 360;
+}
+
+function roundMm(value: number): number {
+  return Number(value.toFixed(2));
 }

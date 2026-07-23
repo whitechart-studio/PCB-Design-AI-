@@ -410,6 +410,8 @@ describe('KicadSchematicWriter', () => {
       '(pin input line\n          (at -10 2.54 0)\n          (length 5.08)',
     );
     expect(written).toContain('(wire (pts (xy 90 37.54) (xy 82 37.54))');
+    expect(written).toContain('(wire (pts (xy 60 9.92) (xy 60 1.92))');
+    expect(written).toContain('(wire (pts (xy 60 20.08) (xy 60 28.08))');
   });
 
   it('writes nested hierarchical sheets that the reader parses recursively', async () => {
