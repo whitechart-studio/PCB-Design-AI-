@@ -80,6 +80,18 @@ export class SchematicDeveloperService {
           safety: 'blocks invalid intent before generation',
         },
         {
+          command: 'pcb schematic qa analyze <intent> --bundle <bundle> --pattern <pattern>',
+          mutates: false,
+          output: 'pin-role connectivity QA report',
+          safety: 'reads intent and installed bundle metadata without mutating schematic files',
+        },
+        {
+          command: 'pcb schematic qa propose <intent> --bundle <bundle> --pattern <pattern>',
+          mutates: false,
+          output: 'approval-required connection repair proposals',
+          safety: 'proposes explicit operations for review but does not apply them',
+        },
+        {
           command: 'pcb schematic preview-kicad <intent>',
           mutates: false,
           output: 'deterministic KiCad write preview',
@@ -123,6 +135,7 @@ export class SchematicDeveloperService {
         'learn from reference schematics when a comparable professional design exists',
         'draft SchematicIntent from pattern or agent input',
         'validate SchematicIntent',
+        'run schematic QA and review proposed pin-connection fixes',
         'preview KiCad generation without writing files',
         'write KiCad schematic files',
         'inspect hierarchy and page order',
@@ -228,6 +241,20 @@ export class SchematicDeveloperService {
           mcpTool: 'validate_schematic_intent',
           purpose:
             'Block invalid endpoints, missing nets, unallocated requirements, and policy gates.',
+        },
+        {
+          id: 'qa-analyze',
+          command: `pcb schematic qa analyze ${intentPath} --bundle ${bundleRef} --pattern ${patternId}`,
+          mcpTool: 'analyze_schematic_qa',
+          purpose:
+            'Analyze pin-role connectivity, bundle rules, and support-circuit risks before previewing KiCad output.',
+        },
+        {
+          id: 'qa-propose',
+          command: `pcb schematic qa propose ${intentPath} --bundle ${bundleRef} --pattern ${patternId}`,
+          mcpTool: 'propose_schematic_qa_fixes',
+          purpose:
+            'Return approval-required connection or support-circuit repair proposals when QA finds correctable issues.',
         },
         {
           id: 'preview-kicad',

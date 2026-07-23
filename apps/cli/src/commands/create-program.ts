@@ -21,6 +21,8 @@ import {
   type SchematicKnowledgeService,
   type SchematicSymbolResolutionService,
   type SchematicPatternService,
+  type SchematicQaService,
+  type SchematicQaOptions,
   type SchematicResolverService,
   type SchematicWriteService,
   type BoardAnalysisService,
@@ -56,6 +58,7 @@ export function createProgram(
   schematicIntentService: SchematicIntentService,
   schematicResolverService: SchematicResolverService,
   schematicPatternService: SchematicPatternService,
+  schematicQaService: SchematicQaService,
   schematicWriteService: SchematicWriteService,
   generatedSchematicValidationService: GeneratedSchematicValidationService,
   guardedEditService: GuardedEditService,
@@ -529,6 +532,31 @@ export function createProgram(
       printJson(report);
       if (!report.valid) process.exitCode = 5;
     });
+  const schematicQa = schematic
+    .command('qa')
+    .description('Analyze SchematicIntent pin connections and propose guarded fixes');
+  schematicQa
+    .command('analyze')
+    .description('Analyze pin-role connectivity before KiCad schematic generation')
+    .argument('<intent>')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(async (intent: string, options: { bundle?: string; pattern?: string }) => {
+      const report = await schematicQaService.analyze(intent, qaOptions(options));
+      printJson(report);
+      if (report.status === 'blocked') process.exitCode = 5;
+    });
+  schematicQa
+    .command('propose')
+    .description('Create approval-required connection repair proposals from schematic QA findings')
+    .argument('<intent>')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(async (intent: string, options: { bundle?: string; pattern?: string }) => {
+      const report = await schematicQaService.propose(intent, qaOptions(options));
+      printJson(report);
+      if (report.status === 'blocked') process.exitCode = 5;
+    });
   const schematicPatterns = schematic
     .command('patterns')
     .description('Discover reusable schematic support-circuit patterns');
@@ -930,6 +958,13 @@ function numericOption(value: string, name: string): number {
   if (!Number.isSafeInteger(parsed))
     throw new PcbError('INVALID_REQUEST', `${name} must be an integer.`);
   return parsed;
+}
+
+function qaOptions(options: { bundle?: string; pattern?: string }): SchematicQaOptions {
+  return {
+    ...(options.bundle ? { bundleRef: options.bundle } : {}),
+    ...(options.pattern ? { patternId: options.pattern } : {}),
+  };
 }
 
 function failurePolicy(value: string): 'error' | 'warning' | 'never' {

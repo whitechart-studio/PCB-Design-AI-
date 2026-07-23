@@ -15,6 +15,28 @@ source provenance, trust state, component summaries, patterns, rules, and reprod
 Agents may search broad imported knowledge, but build-ready schematic generation must respect trust
 state and project policy.
 
+## Schematic QA Layer
+
+Knowledge bundles also drive the schematic QA layer. The QA command reads a `SchematicIntent`,
+loads an optional manufacturer bundle pattern, infers pin roles from bundle component intelligence,
+and checks whether the declared connections match the required symbol, net, and support-circuit
+roles.
+
+```bash
+pcb schematic qa analyze fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge
+
+pcb schematic qa propose fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge
+```
+
+`analyze` is read-only and returns pin-to-net inference, bundle-rule findings, and support-circuit
+risks before KiCad files are generated. `propose` is also read-only: it returns explicit,
+approval-required operations such as connecting a pin to an existing net or adding a required
+support component, but it never rewires the intent by itself.
+
 ## CLI
 
 ```bash

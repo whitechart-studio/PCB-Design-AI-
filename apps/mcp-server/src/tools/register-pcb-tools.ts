@@ -28,6 +28,7 @@ import type {
   SchematicKnowledgeService,
   SchematicSymbolResolutionService,
   SchematicPatternService,
+  SchematicQaService,
   SchematicResolverService,
   ManufacturingExportService,
   ManufacturingJobsetService,
@@ -95,6 +96,7 @@ export function registerPcbTools(
   schematicIntentService: SchematicIntentService,
   schematicResolverService: SchematicResolverService,
   schematicPatternService: SchematicPatternService,
+  schematicQaService: SchematicQaService,
   schematicWriteService: SchematicWriteService,
   generatedSchematicValidationService: GeneratedSchematicValidationService,
   guardedEditService: GuardedEditService,
@@ -501,6 +503,46 @@ export function registerPcbTools(
     },
     async ({ intentPath }) =>
       result(await schematicSymbolResolutionService.resolveIntent(intentPath)),
+  );
+  server.registerTool(
+    'analyze_schematic_qa',
+    {
+      title: 'Analyze schematic QA',
+      description:
+        'Analyze SchematicIntent pin-role connectivity, bundle pattern requirements, and known support-circuit risks without writing files.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        bundleId: z.string().min(1).optional(),
+        patternId: z.string().min(1).optional(),
+      },
+    },
+    async ({ intentPath, bundleId, patternId }) =>
+      result(
+        await schematicQaService.analyze(intentPath, {
+          ...(bundleId ? { bundleRef: bundleId } : {}),
+          ...(patternId ? { patternId } : {}),
+        }),
+      ),
+  );
+  server.registerTool(
+    'propose_schematic_qa_fixes',
+    {
+      title: 'Propose schematic QA fixes',
+      description:
+        'Create deterministic, approval-required pin connection and support-circuit repair proposals from schematic QA findings. This tool cannot apply changes.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        bundleId: z.string().min(1).optional(),
+        patternId: z.string().min(1).optional(),
+      },
+    },
+    async ({ intentPath, bundleId, patternId }) =>
+      result(
+        await schematicQaService.propose(intentPath, {
+          ...(bundleId ? { bundleRef: bundleId } : {}),
+          ...(patternId ? { patternId } : {}),
+        }),
+      ),
   );
   server.registerTool(
     'draft_schematic_intent',

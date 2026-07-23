@@ -34,6 +34,8 @@ const readOnlyTools = [
   'inspect_reference_schematic_pattern',
   'resolve_schematic_reference',
   'resolve_schematic_symbols',
+  'analyze_schematic_qa',
+  'propose_schematic_qa_fixes',
   'draft_schematic_intent',
   'validate_schematic_intent',
   'preview_kicad_schematic',

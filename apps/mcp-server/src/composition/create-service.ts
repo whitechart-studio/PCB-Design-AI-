@@ -32,6 +32,7 @@ import {
   SchematicKnowledgeService,
   SchematicSymbolResolutionService,
   SchematicPatternService,
+  SchematicQaService,
   SchematicResolverService,
   ManufacturingExportService,
   ManufacturingJobsetService,
@@ -163,6 +164,18 @@ export function createSchematicPatternService(): SchematicPatternService {
     new FileSchematicKnowledgeStore(
       workspace,
       `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
+    ),
+  );
+}
+
+export function createSchematicQaService(): SchematicQaService {
+  const workspace = createWorkspace();
+  const documents = new StructuredDocumentLoader(workspace);
+  return new SchematicQaService(
+    documents,
+    new BundleService(
+      documents,
+      new FileBundleStore(workspace, process.env['PCB_BUNDLE_ROOT'] ?? '.pcb/bundles'),
     ),
   );
 }

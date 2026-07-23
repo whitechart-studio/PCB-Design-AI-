@@ -103,6 +103,10 @@ describe('registerPcbTools', () => {
       service({ validate: { schemaVersion: '1.0', valid: true, findings: [] } }),
       service({ resolve: { schemaVersion: '1.0', status: 'resolved', references: [] } }),
       service({ draft: { schemaVersion: '1.0', patternId: 'pull-up' } }),
+      service({
+        analyze: { schemaVersion: '1.0', intentId: 'intent:test', status: 'passed' },
+        propose: { schemaVersion: '1.0', intentId: 'intent:test', status: 'no-change' },
+      }),
       { writeKicad, previewKicad: vi.fn().mockResolvedValue({ schemaVersion: '1.0' }) } as never,
       service({
         validate: validateGenerated,
@@ -171,6 +175,8 @@ describe('registerPcbTools', () => {
         'plan_schematic_generation',
         'resolve_schematic_reference',
         'resolve_schematic_symbols',
+        'analyze_schematic_qa',
+        'propose_schematic_qa_fixes',
         'draft_schematic_intent',
         'validate_schematic_intent',
         'preview_kicad_schematic',
