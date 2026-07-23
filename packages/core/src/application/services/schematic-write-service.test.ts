@@ -441,6 +441,40 @@ describe('SchematicWriteService', () => {
     );
   });
 
+  it('carries resolved KiCad symbol geometry into the write preview', async () => {
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(intent),
+      new FakeWriter(),
+      new FakeStore({
+        schemaVersion: '1.0',
+        symbols: [symbol('symbol:mcu')],
+        footprints: [],
+        referencePatterns: [],
+      }),
+    ).previewKicad('intent.yaml');
+
+    expect(preview.valid).toBe(true);
+    expect(preview.placementPlan.componentPlacements).toEqual([
+      expect.objectContaining({
+        componentId: 'component:u1',
+        symbolId: 'symbol:mcu',
+        libraryId: 'Device:mcu',
+        geometrySource: 'catalog',
+        pinPlacements: [
+          expect.objectContaining({
+            number: '1',
+            name: 'VIN',
+            xMm: -2.54,
+            yMm: 0,
+            angleDeg: 0,
+            lengthMm: 2.54,
+            source: 'catalog',
+          }),
+        ],
+      }),
+    ]);
+  });
+
   it('includes deterministic placement and orthogonal wiring plans in previews', async () => {
     const preview = await new SchematicWriteService(
       new FakeDocuments(layoutIntent),

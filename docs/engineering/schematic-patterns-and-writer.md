@@ -104,7 +104,9 @@ writer mutates files:
 
 - `placementPlan.componentPlacements` assigns each component to a deterministic grid coordinate and
   schematic region such as `left-edge`, `center-control`, `right-output`, `top-rail`, or
-  `bottom-ground`.
+  `bottom-ground`. When a component resolves against the KiCad symbol catalog, the placement also
+  carries the resolved symbol ID, library ID, symbol-bounds-derived size, and every catalog pin's
+  relative connection point, angle, length, and graphic end.
 - `wiringPlan.netRoutes` chooses the visual representation for each net: orthogonal wire segments,
   local/global labels, power symbols, ground symbols, or intentionally empty no-connect nets.
 - `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for
@@ -116,9 +118,11 @@ writer mutates files:
 
 The KiCad writer consumes the preview plan when it emits `.kicad_sch` files. Components are written
 at the preview coordinates, route labels follow the selected local/global/power/ground style, and
-intent pins marked `noConnect` become explicit KiCad no-connect markers. Domain metadata is emitted
-as deterministic hidden schematic text so downstream visual QA can distinguish power, ground, and
-signal labels without changing netlist parsing.
+intent pins marked `noConnect` become explicit KiCad no-connect markers. If catalog-backed pin
+geometry is present, embedded library symbols and wire endpoints use those KiCad pin coordinates
+instead of generated fallback pin positions. Domain metadata is emitted as deterministic hidden
+schematic text so downstream visual QA can distinguish power, ground, and signal labels without
+changing netlist parsing.
 
 ## Drawing sheet metadata
 

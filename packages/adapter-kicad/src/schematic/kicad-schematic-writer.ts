@@ -4,7 +4,14 @@ import type { SchematicIntent, SchematicWritePreview, SchematicWriteResult } fro
 import type { AssetWriterPort, SchematicWriterPort } from '@pcb/core';
 
 type Point = { x: number; y: number };
-type PinPlacement = { number: string; name: string; electricalType: string; relative: Point };
+type ComponentPlacement = SchematicWritePreview['placementPlan']['componentPlacements'][number];
+type PinPlacement = ComponentPlacement['pinPlacements'][number];
+type WriterComponentPlacement = {
+  x: number;
+  y: number;
+  libraryId?: string;
+  pinPlacements: PinPlacement[];
+};
 type NetRoute = SchematicWritePreview['wiringPlan']['netRoutes'][number];
 type SheetPort = SchematicWritePreview['hierarchyPlan']['sheetPorts'][number];
 
@@ -44,7 +51,7 @@ function renderSheet(
     .sort((left, right) => left.id.localeCompare(right.id));
   const placements = componentPlacements(components, sheetId, preview);
   const sheetPorts = hierarchyPorts(intent, preview);
-  const librarySymbols = renderLibrarySymbols(components);
+  const librarySymbols = renderLibrarySymbols(components, placements);
   const symbols = components.map((component) =>
     renderComponent(component, placements.get(component.id)!),
   );
@@ -125,17 +132,29 @@ function componentPlacements(
   components: SchematicIntent['components'],
   sheetId: string,
   preview?: SchematicWritePreview,
-): Map<string, Point> {
+): Map<string, WriterComponentPlacement> {
   const fromPreview = new Map(
     (preview?.placementPlan.componentPlacements ?? [])
       .filter((placement) => placement.sheetId === sheetId)
-      .map((placement) => [placement.componentId, { x: placement.xMm, y: placement.yMm }]),
+      .map((placement) => [
+        placement.componentId,
+        {
+          x: placement.xMm,
+          y: placement.yMm,
+          ...(placement.libraryId ? { libraryId: placement.libraryId } : {}),
+          pinPlacements: placement.pinPlacements,
+        },
+      ]),
   );
   if (components.every((component) => fromPreview.has(component.id))) return fromPreview;
   return new Map(
     components.map((component, index) => [
       component.id,
-      { x: 30 + (index % 4) * 45, y: 30 + Math.floor(index / 4) * 35 },
+      {
+        x: 30 + (index % 4) * 45,
+        y: 30 + Math.floor(index / 4) * 35,
+        pinPlacements: generatedPinPlacements(component),
+      },
     ]),
   );
 }
@@ -144,13 +163,18 @@ function drawingSheetFor(intent: SchematicIntent): NonNullable<SchematicIntent['
   return intent.drawingSheet ?? { paper: 'A4', fields: {} };
 }
 
-function renderLibrarySymbols(components: SchematicIntent['components']): string {
+function renderLibrarySymbols(
+  components: SchematicIntent['components'],
+  placements: Map<string, WriterComponentPlacement>,
+): string {
   const byLibraryId = new Map<string, PinPlacement[]>();
   for (const component of components) {
-    const libraryId = libraryIdFor(component);
+    const placement = placements.get(component.id);
+    const libraryId = libraryIdFor(component, placement);
     const existing = byLibraryId.get(libraryId) ?? [];
     const byNumber = new Map(existing.map((pin) => [pin.number, pin]));
-    for (const pin of pinPlacements(component)) byNumber.set(pin.number, pin);
+    for (const pin of placement?.pinPlacements ?? generatedPinPlacements(component))
+      byNumber.set(pin.number, pin);
     byLibraryId.set(
       libraryId,
       [...byNumber.values()].sort((left, right) => left.number.localeCompare(right.number)),
@@ -181,7 +205,10 @@ function renderLibrarySymbols(components: SchematicIntent['components']): string
   return ['  (lib_symbols', ...rendered, '  )'].join('\n');
 }
 
-function renderComponent(component: SchematicIntent['components'][number], at: Point): string {
+function renderComponent(
+  component: SchematicIntent['components'][number],
+  at: WriterComponentPlacement,
+): string {
   const properties = [
     ['Reference', component.reference, { x: at.x, y: at.y - 7.62, hide: false }],
     ['Value', component.value, { x: at.x, y: at.y + 7.62, hide: false }],
@@ -195,7 +222,7 @@ function renderComponent(component: SchematicIntent['components'][number], at: P
   ] as const;
   return [
     '  (symbol',
-    `    (lib_id "${quote(libraryIdFor(component))}")`,
+    `    (lib_id "${quote(libraryIdFor(component, at))}")`,
     `    (at ${at.x} ${at.y} 0)`,
     '    (unit 1)',
     '    (exclude_from_sim no)',
@@ -206,7 +233,7 @@ function renderComponent(component: SchematicIntent['components'][number], at: P
     ...properties.map(([key, value, propertyAt]) =>
       renderProperty(key, value, propertyAt.x, propertyAt.y, propertyAt.hide),
     ),
-    ...component.pins
+    ...at.pinPlacements
       .sort((left, right) => left.number.localeCompare(right.number))
       .map(
         (pin) =>
@@ -219,8 +246,8 @@ function renderComponent(component: SchematicIntent['components'][number], at: P
 function renderLibraryPin(pin: PinPlacement): string {
   return [
     `        (pin ${pin.electricalType} line`,
-    `          (at ${pin.relative.x} ${pin.relative.y} 0)`,
-    '          (length 2.54)',
+    `          (at ${pin.xMm} ${pin.yMm} ${pin.angleDeg})`,
+    `          (length ${pin.lengthMm})`,
     `          (name "${quote(pin.name)}"`,
     '            (effects (font (size 1.27 1.27))))',
     `          (number "${quote(pin.number)}"`,
@@ -242,7 +269,7 @@ function renderProperty(key: string, value: string, x: number, y: number, hide: 
 function renderConnections(
   intent: SchematicIntent,
   sheetId: string,
-  placements: Map<string, Point>,
+  placements: Map<string, WriterComponentPlacement>,
   preview?: SchematicWritePreview,
   sheetPorts: SheetPort[] = [],
 ): string[] {
@@ -260,14 +287,14 @@ function renderConnections(
       connection.endpoints.flatMap((endpoint, endpointIndex) => {
         const component = components.get(endpoint.componentId);
         if (!component || component.sheetId !== sheetId) return [];
-        const pin = pinPlacements(component).find(
+        const placement = placements.get(component.id)!;
+        const pin = placement.pinPlacements.find(
           (candidate) => candidate.number === endpoint.pinNumber,
         );
         if (!pin) return [];
-        const at = placements.get(component.id)!;
-        const pinPosition = { x: at.x + pin.relative.x, y: at.y + pin.relative.y };
+        const pinPosition = { x: placement.x + pin.xMm, y: placement.y + pin.yMm };
         const labelPosition = {
-          x: pinPosition.x + (pin.relative.x <= 0 ? -8 : 8),
+          x: pinPosition.x + (pin.xMm <= 0 ? -8 : 8),
           y: pinPosition.y,
         };
         const net = nets.get(connection.netId);
@@ -309,12 +336,15 @@ function renderConnections(
       component.pins
         .filter((pin) => pin.noConnect)
         .flatMap((pin) => {
-          const pinPlacement = pinPlacements(component).find(
+          const placement = placements.get(component.id);
+          const pinPlacement = placement?.pinPlacements.find(
             (candidate) => candidate.number === pin.number,
           );
-          const at = placements.get(component.id);
-          if (!pinPlacement || !at) return [];
-          const position = { x: at.x + pinPlacement.relative.x, y: at.y + pinPlacement.relative.y };
+          if (!pinPlacement || !placement) return [];
+          const position = {
+            x: placement.x + pinPlacement.xMm,
+            y: placement.y + pinPlacement.yMm,
+          };
           return [
             `  (no_connect (at ${position.x} ${position.y}) (uuid "${stableUuid(`${component.id}:${pin.number}:no-connect`)}"))`,
           ];
@@ -572,18 +602,33 @@ function pinShape(direction: SheetPort['direction']): string {
   return direction === 'bidirectional' ? 'bidirectional' : direction;
 }
 
-function pinPlacements(component: SchematicIntent['components'][number]): PinPlacement[] {
+function generatedPinPlacements(component: SchematicIntent['components'][number]): PinPlacement[] {
   const sorted = [...component.pins].sort((left, right) => left.number.localeCompare(right.number));
   const midpoint = (sorted.length - 1) / 2;
-  return sorted.map((pin, index) => ({
-    number: pin.number,
-    name: pin.name ?? pin.number,
-    electricalType: pin.electricalType ?? 'passive',
-    relative: { x: index % 2 === 0 ? -5 : 5, y: Number(((index - midpoint) * 5).toFixed(2)) },
-  }));
+  return sorted.map((pin, index) => {
+    const xMm = index % 2 === 0 ? -5 : 5;
+    const yMm = Number(((index - midpoint) * 5).toFixed(2));
+    return {
+      number: pin.number,
+      name: pin.name ?? pin.number,
+      electricalType: pin.electricalType ?? 'passive',
+      hidden: false,
+      xMm,
+      yMm,
+      angleDeg: xMm <= 0 ? 0 : 180,
+      lengthMm: 2.54,
+      graphicEndXmm: Number((xMm + (xMm <= 0 ? 2.54 : -2.54)).toFixed(2)),
+      graphicEndYmm: yMm,
+      source: 'intent-generated',
+    };
+  });
 }
 
-function libraryIdFor(component: SchematicIntent['components'][number]): string {
+function libraryIdFor(
+  component: SchematicIntent['components'][number],
+  placement?: WriterComponentPlacement,
+): string {
+  if (placement?.libraryId) return placement.libraryId;
   const explicit = component.fields['KiCadSymbol'] ?? component.fields['kicadSymbol'];
   if (explicit) return explicit;
   const assetId = component.symbol.assetId;

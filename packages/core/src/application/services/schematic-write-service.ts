@@ -6,6 +6,7 @@ import {
   type SchematicIntentFinding,
   type SchematicWritePreview,
   type SchematicWriteResult,
+  type SymbolCatalogRecord,
 } from '@pcb/contracts';
 import type { SchematicKnowledgeStorePort } from '../ports/schematic-knowledge-store-port.js';
 import type { SchematicWriterPort } from '../ports/schematic-writer-port.js';
@@ -55,12 +56,19 @@ export function buildWritePreview(
   intent: SchematicIntent,
   symbolCatalog?: SchematicKnowledgeCatalog,
 ): SchematicWritePreview {
-  const placementPlan = buildPlacementPlan(intent);
+  const symbolResolutionReport = symbolCatalog
+    ? resolveIntentSymbols(intent, symbolCatalog)
+    : undefined;
+  const resolvedSymbolsByComponent = resolvedSymbolRecordsByComponent(
+    symbolCatalog,
+    symbolResolutionReport,
+  );
+  const placementPlan = buildPlacementPlan(intent, resolvedSymbolsByComponent);
   const wiringPlan = buildWiringPlan(intent);
   const hierarchyPlan = buildHierarchyPlan(intent);
   const drawingSheet = resolveDrawingSheet(intent);
-  const symbolResolutionFindings = symbolCatalog
-    ? symbolResolutionFindingsForPreview(resolveIntentSymbols(intent, symbolCatalog))
+  const symbolResolutionFindings = symbolResolutionReport
+    ? symbolResolutionFindingsForPreview(symbolResolutionReport)
     : [];
   const findings = [
     ...validateSchematicIntent(intent),
@@ -101,6 +109,7 @@ export function buildWritePreview(
 
 type PlacementPlan = SchematicWritePreview['placementPlan'];
 type ComponentPlacement = PlacementPlan['componentPlacements'][number];
+type PinPlacement = ComponentPlacement['pinPlacements'][number];
 type WiringPlan = SchematicWritePreview['wiringPlan'];
 type NetRoute = WiringPlan['netRoutes'][number];
 type HierarchyPlan = SchematicWritePreview['hierarchyPlan'];
@@ -130,7 +139,10 @@ const regionOrder: ComponentPlacement['region'][] = [
   'bottom-ground',
 ];
 
-function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
+function buildPlacementPlan(
+  intent: SchematicIntent,
+  resolvedSymbolsByComponent: Map<string, SymbolCatalogRecord> = new Map(),
+): PlacementPlan {
   const placements: ComponentPlacement[] = [];
   for (const sheet of intent.sheets.sort((left, right) => left.id.localeCompare(right.id))) {
     const components = intent.components
@@ -144,7 +156,9 @@ function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
       );
     const nextY = new Map<ComponentPlacement['region'], number>();
     for (const { component, region } of components) {
-      const size = componentSize(component);
+      const symbol = resolvedSymbolsByComponent.get(component.id);
+      const pinPlacements = componentPinPlacements(component, symbol);
+      const size = componentSize(component, symbol, pinPlacements);
       const yMm = nextY.get(region) ?? regionBaseY[region];
       nextY.set(region, yMm + Math.max(18, size.heightMm + 8));
       placements.push({
@@ -155,6 +169,9 @@ function buildPlacementPlan(intent: SchematicIntent): PlacementPlan {
         xMm: regionX[region],
         yMm,
         ...size,
+        ...(symbol ? { symbolId: symbol.id, libraryId: symbol.libraryId } : {}),
+        geometrySource: symbol ? 'catalog' : 'intent-generated',
+        pinPlacements,
         reason: placementReason(region),
       });
     }
@@ -355,15 +372,111 @@ function supportRegion(
   return 'center-control';
 }
 
-function componentSize(component: SchematicIntent['components'][number]): {
+function componentSize(
+  component: SchematicIntent['components'][number],
+  symbol: SymbolCatalogRecord | undefined,
+  pinPlacements: PinPlacement[],
+): {
   widthMm: number;
   heightMm: number;
 } {
+  if (symbol?.bounds)
+    return {
+      widthMm: Math.max(12, Number((symbol.bounds.widthMm + 10).toFixed(2))),
+      heightMm: Math.max(10, Number((symbol.bounds.heightMm + 8).toFixed(2))),
+    };
+  if (pinPlacements.length > 0) {
+    const xs = pinPlacements.flatMap((pin) => [pin.xMm, pin.graphicEndXmm]);
+    const ys = pinPlacements.flatMap((pin) => [pin.yMm, pin.graphicEndYmm]);
+    return {
+      widthMm: Math.max(12, Number((Math.max(...xs) - Math.min(...xs) + 10).toFixed(2))),
+      heightMm: Math.max(10, Number((Math.max(...ys) - Math.min(...ys) + 8).toFixed(2))),
+    };
+  }
   const pinCount = component.pins.length;
   return {
     widthMm: Math.max(12, Math.min(36, 8 + Math.ceil(pinCount / 2) * 3)),
     heightMm: Math.max(10, Math.min(48, 8 + pinCount * 2)),
   };
+}
+
+function componentPinPlacements(
+  component: SchematicIntent['components'][number],
+  symbol?: SymbolCatalogRecord,
+): PinPlacement[] {
+  const intentPinsByNumber = new Map(component.pins.map((pin) => [pin.number, pin]));
+  const catalogPins =
+    symbol?.pins.map((pin): PinPlacement => {
+      const geometry = pin.geometry;
+      return {
+        number: pin.number,
+        name: pin.name,
+        electricalType: pin.electricalType,
+        hidden: pin.hidden,
+        xMm: geometry?.connectionPoint.xMm ?? 0,
+        yMm: geometry?.connectionPoint.yMm ?? 0,
+        angleDeg: geometry?.angleDeg ?? 0,
+        lengthMm: geometry?.lengthMm ?? 2.54,
+        graphicEndXmm: geometry?.graphicEnd.xMm ?? 0,
+        graphicEndYmm: geometry?.graphicEnd.yMm ?? 0,
+        source: geometry ? 'catalog' : 'intent-generated',
+      };
+    }) ?? [];
+  const catalogPinNumbers = new Set(catalogPins.map((pin) => pin.number));
+  const missingIntentPins = [...intentPinsByNumber.values()]
+    .filter((pin) => !catalogPinNumbers.has(pin.number))
+    .sort((left, right) => left.number.localeCompare(right.number));
+  if (missingIntentPins.length === 0 && catalogPins.length > 0)
+    return catalogPins.sort((left, right) => left.number.localeCompare(right.number));
+  const generatedPins = generatedPinPlacements(
+    missingIntentPins.length ? missingIntentPins : component.pins,
+  );
+  const generatedByNumber = new Map(generatedPins.map((pin) => [pin.number, pin]));
+  return [
+    ...catalogPins,
+    ...missingIntentPins.map((pin) => generatedByNumber.get(pin.number)!),
+  ].sort((left, right) => left.number.localeCompare(right.number));
+}
+
+function generatedPinPlacements(
+  pins: SchematicIntent['components'][number]['pins'],
+): PinPlacement[] {
+  const sorted = [...pins].sort((left, right) => left.number.localeCompare(right.number));
+  const midpoint = (sorted.length - 1) / 2;
+  return sorted.map((pin, index) => {
+    const xMm = index % 2 === 0 ? -5 : 5;
+    const yMm = Number(((index - midpoint) * 5).toFixed(2));
+    const angleDeg = xMm <= 0 ? 0 : 180;
+    const graphicEndXmm = Number((xMm + (xMm <= 0 ? 2.54 : -2.54)).toFixed(2));
+    return {
+      number: pin.number,
+      name: pin.name ?? pin.number,
+      electricalType: pin.electricalType ?? 'passive',
+      hidden: false,
+      xMm,
+      yMm,
+      angleDeg,
+      lengthMm: 2.54,
+      graphicEndXmm,
+      graphicEndYmm: yMm,
+      source: 'intent-generated',
+    };
+  });
+}
+
+function resolvedSymbolRecordsByComponent(
+  catalog: SchematicKnowledgeCatalog | undefined,
+  report: ReturnType<typeof resolveIntentSymbols> | undefined,
+): Map<string, SymbolCatalogRecord> {
+  if (!catalog || !report) return new Map();
+  const byId = new Map(catalog.symbols.map((symbol) => [symbol.id, symbol]));
+  return new Map(
+    report.components.flatMap((component) => {
+      if (!component.resolvedSymbolId) return [];
+      const symbol = byId.get(component.resolvedSymbolId);
+      return symbol ? [[component.componentId, symbol] as const] : [];
+    }),
+  );
 }
 
 function placementReason(region: ComponentPlacement['region']): string {
