@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   FootprintCatalogRecord,
+  LearnedReferenceSchematicPattern,
   SchematicIntent,
   SchematicKnowledgeCatalog,
   SchematicWriteResult,
@@ -258,6 +259,10 @@ describe('SchematicWriteService', () => {
     );
     expect(preview).toMatchObject({
       valid: true,
+      productionQuality: {
+        threshold: 70,
+        passed: true,
+      },
       rootSheetId: 'sheet:root',
       drawingSheet: {
         paper: 'A3',
@@ -290,6 +295,10 @@ describe('SchematicWriteService', () => {
       },
     ]);
     expect(preview.hierarchyPlan.sheetPorts).toEqual([]);
+    expect(preview.productionQuality.overallScore).toBeGreaterThanOrEqual(70);
+    expect(preview.productionQuality.categories.every((category) => category.score >= 70)).toBe(
+      true,
+    );
     expect(writer.writes).toBe(0);
     expect(preview.findings).not.toEqual(
       expect.arrayContaining([
@@ -302,7 +311,13 @@ describe('SchematicWriteService', () => {
     const boundaryIntent: SchematicIntent = {
       ...intent,
       components: [
-        ...intent.components,
+        {
+          ...intent.components[0]!,
+          pins: [
+            ...intent.components[0]!.pins,
+            { number: '2', name: 'PWM', requiredNetId: 'net:pwm', noConnect: false },
+          ],
+        },
         {
           id: 'component:j1',
           reference: 'J1',
@@ -311,7 +326,10 @@ describe('SchematicWriteService', () => {
           symbol: asset('symbol:connector'),
           footprint: asset('footprint:connector'),
           fields: {},
-          pins: [{ number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false }],
+          pins: [
+            { number: '1', name: 'VIN', requiredNetId: 'net:vin', noConnect: false },
+            { number: '2', name: 'PWM', requiredNetId: 'net:pwm', noConnect: false },
+          ],
           requirementIds: [],
           evidenceIds: [],
         },
@@ -324,24 +342,55 @@ describe('SchematicWriteService', () => {
             { componentId: 'component:j1', pinNumber: '1' },
           ],
         },
+        {
+          id: 'connection:pwm',
+          netId: 'net:pwm',
+          endpoints: [
+            { componentId: 'component:u1', pinNumber: '2' },
+            { componentId: 'component:j1', pinNumber: '2' },
+          ],
+          requirementIds: [],
+          evidenceIds: [],
+        },
+      ],
+      nets: [
+        ...intent.nets,
+        {
+          id: 'net:pwm',
+          name: 'PWM',
+          domain: 'signal',
+          required: true,
+          requirementIds: [],
+          evidenceIds: [],
+        },
       ],
     };
     const preview = await new SchematicWriteService(
       new FakeDocuments(boundaryIntent),
       new FakeWriter(),
     ).previewKicad('intent.yaml');
-    expect(preview.hierarchyPlan.sheetPorts).toEqual([
-      expect.objectContaining({
-        sheetId: 'sheet:power',
-        parentSheetId: 'sheet:root',
-        netId: 'net:vin',
-        name: 'VIN',
-        direction: 'input',
-        side: 'left',
-        xMm: 30,
-        yMm: 125,
-      }),
-    ]);
+    expect(preview.hierarchyPlan.sheetPorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sheetId: 'sheet:power',
+          parentSheetId: 'sheet:root',
+          netId: 'net:vin',
+          name: 'VIN',
+          direction: 'input',
+          side: 'left',
+          xMm: 30,
+        }),
+        expect.objectContaining({
+          sheetId: 'sheet:power',
+          parentSheetId: 'sheet:root',
+          netId: 'net:pwm',
+          name: 'PWM',
+          direction: 'bidirectional',
+          side: 'right',
+          xMm: 70,
+        }),
+      ]),
+    );
   });
 
   it('warns when release title-block metadata is incomplete but keeps draft preview valid', async () => {
@@ -351,6 +400,15 @@ describe('SchematicWriteService', () => {
       new FakeWriter(),
     ).previewKicad('intent.yaml');
     expect(preview.valid).toBe(true);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:title-block',
+          score: 70,
+          passed: true,
+        }),
+      ]),
+    );
     expect(preview.drawingSheet).toMatchObject({
       paper: 'A4',
       resolvedTitle: 'Write service',
@@ -405,6 +463,7 @@ describe('SchematicWriteService', () => {
         schemaVersion: '1.0',
         symbols: [symbol('symbol:other')],
         footprints: [],
+        referencePatterns: [],
       }),
     ).previewKicad('intent.yaml');
 
@@ -422,6 +481,7 @@ describe('SchematicWriteService', () => {
           schemaVersion: '1.0',
           symbols: [symbol('symbol:other')],
           footprints: [],
+          referencePatterns: [],
         }),
       ).writeKicad('intent.yaml', 'out'),
     ).rejects.toMatchObject({ code: 'ENGINEERING_VALIDATION_FAILED' });
@@ -430,12 +490,137 @@ describe('SchematicWriteService', () => {
     const empty = await new SchematicWriteService(
       new FakeDocuments(intent),
       new FakeWriter(),
-      new FakeStore({ schemaVersion: '1.0', symbols: [], footprints: [] }),
+      new FakeStore({ schemaVersion: '1.0', symbols: [], footprints: [], referencePatterns: [] }),
     ).previewKicad('intent.yaml');
     expect(empty.valid).toBe(true);
     expect(empty.findings).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: 'SCH_SYMBOL_CATALOG_EMPTY' })]),
     );
+  });
+
+  it('carries resolved KiCad symbol geometry into the write preview', async () => {
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(intent),
+      new FakeWriter(),
+      new FakeStore({
+        schemaVersion: '1.0',
+        symbols: [symbol('symbol:mcu')],
+        footprints: [],
+        referencePatterns: [],
+      }),
+    ).previewKicad('intent.yaml', { production: true });
+
+    expect(preview.valid).toBe(true);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:symbol-geometry',
+          score: 100,
+          passed: true,
+        }),
+      ]),
+    );
+    expect(preview.placementPlan.componentPlacements).toEqual([
+      expect.objectContaining({
+        componentId: 'component:u1',
+        symbolId: 'symbol:mcu',
+        libraryId: 'Device:mcu',
+        geometrySource: 'catalog',
+        pinPlacements: [
+          expect.objectContaining({
+            number: '1',
+            name: 'VIN',
+            xMm: -2.54,
+            yMm: 0,
+            angleDeg: 0,
+            lengthMm: 2.54,
+            source: 'catalog',
+          }),
+        ],
+      }),
+    ]);
+  });
+
+  it('blocks production previews that rely on generated symbol geometry', async () => {
+    const writer = new FakeWriter();
+    const service = new SchematicWriteService(new FakeDocuments(intent), writer);
+
+    const preview = await service.previewKicad('intent.yaml', { production: true });
+
+    expect(preview.valid).toBe(false);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:symbol-geometry',
+          passed: false,
+        }),
+      ]),
+    );
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_SYMBOL_GEOMETRY_REQUIRED',
+          severity: 'error',
+          location: { objectType: 'component', objectId: 'component:u1' },
+        }),
+      ]),
+    );
+    await expect(
+      service.writeKicad('intent.yaml', 'out', { production: true }),
+    ).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+    expect(writer.writes).toBe(0);
+  });
+
+  it('blocks resolved symbols that do not expose intent pins', async () => {
+    const mismatchedIntent: SchematicIntent = {
+      ...intent,
+      components: [
+        {
+          ...intent.components[0]!,
+          pins: [{ number: '2', name: 'BOOT', requiredNetId: 'net:vin', noConnect: false }],
+        },
+      ],
+      connections: [
+        {
+          ...intent.connections[0]!,
+          endpoints: [{ componentId: 'component:u1', pinNumber: '2' }],
+        },
+      ],
+    };
+    const writer = new FakeWriter();
+    const service = new SchematicWriteService(
+      new FakeDocuments(mismatchedIntent),
+      writer,
+      new FakeStore({
+        schemaVersion: '1.0',
+        symbols: [symbol('symbol:mcu')],
+        footprints: [],
+        referencePatterns: [],
+      }),
+    );
+
+    const preview = await service.previewKicad('intent.yaml');
+
+    expect(preview.valid).toBe(false);
+    expect(preview.productionQuality).toMatchObject({
+      threshold: 70,
+      passed: false,
+    });
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_SYMBOL_PIN_MISMATCH',
+          severity: 'error',
+          location: { objectType: 'component', objectId: 'component:u1' },
+        }),
+      ]),
+    );
+    await expect(service.writeKicad('intent.yaml', 'out')).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+    expect(writer.writes).toBe(0);
   });
 
   it('includes deterministic placement and orthogonal wiring plans in previews', async () => {
@@ -444,6 +629,18 @@ describe('SchematicWriteService', () => {
       new FakeWriter(),
     ).previewKicad('layout-intent.yaml');
     expect(preview.valid).toBe(true);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:routing',
+          passed: true,
+        }),
+        expect.objectContaining({
+          id: 'quality:placement',
+          passed: true,
+        }),
+      ]),
+    );
     expect(
       preview.findings.filter((finding) => finding.code === 'SCH_PLACE_COMPONENT_OVERLAP'),
     ).toEqual([]);
@@ -501,6 +698,121 @@ describe('SchematicWriteService', () => {
       expect.arrayContaining([expect.objectContaining({ code: 'SCH_PLACE_COMPONENT_OVERLAP' })]),
     );
   });
+
+  it('applies layout hints to professional placement previews', async () => {
+    const hintedIntent: SchematicIntent = {
+      ...layoutIntent,
+      layoutHints: [
+        {
+          id: 'layout:power-flow',
+          kind: 'left-to-right-flow',
+          objectIds: ['component:j1', 'component:u1', 'component:q1'],
+          xMm: 25,
+          yMm: 40,
+        },
+        {
+          id: 'layout:testpoint-region',
+          kind: 'sheet-region',
+          objectIds: ['component:tp1'],
+          xMm: 150,
+          yMm: 55,
+        },
+      ],
+    };
+
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(hintedIntent),
+      new FakeWriter(),
+    ).previewKicad('layout-intent.yaml');
+
+    expect(preview.valid).toBe(true);
+    const placements = preview.placementPlan.componentPlacements;
+    expect(placements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          componentId: 'component:j1',
+          xMm: 25,
+          yMm: 40,
+        }),
+        expect.objectContaining({
+          componentId: 'component:u1',
+          xMm: 63,
+          yMm: 40,
+        }),
+        expect.objectContaining({
+          componentId: 'component:q1',
+          xMm: 101,
+          yMm: 40,
+        }),
+        expect.objectContaining({
+          componentId: 'component:tp1',
+          xMm: 150,
+          yMm: 55,
+        }),
+      ]),
+    );
+    for (const componentId of ['component:j1', 'component:u1', 'component:q1'])
+      expect(
+        placements.find((placement) => placement.componentId === componentId)?.reason,
+      ).toContain('layout:power-flow');
+    expect(
+      placements.find((placement) => placement.componentId === 'component:tp1')?.reason,
+    ).toContain('layout:testpoint-region');
+  });
+
+  it('blocks placement previews that push components outside the drawing frame', async () => {
+    const outOfFrameIntent: SchematicIntent = {
+      ...layoutIntent,
+      drawingSheet: {
+        paper: 'A4',
+        title: 'Out of frame test',
+        revision: 'A',
+        date: '2026-07-23',
+        engineer: 'Codex',
+        fields: {},
+      },
+      layoutHints: [
+        {
+          id: 'layout:bad-coordinate',
+          kind: 'sheet-region',
+          objectIds: ['component:q1'],
+          xMm: 290,
+          yMm: 190,
+        },
+      ],
+    };
+
+    const writer = new FakeWriter();
+    const service = new SchematicWriteService(new FakeDocuments(outOfFrameIntent), writer);
+    const preview = await service.previewKicad('layout-intent.yaml');
+
+    expect(preview.valid).toBe(false);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:placement',
+          passed: false,
+        }),
+      ]),
+    );
+    expect(
+      preview.productionQuality.categories.find((category) => category.id === 'quality:placement')
+        ?.score,
+    ).toBeLessThan(70);
+    expect(preview.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'SCH_PLACE_COMPONENT_OUT_OF_FRAME',
+          severity: 'error',
+          location: { objectType: 'component', objectId: 'component:q1' },
+        }),
+      ]),
+    );
+    await expect(service.writeKicad('layout-intent.yaml', 'out')).rejects.toMatchObject({
+      code: 'ENGINEERING_VALIDATION_FAILED',
+    });
+    expect(writer.writes).toBe(0);
+  });
 });
 
 function asset(assetId: string) {
@@ -534,6 +846,11 @@ class FakeStore implements SchematicKnowledgeStorePort {
     return Promise.resolve(records);
   }
   upsertFootprints(records: FootprintCatalogRecord[]): Promise<FootprintCatalogRecord[]> {
+    return Promise.resolve(records);
+  }
+  upsertReferencePatterns(
+    records: LearnedReferenceSchematicPattern[],
+  ): Promise<LearnedReferenceSchematicPattern[]> {
     return Promise.resolve(records);
   }
   catalog(): Promise<SchematicKnowledgeCatalog> {

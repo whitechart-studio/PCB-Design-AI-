@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   FootprintCatalogRecord,
+  LearnedReferenceSchematicPattern,
   SchematicKnowledgeCatalog,
   SymbolCatalogRecord,
 } from '@pcb/contracts';
@@ -134,8 +135,16 @@ export class FakeSchematicKnowledgeStore implements SchematicKnowledgeStorePort 
   upsertFootprints(): Promise<FootprintCatalogRecord[]> {
     return Promise.reject(new Error('unused'));
   }
+  upsertReferencePatterns(): Promise<LearnedReferenceSchematicPattern[]> {
+    return Promise.reject(new Error('unused'));
+  }
   catalog(): Promise<SchematicKnowledgeCatalog> {
-    return Promise.resolve({ schemaVersion: '1.0', symbols: this.symbols, footprints: [] });
+    return Promise.resolve({
+      schemaVersion: '1.0',
+      symbols: this.symbols,
+      footprints: [],
+      referencePatterns: [],
+    });
   }
 }
 

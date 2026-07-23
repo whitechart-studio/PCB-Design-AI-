@@ -21,6 +21,9 @@ import {
   type SchematicKnowledgeService,
   type SchematicSymbolResolutionService,
   type SchematicPatternService,
+  type SchematicQaService,
+  type SchematicQaOptions,
+  type SchematicQaRepairOptions,
   type SchematicResolverService,
   type SchematicWriteService,
   type BoardAnalysisService,
@@ -56,6 +59,7 @@ export function createProgram(
   schematicIntentService: SchematicIntentService,
   schematicResolverService: SchematicResolverService,
   schematicPatternService: SchematicPatternService,
+  schematicQaService: SchematicQaService,
   schematicWriteService: SchematicWriteService,
   generatedSchematicValidationService: GeneratedSchematicValidationService,
   guardedEditService: GuardedEditService,
@@ -353,6 +357,24 @@ export function createProgram(
     .action(async (symbol: string) =>
       printJson(await schematicKnowledgeService.inspectIntelligence(symbol)),
     );
+  kb.command('learn-reference-schematic')
+    .description('Learn reusable schematic pattern evidence from a reference KiCad schematic')
+    .argument('<schematic>')
+    .action(async (schematic: string) =>
+      printJson(await schematicKnowledgeService.learnReferencePattern(schematic)),
+    );
+  kb.command('search-reference-patterns')
+    .description('Search learned reference schematic patterns by component, net, domain, or source')
+    .argument('<query>')
+    .action(async (query: string) =>
+      printJson(await schematicKnowledgeService.searchReferencePatterns(query)),
+    );
+  kb.command('inspect-reference-pattern')
+    .description('Return one learned reference schematic pattern by ID')
+    .argument('<pattern>')
+    .action(async (pattern: string) =>
+      printJson(await schematicKnowledgeService.inspectReferencePattern(pattern)),
+    );
   program
     .command('requirements')
     .description('Validate normalized PCB design requirements')
@@ -511,6 +533,87 @@ export function createProgram(
       printJson(report);
       if (!report.valid) process.exitCode = 5;
     });
+  const schematicQa = schematic
+    .command('qa')
+    .description('Analyze SchematicIntent pin connections and propose guarded fixes');
+  schematicQa
+    .command('analyze')
+    .description('Analyze pin-role connectivity before KiCad schematic generation')
+    .argument('<intent>')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(async (intent: string, options: { bundle?: string; pattern?: string }) => {
+      const report = await schematicQaService.analyze(intent, qaOptions(options));
+      printJson(report);
+      if (report.status === 'blocked') process.exitCode = 5;
+    });
+  schematicQa
+    .command('propose')
+    .description('Create approval-required connection repair proposals from schematic QA findings')
+    .argument('<intent>')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(async (intent: string, options: { bundle?: string; pattern?: string }) => {
+      const report = await schematicQaService.propose(intent, qaOptions(options));
+      printJson(report);
+      if (report.status === 'blocked') process.exitCode = 5;
+    });
+  const schematicQaRepair = schematicQa
+    .command('repair')
+    .description('Preview and apply explicitly approved schematic intent repairs');
+  schematicQaRepair
+    .command('preview')
+    .description('Build a deterministic repair plan without writing files')
+    .argument('<intent>')
+    .requiredOption('--output <path>', 'new .json intent artifact path')
+    .requiredOption('--proposals <ids>', 'comma-separated proposal IDs from schematic qa propose')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(
+      async (
+        intent: string,
+        options: {
+          output: string;
+          proposals: string;
+          bundle?: string;
+          pattern?: string;
+        },
+      ) => {
+        const report = await schematicQaService.previewRepairs(intent, qaRepairOptions(options));
+        printJson(report);
+        if (report.status === 'blocked') process.exitCode = 5;
+      },
+    );
+  schematicQaRepair
+    .command('apply')
+    .description('Write a repaired intent after exact plan-hash approval')
+    .argument('<intent>')
+    .requiredOption('--output <path>', 'new .json intent artifact path')
+    .requiredOption('--proposals <ids>', 'comma-separated proposal IDs from schematic qa propose')
+    .requiredOption('--approve <plan-hash>', 'exact planHash returned by repair preview')
+    .requiredOption('--approved-by <actor>', 'human or system approving the exact plan')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(
+      async (
+        intent: string,
+        options: {
+          output: string;
+          proposals: string;
+          approve: string;
+          approvedBy: string;
+          bundle?: string;
+          pattern?: string;
+        },
+      ) => {
+        printJson(
+          await schematicQaService.applyRepairs(intent, qaRepairOptions(options), {
+            planHash: options.approve,
+            approvedBy: options.approvedBy,
+          }),
+        );
+      },
+    );
   const schematicPatterns = schematic
     .command('patterns')
     .description('Discover reusable schematic support-circuit patterns');
@@ -554,14 +657,26 @@ export function createProgram(
     .command('preview-kicad')
     .description('Preview deterministic KiCad schematic generation without writing files')
     .argument('<intent>')
-    .action(async (intent: string) => printJson(await schematicWriteService.previewKicad(intent)));
+    .option('--production', 'require production-grade catalog-backed symbol geometry')
+    .action(async (intent: string, options: { production?: boolean }) => {
+      const preview = await schematicWriteService.previewKicad(intent, {
+        production: Boolean(options.production),
+      });
+      printJson(preview);
+      if (!preview.valid) process.exitCode = 5;
+    });
   schematic
     .command('write-kicad')
     .description('Write deterministic KiCad schematic files from valid schematic intent')
     .argument('<intent>')
     .requiredOption('--out <dir>', 'workspace output directory')
-    .action(async (intent: string, options: { out: string }) =>
-      printJson(await schematicWriteService.writeKicad(intent, options.out)),
+    .option('--production', 'require production-grade catalog-backed symbol geometry')
+    .action(async (intent: string, options: { out: string; production?: boolean }) =>
+      printJson(
+        await schematicWriteService.writeKicad(intent, options.out, {
+          production: Boolean(options.production),
+        }),
+      ),
     );
   schematic
     .command('validate-generated')
@@ -900,6 +1015,32 @@ function numericOption(value: string, name: string): number {
   if (!Number.isSafeInteger(parsed))
     throw new PcbError('INVALID_REQUEST', `${name} must be an integer.`);
   return parsed;
+}
+
+function qaOptions(options: { bundle?: string; pattern?: string }): SchematicQaOptions {
+  return {
+    ...(options.bundle ? { bundleRef: options.bundle } : {}),
+    ...(options.pattern ? { patternId: options.pattern } : {}),
+  };
+}
+
+function qaRepairOptions(options: {
+  output: string;
+  proposals: string;
+  bundle?: string;
+  pattern?: string;
+}): SchematicQaRepairOptions {
+  const proposalIds = options.proposals
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (proposalIds.length === 0)
+    throw new PcbError('INVALID_REQUEST', '--proposals must contain at least one proposal ID.');
+  return {
+    ...qaOptions(options),
+    outputPath: options.output,
+    proposalIds,
+  };
 }
 
 function failurePolicy(value: string): 'error' | 'warning' | 'never' {

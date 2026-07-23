@@ -1,0 +1,284 @@
+schemaVersion: '1.0'
+id: intent:qa-lmg1210
+title: LMG1210 half-bridge QA repair example
+sheets:
+  - id: sheet:root
+    name: Power Stage
+    file: main.kicad_sch
+components:
+  - id: component:u1
+    reference: U1
+    value: LMG1210
+    sheetId: sheet:root
+    componentId: component:ti-lmg1210
+    symbol:
+      {
+        assetId: symbol:lmg1210,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-lmg1210,
+      }
+    footprint:
+      {
+        assetId: footprint:lmg1210,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-lmg1210,
+      }
+    fields: { Role: gate-driver }
+    pins:
+      - { number: '1', name: HB, electricalType: power_in }
+      - { number: '2', name: HS, electricalType: power_in }
+      - { number: '3', name: HO, electricalType: output }
+      - { number: '4', name: LO, electricalType: output }
+      - { number: '5', name: VDD, electricalType: power_in }
+      - { number: '6', name: GND, electricalType: power_in }
+      - { number: '7', name: HI, electricalType: input }
+  - id: component:cboot
+    reference: C1
+    value: 470nF
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:capacitor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-capacitor,
+      }
+    footprint:
+      {
+        assetId: footprint:capacitor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-capacitor,
+      }
+    fields: { Role: bootstrap-capacitor, Kind: capacitor }
+    pins:
+      - { number: '1', name: '1', electricalType: passive }
+      - { number: '2', name: '2', electricalType: passive }
+  - id: component:dboot
+    reference: D1
+    value: 100V
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:diode,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-diode,
+      }
+    footprint:
+      {
+        assetId: footprint:diode,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-diode,
+      }
+    fields: { Role: bootstrap-diode, Kind: diode }
+    pins:
+      - { number: '1', name: '1', electricalType: passive }
+      - { number: '2', name: '2', electricalType: passive }
+  - id: component:rh
+    reference: R1
+    value: 0R
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:resistor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-resistor,
+      }
+    footprint:
+      {
+        assetId: footprint:resistor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-resistor,
+      }
+    fields: { Role: gate-resistors, Kind: resistor }
+    pins:
+      - { number: '1', name: '1', electricalType: passive }
+      - { number: '2', name: '2', electricalType: passive }
+  - id: component:rl
+    reference: R2
+    value: 0R
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:resistor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-resistor,
+      }
+    footprint:
+      {
+        assetId: footprint:resistor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-resistor,
+      }
+    fields: { Role: gate-resistors, Kind: resistor }
+    pins:
+      - { number: '1', name: '1', electricalType: passive }
+      - { number: '2', name: '2', electricalType: passive }
+  - id: component:q1
+    reference: Q1
+    value: N-FET
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:nmos,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-nmos,
+      }
+    footprint:
+      {
+        assetId: footprint:nmos,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-nmos,
+      }
+    fields: { Role: high-side-switch, Kind: n-channel-fet }
+    pins:
+      - { number: '1', name: G, role: gate, electricalType: input }
+      - { number: '2', name: D, role: drain, electricalType: passive }
+      - { number: '3', name: S, role: source, electricalType: passive }
+  - id: component:q2
+    reference: Q2
+    value: N-FET
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:nmos,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-nmos,
+      }
+    footprint:
+      {
+        assetId: footprint:nmos,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-nmos,
+      }
+    fields: { Role: low-side-switch, Kind: n-channel-fet }
+    pins:
+      - { number: '1', name: G, role: gate, electricalType: input }
+      - { number: '2', name: D, role: drain, electricalType: passive }
+      - { number: '3', name: S, role: source, electricalType: passive }
+  - id: component:l1
+    reference: L1
+    value: 10uH
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:inductor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-inductor,
+      }
+    footprint:
+      {
+        assetId: footprint:inductor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-inductor,
+      }
+    fields: { Role: output-filter, Kind: inductor }
+    pins:
+      - { number: '1', name: '1', electricalType: passive }
+      - { number: '2', name: '2', electricalType: passive }
+  - id: component:cout
+    reference: C2
+    value: 4.7uF
+    sheetId: sheet:root
+    symbol:
+      {
+        assetId: symbol:capacitor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:symbol-capacitor,
+      }
+    footprint:
+      {
+        assetId: footprint:capacitor,
+        revision: '1',
+        fingerprint: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        validationManifestId: manifest:footprint-capacitor,
+      }
+    fields: { Role: output-filter, Kind: capacitor }
+    pins:
+      - { number: '1', name: '1', electricalType: passive }
+      - { number: '2', name: '2', electricalType: passive }
+nets:
+  - { id: net:vin, name: VIN, domain: power, required: true }
+  - { id: net:gnd, name: GND, domain: ground, required: true }
+  - { id: net:hb, name: HB, domain: power, required: true }
+  - { id: net:hs, name: HS, domain: power, required: true }
+  - { id: net:ho, name: HO, domain: signal, required: true }
+  - { id: net:hgate, name: HGate, domain: signal, required: true }
+  - { id: net:lo, name: LO, domain: signal, required: true }
+  - { id: net:lgate, name: LGate, domain: signal, required: true }
+  - { id: net:pwm, name: PWM, domain: signal, required: true }
+  - { id: net:vout, name: VOUT, domain: power, required: true }
+connections:
+  - id: connection:vin
+    netId: net:vin
+    endpoints:
+      - { componentId: component:u1, pinNumber: '5' }
+      - { componentId: component:q1, pinNumber: '2' }
+      - { componentId: component:dboot, pinNumber: '1' }
+  - id: connection:gnd
+    netId: net:gnd
+    endpoints:
+      - { componentId: component:u1, pinNumber: '6' }
+      - { componentId: component:q2, pinNumber: '3' }
+      - { componentId: component:cout, pinNumber: '2' }
+  - id: connection:hb
+    netId: net:hb
+    endpoints:
+      - { componentId: component:u1, pinNumber: '1' }
+      - { componentId: component:cboot, pinNumber: '1' }
+      - { componentId: component:dboot, pinNumber: '2' }
+  - id: connection:hs
+    netId: net:hs
+    endpoints:
+      - { componentId: component:u1, pinNumber: '2' }
+      - { componentId: component:q1, pinNumber: '3' }
+      - { componentId: component:q2, pinNumber: '2' }
+      - { componentId: component:l1, pinNumber: '1' }
+  - id: connection:cboot-return
+    netId: net:gnd
+    endpoints:
+      - { componentId: component:cboot, pinNumber: '2' }
+  - id: connection:ho
+    netId: net:ho
+    endpoints:
+      - { componentId: component:u1, pinNumber: '3' }
+      - { componentId: component:rh, pinNumber: '1' }
+  - id: connection:hgate
+    netId: net:hgate
+    endpoints:
+      - { componentId: component:rh, pinNumber: '2' }
+      - { componentId: component:q1, pinNumber: '1' }
+  - id: connection:lo
+    netId: net:lo
+    endpoints:
+      - { componentId: component:u1, pinNumber: '4' }
+      - { componentId: component:rl, pinNumber: '1' }
+  - id: connection:lgate
+    netId: net:lgate
+    endpoints:
+      - { componentId: component:rl, pinNumber: '2' }
+      - { componentId: component:q2, pinNumber: '1' }
+  - id: connection:pwm
+    netId: net:pwm
+    endpoints:
+      - { componentId: component:u1, pinNumber: '7' }
+  - id: connection:vout
+    netId: net:vout
+    endpoints:
+      - { componentId: component:l1, pinNumber: '2' }
+      - { componentId: component:cout, pinNumber: '1' }

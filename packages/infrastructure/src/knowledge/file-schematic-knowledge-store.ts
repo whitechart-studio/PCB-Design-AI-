@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import {
   schematicKnowledgeCatalogSchema,
   type FootprintCatalogRecord,
+  type LearnedReferenceSchematicPattern,
   type SchematicKnowledgeCatalog,
   type SymbolCatalogRecord,
 } from '@pcb/contracts';
@@ -14,6 +15,7 @@ const EMPTY_CATALOG: SchematicKnowledgeCatalog = {
   schemaVersion: '1.0',
   symbols: [],
   footprints: [],
+  referencePatterns: [],
 };
 
 export class FileSchematicKnowledgeStore implements SchematicKnowledgeStorePort {
@@ -38,6 +40,17 @@ export class FileSchematicKnowledgeStore implements SchematicKnowledgeStorePort 
       const catalog = await this.readCatalog();
       const footprints = mergeById(catalog.footprints, records);
       await this.writeCatalog({ ...catalog, footprints });
+      return records;
+    });
+  }
+
+  async upsertReferencePatterns(
+    records: LearnedReferenceSchematicPattern[],
+  ): Promise<LearnedReferenceSchematicPattern[]> {
+    return this.exclusive(async () => {
+      const catalog = await this.readCatalog();
+      const referencePatterns = mergeById(catalog.referencePatterns, records);
+      await this.writeCatalog({ ...catalog, referencePatterns });
       return records;
     });
   }

@@ -14,6 +14,7 @@ export * from './components/components.js';
 export * from './schematic/schematic.js';
 export * from './schematic/catalog.js';
 export * from './schematic/intent.js';
+export * from './schematic/qa.js';
 export * from './schematic/resolver.js';
 export * from './schematic/generated-validation.js';
 export * from './schematic/power.js';

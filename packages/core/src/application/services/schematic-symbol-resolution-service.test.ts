@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   FootprintCatalogRecord,
+  LearnedReferenceSchematicPattern,
   SchematicIntent,
   SchematicKnowledgeCatalog,
   SymbolCatalogRecord,
@@ -173,7 +174,7 @@ function asset(assetId: string) {
 }
 
 function catalog(symbols: SymbolCatalogRecord[]): SchematicKnowledgeCatalog {
-  return { schemaVersion: '1.0', symbols, footprints: [] };
+  return { schemaVersion: '1.0', symbols, footprints: [], referencePatterns: [] };
 }
 
 function symbol(options: {
@@ -228,6 +229,11 @@ class FakeStore implements SchematicKnowledgeStorePort {
     return Promise.resolve(records);
   }
   upsertFootprints(records: FootprintCatalogRecord[]): Promise<FootprintCatalogRecord[]> {
+    return Promise.resolve(records);
+  }
+  upsertReferencePatterns(
+    records: LearnedReferenceSchematicPattern[],
+  ): Promise<LearnedReferenceSchematicPattern[]> {
     return Promise.resolve(records);
   }
   catalog(): Promise<SchematicKnowledgeCatalog> {

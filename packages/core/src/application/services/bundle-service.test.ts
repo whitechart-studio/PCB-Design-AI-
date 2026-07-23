@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { knowledgeBundleManifestSchema } from '@pcb/contracts';
 import type {
   InstalledKnowledgeBundle,
   KnowledgeBundleLockfile,
   KnowledgeBundleManifest,
   KnowledgeBundleRegistry,
 } from '@pcb/contracts';
+import { describe, expect, it } from 'vitest';
+import { parseDocument } from 'yaml';
 import type { BundleStorePort } from '../ports/bundle-store-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { BundleService } from './bundle-service.js';
@@ -136,6 +140,17 @@ const installed: InstalledKnowledgeBundle = {
   manifestHash: `sha256:${'a'.repeat(64)}`,
 };
 
+async function loadBundleFixture(path: string): Promise<KnowledgeBundleManifest> {
+  const document = parseDocument(await readFile(resolve(path), 'utf8'), {
+    prettyErrors: true,
+    uniqueKeys: true,
+  });
+  if (document.errors.length > 0) {
+    throw new Error(document.errors.map((error) => error.message).join('; '));
+  }
+  return knowledgeBundleManifestSchema.parse(document.toJS());
+}
+
 class FakeDocuments implements StructuredDocumentPort {
   constructor(private readonly value: unknown) {}
   load(): Promise<unknown> {
@@ -266,6 +281,65 @@ describe('BundleService', () => {
     });
     expect(report.pattern.generatedComponents).toEqual(
       expect.arrayContaining([expect.objectContaining({ role: 'input-capacitor', count: 2 })]),
+    );
+  });
+
+  it('loads official manufacturer starter bundle patterns from the fixture', async () => {
+    const manufacturerBundle = await loadBundleFixture(
+      'fixtures/bundles/official-manufacturer-schematic-starter.v1.yaml',
+    );
+    const store = new FakeStore();
+    const service = new BundleService(new FakeDocuments(manufacturerBundle), store);
+
+    await expect(
+      service.install('fixtures/bundles/official-manufacturer-schematic-starter.v1.yaml'),
+    ).resolves.toMatchObject({
+      id: 'bundle:official-manufacturer-schematic-starter',
+      trustState: 'reviewed',
+    });
+
+    const tiPattern = await service.inspectPattern(
+      'bundle:official-manufacturer-schematic-starter',
+      'pattern:ti-lmg1210-half-bridge',
+    );
+    expect(tiPattern.citationCoverage.missingSourceIds).toEqual([]);
+    expect(tiPattern.pattern.requiredSymbols).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'gate-driver',
+          symbolIds: ['component:ti-lmg1210'],
+          requiredPinRoles: [
+            'vin',
+            'ground',
+            'high-side-output',
+            'high-side-source',
+            'low-side-output',
+            'pwm-input',
+          ],
+        }),
+      ]),
+    );
+    expect(tiPattern.pattern.generatedComponents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'bootstrap-capacitor' }),
+        expect.objectContaining({ role: 'gate-resistors' }),
+      ]),
+    );
+    expect(tiPattern.pattern.drawingHints).toMatchObject({
+      sheetName: 'Power Stage',
+      alignRepeatedChannels: true,
+    });
+
+    const microchipPattern = await service.inspectPattern(
+      'bundle:official-manufacturer-schematic-starter',
+      'pattern:microchip-mcp73831-single-cell-charger',
+    );
+    expect(microchipPattern.citationCoverage.missingSourceIds).toEqual([]);
+    expect(microchipPattern.pattern.generatedComponents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'charge-current-program-resistor' }),
+        expect.objectContaining({ role: 'status-led' }),
+      ]),
     );
   });
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { schematicIntentFindingSchema } from './intent.js';
+import { schematicIntentFindingSchema, schematicProductionQualitySchema } from './intent.js';
 
 const id = z
   .string()
@@ -10,7 +10,7 @@ const id = z
 const fingerprint = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 
 export const generatedSchematicArtifactSchema = z.object({
-  kind: z.enum(['manifest', 'svg', 'json', 'bom-json']),
+  kind: z.enum(['manifest', 'svg', 'json', 'bom-json', 'kicad-pdf', 'kicad-svg']),
   path: z.string().min(1),
   fingerprint,
 });
@@ -78,6 +78,7 @@ export const generatedSchematicVisualQaSchema = z.object({
   }),
   overlapCount: z.number().int().nonnegative(),
   unreadableTextCount: z.number().int().nonnegative(),
+  floatingSymbolCount: z.number().int().nonnegative(),
 });
 
 export const generatedSchematicValidationManifestSchema = z.object({
@@ -98,10 +99,16 @@ export const generatedSchematicValidationManifestSchema = z.object({
     }),
     pcbReadiness: z.object({ passed: z.boolean(), findingCount: z.number().int().nonnegative() }),
     visualQa: z.object({ passed: z.boolean(), findingCount: z.number().int().nonnegative() }),
+    productionQuality: z.object({
+      passed: z.boolean(),
+      overallScore: z.number().int().min(0).max(100),
+      threshold: z.number().int().min(0).max(100),
+    }),
     artifacts: z.object({ passed: z.boolean(), paths: z.array(z.string()) }),
   }),
   pcbReadiness: generatedSchematicPcbReadinessSchema,
   visualQa: generatedSchematicVisualQaSchema,
+  productionQuality: schematicProductionQualitySchema,
   findings: z.array(schematicIntentFindingSchema),
   artifacts: z.array(generatedSchematicArtifactSchema),
 });

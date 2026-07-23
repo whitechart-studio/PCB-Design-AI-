@@ -48,6 +48,19 @@ export class SchematicDeveloperService {
           safety: 'reads governed component intelligence without modifying design files',
         },
         {
+          command: 'pcb kb learn-reference-schematic <schematic>',
+          mutates: true,
+          output: 'learned reference schematic pattern summary',
+          safety:
+            'reads a workspace-confined KiCad schematic and writes deterministic pattern evidence to the schematic KB',
+        },
+        {
+          command: 'pcb kb search-reference-patterns <query>',
+          mutates: false,
+          output: 'learned reference schematic patterns',
+          safety: 'reads persisted pattern evidence without modifying design files',
+        },
+        {
           command: 'pcb schematic draft --pattern <pattern>',
           mutates: false,
           output: 'SchematicIntent JSON',
@@ -65,6 +78,33 @@ export class SchematicDeveloperService {
           mutates: false,
           output: 'intent validation report',
           safety: 'blocks invalid intent before generation',
+        },
+        {
+          command: 'pcb schematic qa analyze <intent> --bundle <bundle> --pattern <pattern>',
+          mutates: false,
+          output: 'pin-role connectivity QA report',
+          safety: 'reads intent and installed bundle metadata without mutating schematic files',
+        },
+        {
+          command: 'pcb schematic qa propose <intent> --bundle <bundle> --pattern <pattern>',
+          mutates: false,
+          output: 'approval-required connection repair proposals',
+          safety: 'proposes explicit operations for review but does not apply them',
+        },
+        {
+          command:
+            'pcb schematic qa repair preview <intent> --output <repaired.json> --proposals <ids>',
+          mutates: false,
+          output: 'deterministic repair plan and planHash',
+          safety: 'validates selected repairs and the post-repair QA result without writing files',
+        },
+        {
+          command:
+            'pcb schematic qa repair apply <intent> --output <repaired.json> --proposals <ids> --approve <planHash> --approved-by <actor>',
+          mutates: true,
+          output: 'new repaired SchematicIntent JSON artifact',
+          safety:
+            'requires exact plan-hash approval, preserves the source intent, and writes only to approved roots',
         },
         {
           command: 'pcb schematic preview-kicad <intent>',
@@ -107,8 +147,10 @@ export class SchematicDeveloperService {
       recommendedFlow: [
         'install or lock knowledge bundles',
         'inspect component intelligence for pin roles and support-circuit requirements',
+        'learn from reference schematics when a comparable professional design exists',
         'draft SchematicIntent from pattern or agent input',
         'validate SchematicIntent',
+        'run schematic QA and review proposed pin-connection fixes',
         'preview KiCad generation without writing files',
         'write KiCad schematic files',
         'inspect hierarchy and page order',
@@ -196,6 +238,13 @@ export class SchematicDeveloperService {
           purpose: 'Verify required pin roles, support circuits, and layout cautions.',
         },
         {
+          id: 'learn-reference-schematic',
+          command: 'pcb kb learn-reference-schematic <schematic>',
+          mcpTool: 'learn_reference_schematic_pattern',
+          purpose:
+            'Capture reusable component, net-domain, and hierarchy evidence from a known-good KiCad schematic.',
+        },
+        {
           id: 'draft-intent',
           command: `pcb schematic draft --pattern ${patternId} --target <target>`,
           mcpTool: 'draft_schematic_intent',
@@ -207,6 +256,34 @@ export class SchematicDeveloperService {
           mcpTool: 'validate_schematic_intent',
           purpose:
             'Block invalid endpoints, missing nets, unallocated requirements, and policy gates.',
+        },
+        {
+          id: 'qa-analyze',
+          command: `pcb schematic qa analyze ${intentPath} --bundle ${bundleRef} --pattern ${patternId}`,
+          mcpTool: 'analyze_schematic_qa',
+          purpose:
+            'Analyze pin-role connectivity, bundle rules, and support-circuit risks before previewing KiCad output.',
+        },
+        {
+          id: 'qa-propose',
+          command: `pcb schematic qa propose ${intentPath} --bundle ${bundleRef} --pattern ${patternId}`,
+          mcpTool: 'propose_schematic_qa_fixes',
+          purpose:
+            'Return approval-required connection or support-circuit repair proposals when QA finds correctable issues.',
+        },
+        {
+          id: 'qa-repair-preview',
+          command: `pcb schematic qa repair preview ${intentPath} --output ${outputDirectory}/qa-repaired-intent.json --proposals <ids> --bundle ${bundleRef} --pattern ${patternId}`,
+          mcpTool: 'preview_schematic_qa_repairs',
+          purpose:
+            'Validate selected proposal operations, compare pre/post QA, and return an exact approval hash.',
+        },
+        {
+          id: 'qa-repair-apply',
+          command: `pcb schematic qa repair apply ${intentPath} --output ${outputDirectory}/qa-repaired-intent.json --proposals <ids> --bundle ${bundleRef} --pattern ${patternId} --approve <planHash> --approved-by <actor>`,
+          mcpTool: 'apply_schematic_qa_repairs',
+          purpose:
+            'Write a new repaired intent only after approval of the exact validated repair plan.',
         },
         {
           id: 'preview-kicad',

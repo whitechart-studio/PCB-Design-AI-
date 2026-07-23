@@ -15,6 +15,48 @@ source provenance, trust state, component summaries, patterns, rules, and reprod
 Agents may search broad imported knowledge, but build-ready schematic generation must respect trust
 state and project policy.
 
+## Schematic QA Layer
+
+Knowledge bundles also drive the schematic QA layer. The QA command reads a `SchematicIntent`,
+loads an optional manufacturer bundle pattern, infers pin roles from bundle component intelligence,
+and checks whether the declared connections match the required symbol, net, and support-circuit
+roles.
+
+```bash
+pcb schematic qa analyze fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge
+
+pcb schematic qa propose fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge
+
+pcb schematic qa repair preview fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --output artifacts/qa/lmg1210-repaired.json \
+  --proposals proposal:component-u1:bootstrap-cap \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge
+
+pcb schematic qa repair apply fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --output artifacts/qa/lmg1210-repaired.json \
+  --proposals proposal:component-u1:bootstrap-cap \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge \
+  --approve sha256:<exact-plan-hash> \
+  --approved-by <reviewer>
+```
+
+`analyze` is read-only and returns pin-to-net inference, bundle-rule findings, and support-circuit
+risks before KiCad files are generated. `propose` is also read-only: it returns explicit,
+approval-required operations such as connecting a pin to an existing net or adding a required
+support component, but it never rewires the intent by itself.
+
+`repair preview` applies only explicitly selected proposals to an in-memory copy, reruns QA, and
+returns deterministic input, output, and plan hashes. `repair apply` writes a new JSON intent only
+when the caller supplies that exact plan hash and an approver identity. It refuses to overwrite the
+source intent. Connection moves are currently actionable; component-creation proposals fail closed
+until governed symbol, footprint, pin, and sheet bindings are available.
+
 ## CLI
 
 ```bash
@@ -62,3 +104,24 @@ Bundle patterns can carry schematic-generation grammar beyond a pattern name:
 `pcb bundle inspect-pattern` returns the pattern plus citation coverage and findings. Missing source
 records are blocking errors. Missing top-level citations, missing symbol requirements, or missing
 validation rules are warnings so draft bundles can still be inspected before they are promoted.
+
+## Official Manufacturer Starter Bundle
+
+`fixtures/bundles/official-manufacturer-schematic-starter.v1.yaml` is the first
+multi-manufacturer bundle for agent-driven schematic generation. It captures official-source
+starting points for TI power stages, Microchip charger circuits, Analog Devices high-speed
+comparators, ST and NXP MCU support envelopes, and Infineon gate-driver layout guidance.
+
+```bash
+pcb bundle install fixtures/bundles/official-manufacturer-schematic-starter.v1.yaml
+pcb bundle inspect bundle:official-manufacturer-schematic-starter
+pcb bundle inspect-pattern bundle:official-manufacturer-schematic-starter pattern:ti-lmg1210-half-bridge
+pcb bundle inspect-pattern bundle:official-manufacturer-schematic-starter pattern:microchip-mcp73831-single-cell-charger
+```
+
+The bundle is intentionally `reviewed`, not `production-approved`. Its sources are official web
+pages and public design resources, but production approval requires locked local PDFs or CAD assets
+with checksums, package-specific KiCad symbol geometry, and design-rule acceptance tests for each
+target circuit family. Agents may use the patterns for planning, schematic intent drafting, and
+review guidance; build-ready generation must still require catalog geometry and a project policy
+that allows the selected bundle trust state.

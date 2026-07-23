@@ -31,6 +31,7 @@ import {
   SchematicKnowledgeService,
   SchematicSymbolResolutionService,
   SchematicPatternService,
+  SchematicQaService,
   SchematicResolverService,
   SchematicWriteService,
   BoardAnalysisService,
@@ -134,6 +135,7 @@ export function createSchematicKnowledgeService(): SchematicKnowledgeService {
       workspace,
       `${process.env['PCB_SCHEMATIC_KB_ROOT'] ?? '.pcb/schematic-kb'}/catalog.json`,
     ),
+    new KicadSchematicReader(new WorkspaceAssetReader(workspace)),
   );
 }
 
@@ -172,6 +174,19 @@ export function createSchematicPatternService(): SchematicPatternService {
   );
 }
 
+export function createSchematicQaService(): SchematicQaService {
+  const workspace = createWorkspaceBoundary();
+  const documents = new StructuredDocumentLoader(workspace);
+  return new SchematicQaService(
+    documents,
+    new BundleService(
+      documents,
+      new FileBundleStore(workspace, process.env['PCB_BUNDLE_ROOT'] ?? '.pcb/bundles'),
+    ),
+    new WorkspaceAssetWriter(workspace),
+  );
+}
+
 export function createSchematicWriteService(): SchematicWriteService {
   const workspace = createWorkspaceBoundary();
   return new SchematicWriteService(
@@ -186,11 +201,14 @@ export function createSchematicWriteService(): SchematicWriteService {
 
 export function createGeneratedSchematicValidationService(): GeneratedSchematicValidationService {
   const workspace = createWorkspaceBoundary();
+  const kicad = new KicadCliAdapter(new SafeProcessRunner(), { workspace });
   return new GeneratedSchematicValidationService(
     new StructuredDocumentLoader(workspace),
     new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
     new WorkspaceAssetWriter(workspace),
-    new PcbService(new KicadCliAdapter(new SafeProcessRunner(), { workspace })),
+    new PcbService(kicad),
+    undefined,
+    kicad,
   );
 }
 

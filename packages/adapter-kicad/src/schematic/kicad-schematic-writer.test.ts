@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { SchematicIntent } from '@pcb/contracts';
+import type {
+  SchematicIntent,
+  SchematicKnowledgeCatalog,
+  SymbolCatalogRecord,
+} from '@pcb/contracts';
 import type { AssetReaderPort, AssetWriterPort } from '@pcb/core';
 import { buildWritePreview, SchematicService } from '@pcb/core';
 import { KicadSchematicReader } from './kicad-schematic-reader.js';
@@ -381,6 +385,35 @@ describe('KicadSchematicWriter', () => {
     expect(written).toMatch(/\(wire \(pts \(xy [^)]+\) \(xy [^)]+\)\)/);
   });
 
+  it('writes catalog-backed KiCad symbol geometry from the preview contract', async () => {
+    const assets = new MemoryAssets();
+    const preview = buildWritePreview(intent, catalogForIntent);
+    expect(preview.valid).toBe(true);
+    expect(preview.placementPlan.componentPlacements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          componentId: 'component:u1',
+          libraryId: 'MCU:ESP32',
+          geometrySource: 'catalog',
+          pinPlacements: [
+            expect.objectContaining({ number: '1', xMm: -10, yMm: 2.54, lengthMm: 5.08 }),
+          ],
+        }),
+      ]),
+    );
+
+    await new KicadSchematicWriter(assets).write(intent, 'out', preview);
+
+    const written = assets.files.get('out/main.kicad_sch')!;
+    expect(written).toContain('(lib_id "MCU:ESP32")\n    (at 100 35 0)');
+    expect(written).toContain(
+      '(pin input line\n          (at -10 2.54 0)\n          (length 5.08)',
+    );
+    expect(written).toContain('(wire (pts (xy 90 37.54) (xy 82 37.54))');
+    expect(written).toContain('(wire (pts (xy 60 9.92) (xy 60 1.92))');
+    expect(written).toContain('(wire (pts (xy 60 20.08) (xy 60 28.08))');
+  });
+
   it('writes nested hierarchical sheets that the reader parses recursively', async () => {
     const rootConnector = {
       id: 'component:j1',
@@ -393,6 +426,7 @@ describe('KicadSchematicWriter', () => {
       pins: [
         { number: '1', name: '3V3', requiredNetId: 'net:3v3', noConnect: false },
         { number: '2', name: 'RST', requiredNetId: 'net:rst', noConnect: false },
+        { number: '3', name: 'SIG', requiredNetId: 'net:sig', noConnect: false },
       ],
       requirementIds: [],
       evidenceIds: [],
@@ -429,24 +463,56 @@ describe('KicadSchematicWriter', () => {
         .map((component) => ({
           ...component,
           sheetId: 'sheet:regulator',
+          pins:
+            component.id === 'component:u1'
+              ? [
+                  ...component.pins,
+                  { number: '2', name: 'SIG', requiredNetId: 'net:sig', noConnect: false },
+                ]
+              : component.pins,
         }))
         .concat(rootConnector),
-      connections: intent.connections.map((connection) =>
-        connection.netId === 'net:3v3'
-          ? {
-              ...connection,
-              endpoints: [...connection.endpoints, { componentId: 'component:j1', pinNumber: '1' }],
-            }
-          : connection.netId === 'net:rst'
+      nets: [
+        ...intent.nets,
+        {
+          id: 'net:sig',
+          name: 'SIG',
+          domain: 'signal',
+          required: true,
+          requirementIds: [],
+          evidenceIds: [],
+        },
+      ],
+      connections: intent.connections
+        .map((connection) =>
+          connection.netId === 'net:3v3'
             ? {
                 ...connection,
                 endpoints: [
                   ...connection.endpoints,
-                  { componentId: 'component:j1', pinNumber: '2' },
+                  { componentId: 'component:j1', pinNumber: '1' },
                 ],
               }
-            : connection,
-      ),
+            : connection.netId === 'net:rst'
+              ? {
+                  ...connection,
+                  endpoints: [
+                    ...connection.endpoints,
+                    { componentId: 'component:j1', pinNumber: '2' },
+                  ],
+                }
+              : connection,
+        )
+        .concat({
+          id: 'connection:sig',
+          netId: 'net:sig',
+          endpoints: [
+            { componentId: 'component:u1', pinNumber: '2' },
+            { componentId: 'component:j1', pinNumber: '3' },
+          ],
+          requirementIds: [],
+          evidenceIds: [],
+        }),
     };
 
     const assets = new MemoryAssets();
@@ -470,6 +536,9 @@ describe('KicadSchematicWriter', () => {
     );
     expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "3V3" input');
     expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "RST" input');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(pin "SIG" bidirectional');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(at 70 135 0)');
+    expect(assets.files.get('out/main.kicad_sch')).toContain('(wire (pts (xy 70 135) (xy 78 135))');
     expect(assets.files.get('out/main.kicad_sch')).toContain('(page "1")');
     expect(assets.files.get('out/power.kicad_sch')).toContain(
       '(property "Sheetfile" "regulator.kicad_sch")',
@@ -512,4 +581,101 @@ describe('KicadSchematicWriter', () => {
 
 function asset(assetId: string) {
   return { assetId, revision: '1', fingerprint, validationManifestId: `manifest:${assetId}` };
+}
+
+const catalogForIntent: SchematicKnowledgeCatalog = {
+  schemaVersion: '1.0',
+  symbols: [
+    catalogSymbol('symbol:mcu', 'MCU:ESP32', [
+      {
+        number: '1',
+        name: 'EN',
+        electricalType: 'input',
+        xMm: -10,
+        yMm: 2.54,
+        angleDeg: 0,
+        lengthMm: 5.08,
+        graphicEndXmm: -4.92,
+        graphicEndYmm: 2.54,
+      },
+    ]),
+    catalogSymbol('symbol:r', 'Device:R', [
+      {
+        number: '1',
+        name: 'A',
+        electricalType: 'passive',
+        xMm: 0,
+        yMm: -5.08,
+        angleDeg: 90,
+        lengthMm: 2.54,
+        graphicEndXmm: 0,
+        graphicEndYmm: -2.54,
+      },
+      {
+        number: '2',
+        name: 'B',
+        electricalType: 'passive',
+        xMm: 0,
+        yMm: 5.08,
+        angleDeg: 270,
+        lengthMm: 2.54,
+        graphicEndXmm: 0,
+        graphicEndYmm: 2.54,
+      },
+    ]),
+  ],
+  footprints: [],
+  referencePatterns: [],
+};
+
+function catalogSymbol(
+  id: string,
+  libraryId: string,
+  pins: Array<{
+    number: string;
+    name: string;
+    electricalType: string;
+    xMm: number;
+    yMm: number;
+    angleDeg: number;
+    lengthMm: number;
+    graphicEndXmm: number;
+    graphicEndYmm: number;
+  }>,
+): SymbolCatalogRecord {
+  const xs = pins.flatMap((pin) => [pin.xMm, pin.graphicEndXmm]);
+  const ys = pins.flatMap((pin) => [pin.yMm, pin.graphicEndYmm]);
+  return {
+    schemaVersion: '1.0',
+    id,
+    libraryId,
+    name: libraryId.split(':').at(-1) ?? libraryId,
+    sourcePath: 'libraries/test.kicad_sym',
+    sourceHash: fingerprint,
+    aliases: [],
+    properties: {},
+    bounds: {
+      minXmm: Math.min(...xs),
+      minYmm: Math.min(...ys),
+      maxXmm: Math.max(...xs),
+      maxYmm: Math.max(...ys),
+      widthMm: Math.max(...xs) - Math.min(...xs),
+      heightMm: Math.max(...ys) - Math.min(...ys),
+    },
+    pins: pins.map((pin) => ({
+      number: pin.number,
+      name: pin.name,
+      electricalType: pin.electricalType,
+      unit: 1,
+      hidden: false,
+      geometry: {
+        position: { xMm: pin.xMm, yMm: pin.yMm },
+        angleDeg: pin.angleDeg,
+        lengthMm: pin.lengthMm,
+        connectionPoint: { xMm: pin.xMm, yMm: pin.yMm },
+        graphicEnd: { xMm: pin.graphicEndXmm, yMm: pin.graphicEndYmm },
+      },
+      source: { path: 'libraries/test.kicad_sym', line: 1 },
+    })),
+  };
 }

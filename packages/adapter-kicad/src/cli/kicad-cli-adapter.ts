@@ -1,15 +1,21 @@
-import { access, readFile, readdir, rm } from 'node:fs/promises';
-import { basename, dirname, extname, resolve } from 'node:path';
+import { access, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   CapabilityDiagnostic,
   CheckFailurePolicy,
   CheckReport,
+  GeneratedSchematicArtifact,
   ProjectSummary,
   RuntimeCapabilityReport,
 } from '@pcb/contracts';
-import { errorMessage, PcbError, type PcbAutomationPort } from '@pcb/core';
+import {
+  errorMessage,
+  PcbError,
+  type PcbAutomationPort,
+  type SchematicRenderExporterPort,
+} from '@pcb/core';
 import type { ProcessRunner, WorkspaceAuthorizer } from '@pcb/infrastructure';
 import { parseKicadCheckReport } from '../verification/kicad-report-parser.js';
 
@@ -19,7 +25,7 @@ const kinds = {
   '.kicad_pcb': 'board',
 } as const;
 
-export class KicadCliAdapter implements PcbAutomationPort {
+export class KicadCliAdapter implements PcbAutomationPort, SchematicRenderExporterPort {
   private readonly executable: string;
   private readonly runtimeMode: 'native' | 'container';
 
@@ -171,6 +177,58 @@ export class KicadCliAdapter implements PcbAutomationPort {
     return this.runCheck('drc', path, failOn);
   }
 
+  async exportReviewArtifacts(
+    inputPath: string,
+    outputDirectory: string,
+  ): Promise<GeneratedSchematicArtifact[]> {
+    const source = this.workspace
+      ? await this.workspace.authorizeRead(inputPath)
+      : resolve(inputPath);
+    await access(source);
+    const outputRoot = this.workspace
+      ? await this.workspace.authorizeWrite(outputDirectory)
+      : resolve(outputDirectory);
+    const pdfPath = join(outputRoot, 'schematic.pdf');
+    const svgDirectory = join(outputRoot, 'kicad-svg');
+    await mkdir(svgDirectory, { recursive: true });
+
+    await this.runExport(['sch', 'export', 'pdf', '--output', pdfPath, source], 'PDF');
+    await this.runExport(['sch', 'export', 'svg', '--output', svgDirectory, source], 'SVG');
+
+    const svgFiles = (await readdir(svgDirectory))
+      .filter((name) => name.toLowerCase().endsWith('.svg'))
+      .sort((left, right) => left.localeCompare(right));
+    if (svgFiles.length === 0)
+      throw new PcbError(
+        'EXTERNAL_TOOL_FAILED',
+        'KiCad schematic SVG export completed without producing SVG files.',
+        'Inspect the generated schematic in KiCad and rerun validate-generated after export succeeds.',
+      );
+    return [
+      {
+        kind: 'kicad-pdf',
+        path: pdfPath,
+        fingerprint: await fileFingerprint(pdfPath),
+      },
+      ...(await Promise.all(
+        svgFiles.map(async (name): Promise<GeneratedSchematicArtifact> => {
+          const path = join(svgDirectory, name);
+          return { kind: 'kicad-svg', path, fingerprint: await fileFingerprint(path) };
+        }),
+      )),
+    ];
+  }
+
+  private async runExport(args: string[], format: string): Promise<void> {
+    const result = await this.runner.run(this.executable, args);
+    if (result.exitCode !== 0)
+      throw new PcbError(
+        'EXTERNAL_TOOL_FAILED',
+        result.stderr.trim() || `KiCad schematic ${format} export failed.`,
+        'Run pcb doctor and confirm the KiCad schematic export command is available.',
+      );
+  }
+
   private async runCheck(
     kind: 'erc' | 'drc',
     inputPath: string,
@@ -211,6 +269,13 @@ export class KicadCliAdapter implements PcbAutomationPort {
       await rm(output, { force: true });
     }
   }
+}
+
+async function fileFingerprint(path: string): Promise<`sha256:${string}`> {
+  const digest = createHash('sha256')
+    .update(await readFile(path))
+    .digest('hex');
+  return `sha256:${digest}`;
 }
 
 function parseMajor(version: string): number | null {

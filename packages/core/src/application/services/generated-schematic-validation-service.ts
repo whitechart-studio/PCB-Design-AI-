@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   type CheckReport,
   type GeneratedSchematicBomRow,
+  type GeneratedSchematicArtifact,
   type GeneratedSchematicPcbReadiness,
   type GeneratedSchematicVisualQa,
   generatedSchematicValidationManifestSchema,
@@ -13,9 +14,11 @@ import {
   type SchematicReadModel,
 } from '@pcb/contracts';
 import type { AssetWriterPort } from '../ports/asset-writer-port.js';
+import type { SchematicRenderExporterPort } from '../ports/schematic-render-exporter-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { parseSchematicIntent, validateSchematicIntent } from './schematic-intent-service.js';
 import type { SchematicService } from './schematic-service.js';
+import { validationProductionQuality } from './schematic-production-quality.js';
 
 type ErcRunner = {
   runErc(path: string, failOn?: 'error' | 'warning' | 'never'): Promise<CheckReport>;
@@ -28,6 +31,7 @@ export class GeneratedSchematicValidationService {
     private readonly writer: AssetWriterPort,
     private readonly ercRunner?: ErcRunner,
     private readonly clock: () => Date = () => new Date(),
+    private readonly renderExporter?: SchematicRenderExporterPort,
   ) {}
 
   async validate(
@@ -46,6 +50,22 @@ export class GeneratedSchematicValidationService {
       ? await this.ercRunner.runErc(schematicPath, 'error')
       : undefined;
     const ercFindings = ercReport ? mapErcFindings(ercReport) : [];
+    const manifestPath = join(artifactsDirectory, 'validation-manifest.json');
+    const svgPath = join(artifactsDirectory, 'schematic-review.svg');
+    const bomPath = join(artifactsDirectory, 'schematic-bom.json');
+    const visualQaPath = join(artifactsDirectory, 'schematic-visual-qa.json');
+    const renderedArtifacts = this.renderExporter
+      ? await this.renderExporter.exportReviewArtifacts(schematicPath, artifactsDirectory)
+      : [];
+    const productionQuality = validationProductionQuality({
+      intentFindings,
+      netlistFindings,
+      ercFindingCount: ercReport?.findings.length ?? 0,
+      ercPassed: ercReport?.passed,
+      pcbReadiness: readiness,
+      visualQa,
+      artifactCount: 4 + renderedArtifacts.length,
+    });
     const findings = [
       ...intentFindings,
       ...netlistFindings,
@@ -57,14 +77,11 @@ export class GeneratedSchematicValidationService {
         `${right.code}:${right.location.objectType}:${right.location.objectId ?? ''}`,
       ),
     );
-    const manifestPath = join(artifactsDirectory, 'validation-manifest.json');
-    const svgPath = join(artifactsDirectory, 'schematic-review.svg');
-    const bomPath = join(artifactsDirectory, 'schematic-bom.json');
-    const visualQaPath = join(artifactsDirectory, 'schematic-visual-qa.json');
     const validatedAt = this.clock().toISOString();
     const valid =
       readiness.passed &&
       visualQa.passed &&
+      productionQuality.passed &&
       !findings.some((finding) => finding.severity === 'error') &&
       (ercReport?.passed ?? true);
     const svg = renderReviewSvg(intent, schematicPath, valid, findings);
@@ -73,6 +90,12 @@ export class GeneratedSchematicValidationService {
     await this.writer.writeText(svgPath, svg);
     await this.writer.writeText(bomPath, bomJson);
     await this.writer.writeText(visualQaPath, visualQaJson);
+    const reviewArtifacts: GeneratedSchematicArtifact[] = [
+      { kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) },
+      { kind: 'bom-json' as const, path: bomPath, fingerprint: fingerprint(bomJson) },
+      { kind: 'json' as const, path: visualQaPath, fingerprint: fingerprint(visualQaJson) },
+      ...renderedArtifacts,
+    ];
     const manifestWithoutArtifacts = {
       schemaVersion: '1.0' as const,
       intentId: intent.id,
@@ -107,16 +130,21 @@ export class GeneratedSchematicValidationService {
           passed: visualQa.passed,
           findingCount: visualQa.findingCount,
         },
-        artifacts: { passed: true, paths: [svgPath, bomPath, visualQaPath] },
+        productionQuality: {
+          passed: productionQuality.passed,
+          overallScore: productionQuality.overallScore,
+          threshold: productionQuality.threshold,
+        },
+        artifacts: {
+          passed: true,
+          paths: reviewArtifacts.map((artifact) => artifact.path),
+        },
       },
       pcbReadiness: readiness,
       visualQa,
+      productionQuality,
       findings,
-      artifacts: [
-        { kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) },
-        { kind: 'bom-json' as const, path: bomPath, fingerprint: fingerprint(bomJson) },
-        { kind: 'json' as const, path: visualQaPath, fingerprint: fingerprint(visualQaJson) },
-      ],
+      artifacts: reviewArtifacts,
     };
     const manifestJson = `${JSON.stringify(manifestWithoutArtifacts, null, 2)}\n`;
     await this.writer.writeText(manifestPath, manifestJson);
@@ -191,6 +219,17 @@ function buildVisualQa(
       `Generated schematic has ${overlapCount} overlapping label position(s).`,
       'Adjust placement or label routing so labels do not occupy the same coordinate.',
     );
+  const floatingSymbolCount = countFloatingSymbols(model);
+  if (floatingSymbolCount > 0)
+    add(
+      findings,
+      'SCH_VISUAL_QA_FLOATING_SYMBOL',
+      'error',
+      'schematic',
+      intent.id,
+      `Generated schematic has ${floatingSymbolCount} symbol(s) without drawn wire or label connectivity.`,
+      'Regenerate the schematic so each placed symbol has at least one pin connected to a wire or net label.',
+    );
   const visualQa = {
     schemaVersion: '1.0' as const,
     intentId: intent.id,
@@ -202,6 +241,7 @@ function buildVisualQa(
     sheetBounds: visualBounds(model),
     overlapCount,
     unreadableTextCount,
+    floatingSymbolCount,
   };
   return { visualQa, findings };
 }
@@ -328,6 +368,51 @@ function countLabelOverlaps(model: SchematicReadModel): number {
     positions.set(key, (positions.get(key) ?? 0) + 1);
   }
   return [...positions.values()].filter((count) => count > 1).length;
+}
+
+function countFloatingSymbols(model: SchematicReadModel): number {
+  return model.symbols.filter(
+    (symbol) =>
+      symbol.pins.length === 0 ||
+      !symbol.pins.some((pin) => pin.position && pointHasConnectivity(pin.position, model)),
+  ).length;
+}
+
+function pointHasConnectivity(
+  point: SchematicReadModel['symbols'][number]['pins'][number]['position'],
+  model: SchematicReadModel,
+): boolean {
+  if (!point) return false;
+  return (
+    model.labels.some((label) => samePoint(point, label.position)) ||
+    model.junctions.some((junction) => samePoint(point, junction.position)) ||
+    model.wires.some((wire) =>
+      wire.points.some((wirePoint, index) => {
+        const previous = index > 0 ? wire.points[index - 1] : undefined;
+        return (
+          samePoint(point, wirePoint) ||
+          (previous ? pointOnSegment(point, previous, wirePoint) : false)
+        );
+      }),
+    )
+  );
+}
+
+function samePoint(left: { x: number; y: number }, right: { x: number; y: number }): boolean {
+  return Math.abs(left.x - right.x) < 0.001 && Math.abs(left.y - right.y) < 0.001;
+}
+
+function pointOnSegment(
+  point: { x: number; y: number },
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+): boolean {
+  const cross = (point.y - start.y) * (end.x - start.x) - (point.x - start.x) * (end.y - start.y);
+  if (Math.abs(cross) > 0.001) return false;
+  const dot = (point.x - start.x) * (end.x - start.x) + (point.y - start.y) * (end.y - start.y);
+  if (dot < -0.001) return false;
+  const lengthSquared = (end.x - start.x) ** 2 + (end.y - start.y) ** 2;
+  return dot <= lengthSquared + 0.001;
 }
 
 function buildBomRows(intent: SchematicIntent): GeneratedSchematicBomRow[] {
