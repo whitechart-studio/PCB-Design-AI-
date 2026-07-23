@@ -538,6 +538,67 @@ describe('SchematicWriteService', () => {
       expect.arrayContaining([expect.objectContaining({ code: 'SCH_PLACE_COMPONENT_OVERLAP' })]),
     );
   });
+
+  it('applies layout hints to professional placement previews', async () => {
+    const hintedIntent: SchematicIntent = {
+      ...layoutIntent,
+      layoutHints: [
+        {
+          id: 'layout:power-flow',
+          kind: 'left-to-right-flow',
+          objectIds: ['component:j1', 'component:u1', 'component:q1'],
+          xMm: 25,
+          yMm: 40,
+        },
+        {
+          id: 'layout:testpoint-region',
+          kind: 'sheet-region',
+          objectIds: ['component:tp1'],
+          xMm: 150,
+          yMm: 55,
+        },
+      ],
+    };
+
+    const preview = await new SchematicWriteService(
+      new FakeDocuments(hintedIntent),
+      new FakeWriter(),
+    ).previewKicad('layout-intent.yaml');
+
+    expect(preview.valid).toBe(true);
+    const placements = preview.placementPlan.componentPlacements;
+    expect(placements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          componentId: 'component:j1',
+          xMm: 25,
+          yMm: 40,
+        }),
+        expect.objectContaining({
+          componentId: 'component:u1',
+          xMm: 63,
+          yMm: 40,
+        }),
+        expect.objectContaining({
+          componentId: 'component:q1',
+          xMm: 101,
+          yMm: 40,
+        }),
+        expect.objectContaining({
+          componentId: 'component:tp1',
+          xMm: 150,
+          yMm: 55,
+        }),
+      ]),
+    );
+    for (const componentId of ['component:j1', 'component:u1', 'component:q1'])
+      expect(
+        placements.find((placement) => placement.componentId === componentId)?.reason,
+      ).toContain('layout:power-flow');
+    expect(
+      placements.find((placement) => placement.componentId === 'component:tp1')?.reason,
+    ).toContain('layout:testpoint-region');
+  });
 });
 
 function asset(assetId: string) {

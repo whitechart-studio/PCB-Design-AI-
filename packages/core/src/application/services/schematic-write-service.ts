@@ -176,7 +176,60 @@ function buildPlacementPlan(
       });
     }
   }
-  return { gridMm, componentPlacements: placements };
+  return { gridMm, componentPlacements: applyPlacementHints(intent, placements) };
+}
+
+function applyPlacementHints(
+  intent: SchematicIntent,
+  placements: ComponentPlacement[],
+): ComponentPlacement[] {
+  const byComponentId = new Map(placements.map((placement) => [placement.componentId, placement]));
+  for (const hint of [...intent.layoutHints].sort((left, right) =>
+    left.id.localeCompare(right.id),
+  )) {
+    const hintedPlacements = hint.objectIds.flatMap((objectId) => {
+      const placement = byComponentId.get(objectId);
+      return placement ? [placement] : [];
+    });
+    if (hintedPlacements.length === 0) continue;
+    if (hint.kind === 'left-to-right-flow') {
+      const startX = hint.xMm ?? hintedPlacements[0]!.xMm;
+      const yMm = hint.yMm ?? hintedPlacements[0]!.yMm;
+      let cursorX = startX;
+      for (const placement of hintedPlacements) {
+        byComponentId.set(placement.componentId, {
+          ...placement,
+          xMm: Number(cursorX.toFixed(2)),
+          yMm,
+          reason: `${placement.reason} Layout hint ${hint.id} keeps this flow left-to-right.`,
+        });
+        cursorX += placement.widthMm + 18;
+      }
+      continue;
+    }
+    if (hint.kind === 'relative-placement' && hintedPlacements.length > 1) {
+      const anchor = hintedPlacements[0]!;
+      for (const placement of hintedPlacements.slice(1)) {
+        byComponentId.set(placement.componentId, {
+          ...placement,
+          xMm: Number((anchor.xMm + (hint.xMm ?? 0)).toFixed(2)),
+          yMm: Number((anchor.yMm + (hint.yMm ?? 0)).toFixed(2)),
+          reason: `${placement.reason} Layout hint ${hint.id} places it relative to ${anchor.reference}.`,
+        });
+      }
+      continue;
+    }
+    if (hint.xMm !== undefined || hint.yMm !== undefined) {
+      for (const placement of hintedPlacements)
+        byComponentId.set(placement.componentId, {
+          ...placement,
+          xMm: hint.xMm ?? placement.xMm,
+          yMm: hint.yMm ?? placement.yMm,
+          reason: `${placement.reason} Layout hint ${hint.id} overrides the preview coordinate.`,
+        });
+    }
+  }
+  return placements.map((placement) => byComponentId.get(placement.componentId)!);
 }
 
 function buildWiringPlan(intent: SchematicIntent): WiringPlan {

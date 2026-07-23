@@ -106,7 +106,10 @@ writer mutates files:
   schematic region such as `left-edge`, `center-control`, `right-output`, `top-rail`, or
   `bottom-ground`. When a component resolves against the KiCad symbol catalog, the placement also
   carries the resolved symbol ID, library ID, symbol-bounds-derived size, and every catalog pin's
-  relative connection point, angle, length, and graphic end.
+  relative connection point, angle, length, and graphic end. Existing `layoutHints` are applied
+  before validation: `sheet-region` can pin exact preview coordinates, `left-to-right-flow` can
+  force ordered block flow, and `relative-placement` can place support parts from an anchor
+  component.
 - `wiringPlan.netRoutes` chooses the visual representation for each net: orthogonal wire segments,
   local/global labels, power symbols, ground symbols, or intentionally empty no-connect nets.
 - `wiringPlan.noConnects` lists explicit no-connect pin markers that the writer must preserve for
