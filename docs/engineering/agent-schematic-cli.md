@@ -23,6 +23,10 @@ pcb schematic draft --pattern pull-up --target MCU.EN --rail 3V3 --value 10k
 pcb schematic draft --pattern buck-regulator --target Regulator:TPS62933 --vin 24V --vout 5V --iout 2A
 pcb schematic intent validate intent.yaml
 pcb schematic resolve-symbols intent.yaml
+pcb schematic qa analyze intent.yaml --bundle <bundle> --pattern <pattern>
+pcb schematic qa propose intent.yaml --bundle <bundle> --pattern <pattern>
+pcb schematic qa repair preview intent.yaml --output artifacts/qa/repaired.json --proposals <ids>
+pcb schematic qa repair apply intent.yaml --output artifacts/qa/repaired.json --proposals <ids> --approve <planHash> --approved-by <actor>
 pcb schematic preview-kicad intent.yaml --production
 pcb schematic write-kicad intent.yaml --out artifacts/design --production
 pcb schematic hierarchy artifacts/design/main.kicad_sch
@@ -50,11 +54,13 @@ package assignments.
 6. Draft `SchematicIntent` from explicit intent, a pattern, or a future bundle-backed generator.
 7. Validate intent before writing schematic files.
 8. Resolve every intent component symbol against the ingested KiCad symbol catalog.
-9. Preview KiCad generation to inspect hierarchy, counts, symbol findings, and structural findings without writes.
-10. Write deterministic KiCad schematic files.
-11. Inspect generated hierarchy and page order.
-12. Validate generated schematics and review exported artifacts.
-13. Run `pcb schematic pcb-readiness` before any PCB layout generation.
+9. Analyze bundle-backed pin connectivity and generate repair proposals.
+10. Preview explicitly selected repairs and apply only an exactly approved plan to a new intent artifact.
+11. Preview KiCad generation to inspect hierarchy, counts, symbol findings, and structural findings without writes.
+12. Write deterministic KiCad schematic files.
+13. Inspect generated hierarchy and page order.
+14. Validate generated schematics and review exported artifacts.
+15. Run `pcb schematic pcb-readiness` before any PCB layout generation.
 
 The CLI is the deterministic execution layer. MCP tools should call the same services rather than
 duplicating schematic logic.
@@ -69,6 +75,9 @@ duplicating schematic logic.
 - `pcb schematic intent validate` passes before any write.
 - `pcb schematic resolve-symbols` resolves each component to one catalog symbol; missing or
   ambiguous symbols block generation when the catalog is populated.
+- `pcb schematic qa analyze` and `propose` remain read-only. Repair preview reruns QA against an
+  in-memory repaired copy, and repair apply requires the exact `planHash`, an approver identity,
+  explicit proposal IDs, and a new JSON output path.
 - `pcb kb learn-reference-schematic` can persist component-family, net-domain, hierarchy, and
   source-hash evidence from a known-good KiCad schematic. This supports agent reasoning and future
   bundle authoring; it does not automatically clone the reference design into a new schematic.
@@ -107,6 +116,10 @@ The MCP server exposes the same agent-safe operations for connected agents:
 - `inspect_reference_schematic_pattern`
 - `resolve_schematic_reference`
 - `resolve_schematic_symbols`
+- `analyze_schematic_qa`
+- `propose_schematic_qa_fixes`
+- `preview_schematic_qa_repairs`
+- `apply_schematic_qa_repairs`
 - `draft_schematic_intent`
 - `validate_schematic_intent`
 - `preview_kicad_schematic`

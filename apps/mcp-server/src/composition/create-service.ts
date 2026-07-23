@@ -177,6 +177,7 @@ export function createSchematicQaService(): SchematicQaService {
       documents,
       new FileBundleStore(workspace, process.env['PCB_BUNDLE_ROOT'] ?? '.pcb/bundles'),
     ),
+    new WorkspaceAssetWriter(workspace),
   );
 }
 

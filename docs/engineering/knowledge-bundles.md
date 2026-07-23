@@ -30,12 +30,32 @@ pcb schematic qa analyze fixtures/schematic-intent/lmg1210-half-bridge.yaml \
 pcb schematic qa propose fixtures/schematic-intent/lmg1210-half-bridge.yaml \
   --bundle bundle:official-manufacturer-schematic-starter \
   --pattern pattern:ti-lmg1210-half-bridge
+
+pcb schematic qa repair preview fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --output artifacts/qa/lmg1210-repaired.json \
+  --proposals proposal:component-u1:bootstrap-cap \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge
+
+pcb schematic qa repair apply fixtures/schematic-intent/lmg1210-half-bridge.yaml \
+  --output artifacts/qa/lmg1210-repaired.json \
+  --proposals proposal:component-u1:bootstrap-cap \
+  --bundle bundle:official-manufacturer-schematic-starter \
+  --pattern pattern:ti-lmg1210-half-bridge \
+  --approve sha256:<exact-plan-hash> \
+  --approved-by <reviewer>
 ```
 
 `analyze` is read-only and returns pin-to-net inference, bundle-rule findings, and support-circuit
 risks before KiCad files are generated. `propose` is also read-only: it returns explicit,
 approval-required operations such as connecting a pin to an existing net or adding a required
 support component, but it never rewires the intent by itself.
+
+`repair preview` applies only explicitly selected proposals to an in-memory copy, reruns QA, and
+returns deterministic input, output, and plan hashes. `repair apply` writes a new JSON intent only
+when the caller supplies that exact plan hash and an approver identity. It refuses to overwrite the
+source intent. Connection moves are currently actionable; component-creation proposals fail closed
+until governed symbol, footprint, pin, and sheet bindings are available.
 
 ## CLI
 

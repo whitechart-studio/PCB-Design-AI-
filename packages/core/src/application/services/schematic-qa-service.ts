@@ -1,6 +1,11 @@
+import { createHash } from 'node:crypto';
+import { extname, resolve } from 'node:path';
 import {
+  schematicIntentSchema,
   schematicQaAnalysisReportSchema,
   schematicQaProposalReportSchema,
+  schematicQaRepairPlanSchema,
+  schematicQaRepairResultSchema,
   type BundleComponentSummary,
   type BundlePatternInspectionReport,
   type BundlePatternSummary,
@@ -13,14 +18,29 @@ import {
   type SchematicQaProposal,
   type SchematicQaProposalOperation,
   type SchematicQaProposalReport,
+  type SchematicQaRepairPlan,
+  type SchematicQaRepairResult,
+  type SchematicQaRepairSummary,
 } from '@pcb/contracts';
+import type { ExclusiveAssetWriterPort } from '../ports/asset-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
+import { PcbError } from '../../domain/errors.js';
 import type { BundleService } from './bundle-service.js';
 import { parseSchematicIntent, validateSchematicIntent } from './schematic-intent-service.js';
 
 export type SchematicQaOptions = {
   bundleRef?: string;
   patternId?: string;
+};
+
+export type SchematicQaRepairOptions = SchematicQaOptions & {
+  outputPath: string;
+  proposalIds: string[];
+};
+
+export type SchematicQaRepairApproval = {
+  planHash: string;
+  approvedBy: string;
 };
 
 type Component = SchematicIntent['components'][number];
@@ -55,6 +75,12 @@ type LoadedBundlePattern = {
 type Evaluation = {
   analysis: SchematicQaAnalysisReport;
   proposals: SchematicQaProposal[];
+};
+
+type PreparedRepair = {
+  plan: SchematicQaRepairPlan;
+  intent: SchematicIntent;
+  content: string;
 };
 
 const pinRoleToNetRole = new Map<string, string>([
@@ -112,6 +138,7 @@ export class SchematicQaService {
   public constructor(
     private readonly documents: StructuredDocumentPort,
     private readonly bundleService?: BundleService,
+    private readonly writer?: ExclusiveAssetWriterPort,
   ) {}
 
   public async analyze(
@@ -140,8 +167,118 @@ export class SchematicQaService {
     });
   }
 
+  public async previewRepairs(
+    intentPath: string,
+    options: SchematicQaRepairOptions,
+  ): Promise<SchematicQaRepairPlan> {
+    return (await this.prepareRepairs(intentPath, options)).plan;
+  }
+
+  public async applyRepairs(
+    intentPath: string,
+    options: SchematicQaRepairOptions,
+    approval: SchematicQaRepairApproval,
+  ): Promise<SchematicQaRepairResult> {
+    if (!approval.approvedBy.trim())
+      throw new PcbError('INVALID_REQUEST', 'approvedBy is required for schematic QA repair.');
+    if (!this.writer)
+      throw new PcbError(
+        'CAPABILITY_UNAVAILABLE',
+        'Schematic QA repair output is unavailable because no asset writer is configured.',
+      );
+    const prepared = await this.prepareRepairs(intentPath, options);
+    if (prepared.plan.status === 'blocked')
+      throw new PcbError(
+        'ENGINEERING_VALIDATION_FAILED',
+        'Schematic QA repair plan is blocked.',
+        'Resolve the plan blockers and preview the repair again before approval.',
+      );
+    if (approval.planHash !== prepared.plan.planHash)
+      throw new PcbError(
+        'INVALID_REQUEST',
+        'Approval does not match the current schematic QA repair plan.',
+        'Preview again and approve the exact returned planHash.',
+      );
+
+    await this.writer.writeTextExclusive(prepared.plan.outputPath, prepared.content);
+    const auditBase = {
+      intentId: prepared.plan.intentId,
+      ...(prepared.plan.bundle ? { bundle: prepared.plan.bundle } : {}),
+      ...(prepared.plan.patternId ? { patternId: prepared.plan.patternId } : {}),
+      outputPath: prepared.plan.outputPath,
+      selectedProposalIds: prepared.plan.selectedProposalIds,
+      inputHash: prepared.plan.inputHash,
+      outputHash: prepared.plan.proposedHash,
+      planHash: prepared.plan.planHash,
+      approvedBy: approval.approvedBy.trim(),
+      qa: prepared.plan.qa,
+    };
+    return schematicQaRepairResultSchema.parse({
+      schemaVersion: '1.0',
+      ...auditBase,
+      status: 'written',
+      auditHash: digest(auditBase),
+    });
+  }
+
+  private async prepareRepairs(
+    intentPath: string,
+    options: SchematicQaRepairOptions,
+  ): Promise<PreparedRepair> {
+    validateRepairRequest(intentPath, options);
+    const intent = await this.loadIntent(intentPath);
+    const before = await this.evaluateIntent(intent, options);
+    const selected = selectProposals(before.proposals, options.proposalIds);
+    const operations = uniqueRepairOperations(selected.flatMap((item) => item.operations));
+    const repaired = schematicIntentSchema.parse(structuredClone(intent));
+    const blockers = applyRepairOperations(repaired, operations);
+    const after = await this.evaluateIntent(repaired, options);
+    const qa = repairSummary(before.analysis, after.analysis);
+    blockers.push(...repairOutcomeBlockers(selected, before.analysis, after.analysis));
+    const sortedBlockers = sortFindings(blockers);
+    const selectedProposalIds = selected.map((item) => item.id);
+    const inputHash = digest(intent);
+    const content = `${JSON.stringify(repaired, null, 2)}\n`;
+    const proposedHash = digestText(content);
+    const base = {
+      schemaVersion: '1.0' as const,
+      intentId: intent.id,
+      status: sortedBlockers.some((item) => item.severity === 'error')
+        ? ('blocked' as const)
+        : ('ready' as const),
+      ...(before.analysis.bundle ? { bundle: before.analysis.bundle } : {}),
+      ...(before.analysis.patternId ? { patternId: before.analysis.patternId } : {}),
+      outputPath: options.outputPath,
+      selectedProposalIds,
+      operations,
+      inputHash,
+      proposedHash,
+      approvalRequired: true as const,
+      qa,
+      blockers: sortedBlockers,
+    };
+    return {
+      plan: schematicQaRepairPlanSchema.parse({
+        ...base,
+        planHash: digest(base),
+      }),
+      intent: repaired,
+      content,
+    };
+  }
+
   private async evaluate(intentPath: string, options: SchematicQaOptions): Promise<Evaluation> {
-    const intent = parseSchematicIntent(await this.documents.load(intentPath));
+    return await this.evaluateIntent(await this.loadIntent(intentPath), options);
+  }
+
+  private async loadIntent(intentPath: string): Promise<SchematicIntent> {
+    return parseSchematicIntent(await this.documents.load(intentPath));
+  }
+
+  private async evaluateIntent(
+    intent: SchematicIntent,
+    options: SchematicQaOptions,
+  ): Promise<Evaluation> {
     const intentFindings = validateSchematicIntent(intent).map(intentFinding);
     const loaded = await this.loadBundlePattern(options);
     const graph = buildGraph(intent);
@@ -1147,6 +1284,304 @@ function sortProposals(proposals: SchematicQaProposal[]): SchematicQaProposal[] 
   const byId = new Map<string, SchematicQaProposal>();
   for (const proposalItem of proposals) byId.set(proposalItem.id, proposalItem);
   return [...byId.values()].sort((left, right) => left.id.localeCompare(right.id));
+}
+
+function validateRepairRequest(intentPath: string, options: SchematicQaRepairOptions): void {
+  if (options.proposalIds.length === 0)
+    throw new PcbError(
+      'INVALID_REQUEST',
+      'At least one explicit proposal ID is required for schematic QA repair.',
+    );
+  if (new Set(options.proposalIds).size !== options.proposalIds.length)
+    throw new PcbError('INVALID_REQUEST', 'Schematic QA repair proposal IDs must be unique.');
+  if (extname(options.outputPath).toLowerCase() !== '.json')
+    throw new PcbError(
+      'INVALID_REQUEST',
+      'Schematic QA repair output must use a .json extension.',
+      'Write the repaired intent to a new JSON artifact, then review it before KiCad generation.',
+    );
+  if (resolve(intentPath) === resolve(options.outputPath))
+    throw new PcbError(
+      'INVALID_REQUEST',
+      'Schematic QA repair cannot overwrite its source intent.',
+      'Choose a different output path and review the generated intent before replacing anything.',
+    );
+}
+
+function selectProposals(
+  available: SchematicQaProposal[],
+  requestedIds: string[],
+): SchematicQaProposal[] {
+  const byId = new Map(available.map((item) => [item.id, item]));
+  const missing = requestedIds.filter((id) => !byId.has(id)).sort();
+  if (missing.length > 0)
+    throw new PcbError(
+      'INVALID_REQUEST',
+      `Schematic QA repair proposal IDs are not available for the current intent: ${missing.join(', ')}.`,
+      'Run schematic qa propose again and select IDs from the current report.',
+    );
+  return requestedIds
+    .map((id) => byId.get(id)!)
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
+function uniqueRepairOperations(
+  operations: SchematicQaProposalOperation[],
+): SchematicQaProposalOperation[] {
+  const byOperation = new Map<string, SchematicQaProposalOperation>();
+  for (const operation of operations) byOperation.set(canonical(operation), operation);
+  return [...byOperation.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([, operation]) => operation);
+}
+
+function applyRepairOperations(
+  intent: SchematicIntent,
+  rawOperations: SchematicQaProposalOperation[],
+): SchematicQaFinding[] {
+  const operations = uniqueRepairOperations(rawOperations);
+  const blockers: SchematicQaFinding[] = [];
+  const endpointTargets = new Map<string, Set<string>>();
+  for (const operation of operations) {
+    if (operation.kind !== 'connect-pin') continue;
+    const key = endpointKey(operation.componentId, operation.pinNumber);
+    const targets = endpointTargets.get(key) ?? new Set<string>();
+    targets.add(operation.netId);
+    endpointTargets.set(key, targets);
+  }
+  const conflicts = new Set(
+    [...endpointTargets.entries()].filter(([, targets]) => targets.size > 1).map(([key]) => key),
+  );
+
+  for (const operation of operations) {
+    if (operation.kind === 'add-support-component') {
+      blockers.push(
+        finding({
+          code: 'SCH_QA_REPAIR_COMPONENT_ASSETS_REQUIRED',
+          severity: 'error',
+          category: 'support-circuit',
+          confidence: 1,
+          message: `Automatic creation of ${operation.role} is blocked because the proposal does not contain governed symbol, footprint, pin, and sheet bindings.`,
+          remediation:
+            'Resolve a manufacturer-backed component record first, then generate a fully specified add-component proposal.',
+        }),
+      );
+      continue;
+    }
+
+    const key = endpointKey(operation.componentId, operation.pinNumber);
+    if (conflicts.has(key)) {
+      blockers.push(
+        finding({
+          code: 'SCH_QA_REPAIR_CONNECTION_CONFLICT',
+          severity: 'error',
+          category: 'connectivity',
+          confidence: 1,
+          objectIds: [operation.componentId, ...endpointTargets.get(key)!],
+          message: `${operation.reference}.${operation.pinName} has selected proposals targeting multiple nets.`,
+          remediation: 'Select only one target-net proposal for this pin and preview again.',
+        }),
+      );
+      continue;
+    }
+    blockers.push(...applyConnectionRepair(intent, operation));
+  }
+  return blockers;
+}
+
+function applyConnectionRepair(
+  intent: SchematicIntent,
+  operation: Extract<SchematicQaProposalOperation, { kind: 'connect-pin' }>,
+): SchematicQaFinding[] {
+  const component = intent.components.find((item) => item.id === operation.componentId);
+  const pin = component?.pins.find((item) => item.number === operation.pinNumber);
+  const net = intent.nets.find((item) => item.id === operation.netId);
+  if (
+    !component ||
+    !pin ||
+    !net ||
+    component.reference !== operation.reference ||
+    (pin.name ?? pin.number) !== operation.pinName ||
+    net.name !== operation.netName
+  )
+    return [
+      finding({
+        code: 'SCH_QA_REPAIR_STALE_OPERATION',
+        severity: 'error',
+        category: 'intent',
+        confidence: 1,
+        objectIds: [operation.componentId, operation.netId],
+        message: `Repair operation for ${operation.reference}.${operation.pinName} no longer matches the current intent.`,
+        remediation: 'Run schematic qa propose again and preview a fresh repair plan.',
+      }),
+    ];
+
+  const endpoint = { componentId: component.id, pinNumber: pin.number };
+  const previousNetIds = intent.connections
+    .filter((connection) =>
+      connection.endpoints.some(
+        (item) =>
+          item.componentId === endpoint.componentId && item.pinNumber === endpoint.pinNumber,
+      ),
+    )
+    .map((connection) => connection.netId);
+  const pinAlreadyTargetsNet =
+    previousNetIds.length === 1 &&
+    previousNetIds[0] === net.id &&
+    pin.requiredNetId === net.id &&
+    !pin.noConnect;
+  if (pinAlreadyTargetsNet)
+    return [
+      finding({
+        code: 'SCH_QA_REPAIR_NO_CHANGE',
+        severity: 'error',
+        category: 'connectivity',
+        confidence: 1,
+        objectIds: [component.id, net.id],
+        message: `${component.reference}.${pin.name ?? pin.number} is already connected to ${net.name}.`,
+        remediation:
+          'Refresh the proposal report and select a repair that changes the current intent.',
+      }),
+    ];
+
+  intent.connections = intent.connections
+    .map((connection) => ({
+      ...connection,
+      endpoints: connection.endpoints.filter(
+        (item) =>
+          item.componentId !== endpoint.componentId || item.pinNumber !== endpoint.pinNumber,
+      ),
+    }))
+    .filter((connection) => connection.endpoints.length > 0);
+  const target = intent.connections
+    .filter((connection) => connection.netId === net.id)
+    .sort((left, right) => left.id.localeCompare(right.id))[0];
+  if (target) target.endpoints.push(endpoint);
+  else
+    intent.connections.push({
+      id: repairConnectionId(intent, component.id, pin.number, net.id),
+      netId: net.id,
+      endpoints: [endpoint],
+      requirementIds: [],
+      evidenceIds: [],
+    });
+  pin.requiredNetId = net.id;
+  pin.noConnect = false;
+  return [];
+}
+
+function repairConnectionId(
+  intent: SchematicIntent,
+  componentId: string,
+  pinNumber: string,
+  netId: string,
+): string {
+  const base = `connection:qa-${digest({ componentId, pinNumber, netId }).slice(7, 23)}`;
+  if (!intent.connections.some((connection) => connection.id === base)) return base;
+  let suffix = 2;
+  while (intent.connections.some((connection) => connection.id === `${base}-${suffix}`)) suffix++;
+  return `${base}-${suffix}`;
+}
+
+function repairSummary(
+  before: SchematicQaAnalysisReport,
+  after: SchematicQaAnalysisReport,
+): SchematicQaRepairSummary {
+  const beforeCounts = findingCounts(before.findings);
+  const afterCounts = findingCounts(after.findings);
+  return {
+    beforeStatus: before.status,
+    afterStatus: after.status,
+    beforeErrors: severityCount(before.findings, 'error'),
+    afterErrors: severityCount(after.findings, 'error'),
+    beforeWarnings: severityCount(before.findings, 'warning'),
+    afterWarnings: severityCount(after.findings, 'warning'),
+    resolvedFindingCodes: [...beforeCounts]
+      .filter(([code, count]) => (afterCounts.get(code) ?? 0) < count)
+      .map(([code]) => code)
+      .sort(),
+  };
+}
+
+function repairOutcomeBlockers(
+  selected: SchematicQaProposal[],
+  before: SchematicQaAnalysisReport,
+  after: SchematicQaAnalysisReport,
+): SchematicQaFinding[] {
+  const blockers: SchematicQaFinding[] = [];
+  const beforeCounts = findingCounts(before.findings);
+  const afterCounts = findingCounts(after.findings);
+  for (const code of [...new Set(selected.map((item) => item.findingCode))].sort())
+    if ((afterCounts.get(code) ?? 0) >= (beforeCounts.get(code) ?? 0))
+      blockers.push(
+        finding({
+          code: 'SCH_QA_REPAIR_FINDING_UNRESOLVED',
+          severity: 'error',
+          category: 'connectivity',
+          confidence: 1,
+          message: `Selected repair did not reduce finding ${code}.`,
+          remediation:
+            'Review the proposed operations and manufacturer rule, then generate a corrected proposal.',
+        }),
+      );
+  const beforeErrors = severityCount(before.findings, 'error');
+  const afterErrors = severityCount(after.findings, 'error');
+  if (afterErrors > beforeErrors)
+    blockers.push(
+      finding({
+        code: 'SCH_QA_REPAIR_ERROR_REGRESSION',
+        severity: 'error',
+        category: 'connectivity',
+        confidence: 1,
+        message: `Selected repair increases QA errors from ${beforeErrors} to ${afterErrors}.`,
+        remediation: 'Do not approve this plan; revise the selected repair set.',
+      }),
+    );
+  const beforeWarnings = severityCount(before.findings, 'warning');
+  const afterWarnings = severityCount(after.findings, 'warning');
+  if (afterWarnings > beforeWarnings)
+    blockers.push(
+      finding({
+        code: 'SCH_QA_REPAIR_WARNING_REGRESSION',
+        severity: 'warning',
+        category: 'connectivity',
+        confidence: 1,
+        message: `Selected repair increases QA warnings from ${beforeWarnings} to ${afterWarnings}.`,
+        remediation: 'Review the new warnings before approving the repair plan.',
+      }),
+    );
+  return blockers;
+}
+
+function findingCounts(findings: SchematicQaFinding[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of findings) counts.set(item.code, (counts.get(item.code) ?? 0) + 1);
+  return counts;
+}
+
+function severityCount(
+  findings: SchematicQaFinding[],
+  severity: SchematicQaFinding['severity'],
+): number {
+  return findings.filter((item) => item.severity === severity).length;
+}
+
+function digest(value: unknown): `sha256:${string}` {
+  return `sha256:${createHash('sha256').update(canonical(value)).digest('hex')}`;
+}
+
+function digestText(value: string): `sha256:${string}` {
+  return `sha256:${createHash('sha256').update(value).digest('hex')}`;
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object')
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
+      .join(',')}}`;
+  return JSON.stringify(value) ?? 'null';
 }
 
 function severityRank(severity: SchematicQaFinding['severity']): number {

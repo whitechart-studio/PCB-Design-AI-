@@ -106,6 +106,16 @@ describe('registerPcbTools', () => {
       service({
         analyze: { schemaVersion: '1.0', intentId: 'intent:test', status: 'passed' },
         propose: { schemaVersion: '1.0', intentId: 'intent:test', status: 'no-change' },
+        previewRepairs: {
+          schemaVersion: '1.0',
+          intentId: 'intent:test',
+          status: 'ready',
+        },
+        applyRepairs: {
+          schemaVersion: '1.0',
+          intentId: 'intent:test',
+          status: 'written',
+        },
       }),
       { writeKicad, previewKicad: vi.fn().mockResolvedValue({ schemaVersion: '1.0' }) } as never,
       service({
@@ -177,6 +187,8 @@ describe('registerPcbTools', () => {
         'resolve_schematic_symbols',
         'analyze_schematic_qa',
         'propose_schematic_qa_fixes',
+        'preview_schematic_qa_repairs',
+        'apply_schematic_qa_repairs',
         'draft_schematic_intent',
         'validate_schematic_intent',
         'preview_kicad_schematic',

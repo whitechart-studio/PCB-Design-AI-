@@ -23,6 +23,7 @@ import {
   type SchematicPatternService,
   type SchematicQaService,
   type SchematicQaOptions,
+  type SchematicQaRepairOptions,
   type SchematicResolverService,
   type SchematicWriteService,
   type BoardAnalysisService,
@@ -557,6 +558,62 @@ export function createProgram(
       printJson(report);
       if (report.status === 'blocked') process.exitCode = 5;
     });
+  const schematicQaRepair = schematicQa
+    .command('repair')
+    .description('Preview and apply explicitly approved schematic intent repairs');
+  schematicQaRepair
+    .command('preview')
+    .description('Build a deterministic repair plan without writing files')
+    .argument('<intent>')
+    .requiredOption('--output <path>', 'new .json intent artifact path')
+    .requiredOption('--proposals <ids>', 'comma-separated proposal IDs from schematic qa propose')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(
+      async (
+        intent: string,
+        options: {
+          output: string;
+          proposals: string;
+          bundle?: string;
+          pattern?: string;
+        },
+      ) => {
+        const report = await schematicQaService.previewRepairs(intent, qaRepairOptions(options));
+        printJson(report);
+        if (report.status === 'blocked') process.exitCode = 5;
+      },
+    );
+  schematicQaRepair
+    .command('apply')
+    .description('Write a repaired intent after exact plan-hash approval')
+    .argument('<intent>')
+    .requiredOption('--output <path>', 'new .json intent artifact path')
+    .requiredOption('--proposals <ids>', 'comma-separated proposal IDs from schematic qa propose')
+    .requiredOption('--approve <plan-hash>', 'exact planHash returned by repair preview')
+    .requiredOption('--approved-by <actor>', 'human or system approving the exact plan')
+    .option('--bundle <bundle>', 'installed bundle ID or bundle@version')
+    .option('--pattern <pattern>', 'bundle schematic pattern ID')
+    .action(
+      async (
+        intent: string,
+        options: {
+          output: string;
+          proposals: string;
+          approve: string;
+          approvedBy: string;
+          bundle?: string;
+          pattern?: string;
+        },
+      ) => {
+        printJson(
+          await schematicQaService.applyRepairs(intent, qaRepairOptions(options), {
+            planHash: options.approve,
+            approvedBy: options.approvedBy,
+          }),
+        );
+      },
+    );
   const schematicPatterns = schematic
     .command('patterns')
     .description('Discover reusable schematic support-circuit patterns');
@@ -964,6 +1021,25 @@ function qaOptions(options: { bundle?: string; pattern?: string }): SchematicQaO
   return {
     ...(options.bundle ? { bundleRef: options.bundle } : {}),
     ...(options.pattern ? { patternId: options.pattern } : {}),
+  };
+}
+
+function qaRepairOptions(options: {
+  output: string;
+  proposals: string;
+  bundle?: string;
+  pattern?: string;
+}): SchematicQaRepairOptions {
+  const proposalIds = options.proposals
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (proposalIds.length === 0)
+    throw new PcbError('INVALID_REQUEST', '--proposals must contain at least one proposal ID.');
+  return {
+    ...qaOptions(options),
+    outputPath: options.output,
+    proposalIds,
   };
 }
 

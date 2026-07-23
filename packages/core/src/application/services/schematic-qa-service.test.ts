@@ -7,6 +7,7 @@ import type {
   SchematicIntent,
 } from '@pcb/contracts';
 import type { BundleStorePort } from '../ports/bundle-store-port.js';
+import type { ExclusiveAssetWriterPort } from '../ports/asset-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { BundleService } from './bundle-service.js';
 import { SchematicQaService } from './schematic-qa-service.js';
@@ -208,10 +209,20 @@ class FakeStore implements BundleStorePort {
   }
 }
 
-function service(intent: SchematicIntent): SchematicQaService {
+class FakeWriter implements ExclusiveAssetWriterPort {
+  public readonly files = new Map<string, string>();
+
+  public writeTextExclusive(path: string, content: string): Promise<void> {
+    this.files.set(path, content);
+    return Promise.resolve();
+  }
+}
+
+function service(intent: SchematicIntent, writer?: ExclusiveAssetWriterPort): SchematicQaService {
   return new SchematicQaService(
     new FakeDocuments(intent),
     new BundleService(new FakeDocuments(bundle), new FakeStore()),
+    writer,
   );
 }
 
@@ -446,5 +457,97 @@ describe('SchematicQaService', () => {
     });
     expect(report.status).toBe('passed');
     expect(report.findings).toEqual([]);
+  });
+
+  it('previews a deterministic connection repair and validates the repaired intent', async () => {
+    const source = intent('net:gnd');
+    const report = await service(source).previewRepairs('intent.json', {
+      outputPath: 'artifacts/repaired-intent.json',
+      proposalIds: ['proposal:component-u1:bootstrap-cap'],
+      bundleRef: 'bundle:qa-ti',
+      patternId: 'pattern:ti-lmg1210-half-bridge',
+    });
+    expect(report).toMatchObject({
+      status: 'ready',
+      approvalRequired: true,
+      selectedProposalIds: ['proposal:component-u1:bootstrap-cap'],
+      qa: {
+        beforeStatus: 'blocked',
+        afterStatus: 'passed',
+        beforeErrors: 1,
+        afterErrors: 0,
+      },
+    });
+    expect(report.planHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(report.qa.resolvedFindingCodes).toContain('SCH_QA_LMG1210_BOOTSTRAP_CAP_MISSING');
+    expect(
+      source.connections.find((connection) => connection.id === 'connection:cboot-return')?.netId,
+    ).toBe('net:gnd');
+  });
+
+  it('writes only the exactly approved repaired intent and returns audit hashes', async () => {
+    const writer = new FakeWriter();
+    const subject = service(intent('net:gnd'), writer);
+    const options = {
+      outputPath: 'artifacts/repaired-intent.json',
+      proposalIds: ['proposal:component-u1:bootstrap-cap'],
+      bundleRef: 'bundle:qa-ti',
+      patternId: 'pattern:ti-lmg1210-half-bridge',
+    };
+    const preview = await subject.previewRepairs('intent.json', options);
+
+    await expect(
+      subject.applyRepairs('intent.json', options, {
+        planHash: `sha256:${'0'.repeat(64)}`,
+        approvedBy: 'reviewer',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(writer.files.size).toBe(0);
+
+    const result = await subject.applyRepairs('intent.json', options, {
+      planHash: preview.planHash,
+      approvedBy: 'reviewer',
+    });
+    expect(result).toMatchObject({
+      status: 'written',
+      approvedBy: 'reviewer',
+      outputHash: preview.proposedHash,
+      qa: { afterStatus: 'passed' },
+    });
+    expect(result.auditHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+    const repaired = JSON.parse(writer.files.get(options.outputPath)!) as SchematicIntent;
+    expect(
+      repaired.connections
+        .filter((connection) => connection.netId === 'net:hs')
+        .flatMap((connection) => connection.endpoints),
+    ).toContainEqual({ componentId: 'component:cboot', pinNumber: '2' });
+    expect(
+      repaired.connections
+        .filter((connection) => connection.netId === 'net:gnd')
+        .flatMap((connection) => connection.endpoints),
+    ).not.toContainEqual({ componentId: 'component:cboot', pinNumber: '2' });
+  });
+
+  it('blocks component-creation proposals until governed assets and pins are resolved', async () => {
+    const source = intent('net:gnd');
+    source.components = source.components.filter((component) => component.id !== 'component:cboot');
+    source.connections = source.connections
+      .map((connection) => ({
+        ...connection,
+        endpoints: connection.endpoints.filter(
+          (endpoint) => endpoint.componentId !== 'component:cboot',
+        ),
+      }))
+      .filter((connection) => connection.endpoints.length > 0);
+    const report = await service(source).previewRepairs('intent.json', {
+      outputPath: 'artifacts/repaired-intent.json',
+      proposalIds: ['proposal:component-u1:bootstrap-cap'],
+      bundleRef: 'bundle:qa-ti',
+      patternId: 'pattern:ti-lmg1210-half-bridge',
+    });
+    expect(report.status).toBe('blocked');
+    expect(report.blockers).toContainEqual(
+      expect.objectContaining({ code: 'SCH_QA_REPAIR_COMPONENT_ASSETS_REQUIRED' }),
+    );
   });
 });

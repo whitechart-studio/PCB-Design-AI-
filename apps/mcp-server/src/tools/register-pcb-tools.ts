@@ -545,6 +545,63 @@ export function registerPcbTools(
       ),
   );
   server.registerTool(
+    'preview_schematic_qa_repairs',
+    {
+      title: 'Preview schematic QA repairs',
+      description:
+        'Build a deterministic, approval-required repair plan for explicitly selected schematic QA proposals without writing files.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        outputPath: z.string().min(1),
+        proposalIds: z.array(z.string().min(1)).min(1),
+        bundleId: z.string().min(1).optional(),
+        patternId: z.string().min(1).optional(),
+      },
+    },
+    async ({ intentPath, outputPath, proposalIds, bundleId, patternId }) =>
+      result(
+        await schematicQaService.previewRepairs(intentPath, {
+          outputPath,
+          proposalIds,
+          ...(bundleId ? { bundleRef: bundleId } : {}),
+          ...(patternId ? { patternId } : {}),
+        }),
+      ),
+  );
+  server.registerTool(
+    'apply_schematic_qa_repairs',
+    {
+      title: 'Apply schematic QA repairs',
+      description:
+        'Write a new repaired SchematicIntent JSON artifact only after exact plan-hash approval; the source intent is never overwritten.',
+      inputSchema: {
+        intentPath: z.string().min(1),
+        outputPath: z.string().min(1),
+        proposalIds: z.array(z.string().min(1)).min(1),
+        bundleId: z.string().min(1).optional(),
+        patternId: z.string().min(1).optional(),
+        planHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+        approvedBy: z.string().min(1),
+      },
+    },
+    async (
+      { intentPath, outputPath, proposalIds, bundleId, patternId, planHash, approvedBy },
+      extra,
+    ) =>
+      trackedResult(extra, () =>
+        schematicQaService.applyRepairs(
+          intentPath,
+          {
+            outputPath,
+            proposalIds,
+            ...(bundleId ? { bundleRef: bundleId } : {}),
+            ...(patternId ? { patternId } : {}),
+          },
+          { planHash, approvedBy },
+        ),
+      ),
+  );
+  server.registerTool(
     'draft_schematic_intent',
     {
       title: 'Draft schematic intent',

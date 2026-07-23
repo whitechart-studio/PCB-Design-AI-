@@ -6,6 +6,9 @@ const id = z
   .max(200)
   .regex(/^[a-zA-Z0-9._:/-]+$/);
 
+const sha256 = z.string().regex(/^sha256:[a-f0-9]{64}$/);
+const qaStatus = z.enum(['passed', 'needs-review', 'blocked']);
+
 const endpoint = z.object({
   componentId: id,
   reference: z.string().min(1),
@@ -71,7 +74,7 @@ export const schematicQaProposalSchema = z.object({
 export const schematicQaAnalysisReportSchema = z.object({
   schemaVersion: z.literal('1.0'),
   intentId: id,
-  status: z.enum(['passed', 'needs-review', 'blocked']),
+  status: qaStatus,
   bundle: z
     .object({
       id,
@@ -99,9 +102,65 @@ export const schematicQaProposalReportSchema = z.object({
   proposals: z.array(schematicQaProposalSchema),
 });
 
+export const schematicQaRepairSummarySchema = z.object({
+  beforeStatus: qaStatus,
+  afterStatus: qaStatus,
+  beforeErrors: z.number().int().nonnegative(),
+  afterErrors: z.number().int().nonnegative(),
+  beforeWarnings: z.number().int().nonnegative(),
+  afterWarnings: z.number().int().nonnegative(),
+  resolvedFindingCodes: z.array(id),
+});
+
+export const schematicQaRepairPlanSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  status: z.enum(['ready', 'blocked']),
+  bundle: z
+    .object({
+      id,
+      version: z.string().min(1),
+    })
+    .optional(),
+  patternId: id.optional(),
+  outputPath: z.string().min(1),
+  selectedProposalIds: z.array(id).min(1),
+  operations: z.array(schematicQaProposalOperationSchema).min(1),
+  inputHash: sha256,
+  proposedHash: sha256,
+  planHash: sha256,
+  approvalRequired: z.literal(true),
+  qa: schematicQaRepairSummarySchema,
+  blockers: z.array(schematicQaFindingSchema),
+});
+
+export const schematicQaRepairResultSchema = z.object({
+  schemaVersion: z.literal('1.0'),
+  intentId: id,
+  status: z.literal('written'),
+  bundle: z
+    .object({
+      id,
+      version: z.string().min(1),
+    })
+    .optional(),
+  patternId: id.optional(),
+  outputPath: z.string().min(1),
+  selectedProposalIds: z.array(id).min(1),
+  inputHash: sha256,
+  outputHash: sha256,
+  planHash: sha256,
+  approvedBy: z.string().min(1),
+  auditHash: sha256,
+  qa: schematicQaRepairSummarySchema,
+});
+
 export type SchematicQaFinding = z.infer<typeof schematicQaFindingSchema>;
 export type SchematicQaPinConnection = z.infer<typeof schematicQaPinConnectionSchema>;
 export type SchematicQaProposalOperation = z.infer<typeof schematicQaProposalOperationSchema>;
 export type SchematicQaProposal = z.infer<typeof schematicQaProposalSchema>;
 export type SchematicQaAnalysisReport = z.infer<typeof schematicQaAnalysisReportSchema>;
 export type SchematicQaProposalReport = z.infer<typeof schematicQaProposalReportSchema>;
+export type SchematicQaRepairSummary = z.infer<typeof schematicQaRepairSummarySchema>;
+export type SchematicQaRepairPlan = z.infer<typeof schematicQaRepairPlanSchema>;
+export type SchematicQaRepairResult = z.infer<typeof schematicQaRepairResultSchema>;

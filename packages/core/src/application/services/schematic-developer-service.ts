@@ -92,6 +92,21 @@ export class SchematicDeveloperService {
           safety: 'proposes explicit operations for review but does not apply them',
         },
         {
+          command:
+            'pcb schematic qa repair preview <intent> --output <repaired.json> --proposals <ids>',
+          mutates: false,
+          output: 'deterministic repair plan and planHash',
+          safety: 'validates selected repairs and the post-repair QA result without writing files',
+        },
+        {
+          command:
+            'pcb schematic qa repair apply <intent> --output <repaired.json> --proposals <ids> --approve <planHash> --approved-by <actor>',
+          mutates: true,
+          output: 'new repaired SchematicIntent JSON artifact',
+          safety:
+            'requires exact plan-hash approval, preserves the source intent, and writes only to approved roots',
+        },
+        {
           command: 'pcb schematic preview-kicad <intent>',
           mutates: false,
           output: 'deterministic KiCad write preview',
@@ -255,6 +270,20 @@ export class SchematicDeveloperService {
           mcpTool: 'propose_schematic_qa_fixes',
           purpose:
             'Return approval-required connection or support-circuit repair proposals when QA finds correctable issues.',
+        },
+        {
+          id: 'qa-repair-preview',
+          command: `pcb schematic qa repair preview ${intentPath} --output ${outputDirectory}/qa-repaired-intent.json --proposals <ids> --bundle ${bundleRef} --pattern ${patternId}`,
+          mcpTool: 'preview_schematic_qa_repairs',
+          purpose:
+            'Validate selected proposal operations, compare pre/post QA, and return an exact approval hash.',
+        },
+        {
+          id: 'qa-repair-apply',
+          command: `pcb schematic qa repair apply ${intentPath} --output ${outputDirectory}/qa-repaired-intent.json --proposals <ids> --bundle ${bundleRef} --pattern ${patternId} --approve <planHash> --approved-by <actor>`,
+          mcpTool: 'apply_schematic_qa_repairs',
+          purpose:
+            'Write a new repaired intent only after approval of the exact validated repair plan.',
         },
         {
           id: 'preview-kicad',
