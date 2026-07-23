@@ -62,3 +62,24 @@ Bundle patterns can carry schematic-generation grammar beyond a pattern name:
 `pcb bundle inspect-pattern` returns the pattern plus citation coverage and findings. Missing source
 records are blocking errors. Missing top-level citations, missing symbol requirements, or missing
 validation rules are warnings so draft bundles can still be inspected before they are promoted.
+
+## Official Manufacturer Starter Bundle
+
+`fixtures/bundles/official-manufacturer-schematic-starter.v1.yaml` is the first
+multi-manufacturer bundle for agent-driven schematic generation. It captures official-source
+starting points for TI power stages, Microchip charger circuits, Analog Devices high-speed
+comparators, ST and NXP MCU support envelopes, and Infineon gate-driver layout guidance.
+
+```bash
+pcb bundle install fixtures/bundles/official-manufacturer-schematic-starter.v1.yaml
+pcb bundle inspect bundle:official-manufacturer-schematic-starter
+pcb bundle inspect-pattern bundle:official-manufacturer-schematic-starter pattern:ti-lmg1210-half-bridge
+pcb bundle inspect-pattern bundle:official-manufacturer-schematic-starter pattern:microchip-mcp73831-single-cell-charger
+```
+
+The bundle is intentionally `reviewed`, not `production-approved`. Its sources are official web
+pages and public design resources, but production approval requires locked local PDFs or CAD assets
+with checksums, package-specific KiCad symbol geometry, and design-rule acceptance tests for each
+target circuit family. Agents may use the patterns for planning, schematic intent drafting, and
+review guidance; build-ready generation must still require catalog geometry and a project policy
+that allows the selected bundle trust state.

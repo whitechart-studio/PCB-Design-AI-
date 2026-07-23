@@ -1,0 +1,503 @@
+schemaVersion: '1.0'
+id: bundle:official-manufacturer-schematic-starter
+name: Official Manufacturer Schematic Starter Bundle
+version: 2026.07.23
+vendor: Multi-manufacturer
+description: Reviewed starter bundle for source-backed schematic patterns across TI, Microchip, Analog Devices, STMicroelectronics, NXP, and Infineon.
+domains:
+  [power-stage, battery-management, high-speed-analog, microcontroller-support, gate-driver-layout]
+trustState: reviewed
+createdAt: 2026-07-23T00:00:00.000Z
+sources:
+  - id: source:ti-lmg1210-product
+    kind: datasheet
+    title: LMG1210 product page and datasheet links
+    version: Rev D product documentation
+    publisher: Texas Instruments
+    documentId: LMG1210
+    url: https://www.ti.com/product/LMG1210
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: TI public documentation
+    access: public
+    trustState: reviewed
+  - id: source:ti-lmg1210-schematic-review-tool
+    kind: other
+    title: LMG1210 Component Design Calculator and Schematic Review
+    version: 01.00.00.00
+    publisher: Texas Instruments
+    documentId: SNOR035
+    url: https://www.ti.com/product/LMG1210
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: TI public design resource
+    access: public
+    trustState: reviewed
+  - id: source:ti-tida-01634-reference
+    kind: reference-design
+    title: Multi-MHz GaN Power Stage Reference Design for High-Speed DC/DC Converters
+    version: TIDA-01634
+    publisher: Texas Instruments
+    documentId: TIDA-01634
+    url: https://www.ti.com/tool/TIDA-01634
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: TI public reference design
+    access: public
+    trustState: reviewed
+  - id: source:microchip-mcp73831-product
+    kind: datasheet
+    title: MCP73831/2 Data Sheet and product page
+    version: DS20001984
+    publisher: Microchip Technology
+    documentId: MCP73831
+    url: https://www.microchip.com/en-us/product/mcp73831
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: Microchip public documentation
+    access: public
+    trustState: reviewed
+  - id: source:adi-lt1715-product
+    kind: datasheet
+    title: LT1715 dual comparator product page and datasheet
+    version: 2008-10-21 datasheet
+    publisher: Analog Devices
+    documentId: LT1715
+    url: https://www.analog.com/en/products/lt1715.html
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: Analog Devices public documentation
+    access: public
+    trustState: reviewed
+  - id: source:st-stm32-developer-resources
+    kind: application-note
+    title: STM32 MCU developer resources
+    version: 2026 resource page
+    publisher: STMicroelectronics
+    documentId: STM32-MCU-RESOURCES
+    url: https://www.st.com/content/st_com/en/stm32-mcu-developer-zone/developer-resources.html
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: ST public documentation
+    access: public
+    trustState: reviewed
+  - id: source:nxp-imxrt1015-product
+    kind: datasheet
+    title: i.MX RT1015 product documentation
+    version: 2026 documentation page
+    publisher: NXP Semiconductors
+    documentId: IMXRT1015
+    url: https://www.nxp.com/products/i.MX-RT1015
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: NXP public documentation
+    access: public
+    trustState: reviewed
+  - id: source:infineon-gate-driver-layout
+    kind: application-note
+    title: MOSFET gate-driver PCB layout guidance
+    version: 2023 public knowledge article
+    publisher: Infineon Technologies
+    documentId: 2EDN-1EDN-LAYOUT
+    url: https://community.infineon.com/t5/Knowledge-Base-Articles/Is-there-a-general-rule-how-to-layout-the-PCB-for-2EDN/ta-p/486812
+    retrievedAt: 2026-07-23T00:00:00.000Z
+    license: Infineon public documentation
+    access: public
+    trustState: reviewed
+components:
+  - id: component:ti-lmg1210
+    name: LMG1210 half-bridge gate driver
+    manufacturer: Texas Instruments
+    category: half-bridge-gate-driver
+    sourceIds: [source:ti-lmg1210-product, source:ti-lmg1210-schematic-review-tool]
+    trustState: reviewed
+    maturity: layout-aware
+    pinRoles:
+      vin: [VDD, VIN]
+      ground: [VSS, GND]
+      bootstrap: [HB, BST]
+      high-side-output: [HO]
+      high-side-source: [HS]
+      low-side-output: [LO]
+      pwm-input: [HI, LI, PWM]
+      enable: [EN]
+    supportCircuits:
+      - kind: half-bridge-gate-driver
+        sourceIds: [source:ti-lmg1210-product, source:ti-tida-01634-reference]
+        requiredPinRoles:
+          [vin, ground, high-side-output, high-side-source, low-side-output, pwm-input]
+        optionalPinRoles: [bootstrap, enable]
+    layoutCautions:
+      - objectRole: bootstrap-loop
+        severity: warning
+        message: Keep bootstrap diode and capacitor close to the bootstrap and switch-node pins.
+        sourceIds: [source:ti-lmg1210-product]
+      - objectRole: gate-loop
+        severity: warning
+        message: Keep high-side and low-side gate loops short and symmetric where the power stage allows.
+        sourceIds: [source:ti-tida-01634-reference, source:ti-lmg1210-schematic-review-tool]
+  - id: component:microchip-mcp73831
+    name: MCP73831 single-cell Li-Ion/Li-Polymer charger
+    manufacturer: Microchip Technology
+    category: battery-charger
+    sourceIds: [source:microchip-mcp73831-product]
+    trustState: reviewed
+    maturity: support-circuits
+    pinRoles:
+      input-supply: [VDD]
+      battery: [VBAT]
+      charge-current-program: [PROG]
+      charge-status: [STAT]
+      ground: [VSS, GND]
+    supportCircuits:
+      - kind: single-cell-linear-charger
+        sourceIds: [source:microchip-mcp73831-product]
+        requiredPinRoles: [input-supply, battery, charge-current-program, ground]
+        optionalPinRoles: [charge-status]
+    layoutCautions:
+      - objectRole: thermal-path
+        severity: warning
+        message: Treat charger power dissipation and package thermal path as schematic-review inputs before PCB handoff.
+        sourceIds: [source:microchip-mcp73831-product]
+  - id: component:adi-lt1715
+    name: LT1715 high-speed dual comparator
+    manufacturer: Analog Devices
+    category: high-speed-comparator
+    sourceIds: [source:adi-lt1715-product]
+    trustState: reviewed
+    maturity: layout-aware
+    pinRoles:
+      positive-input: [IN+, AIN+, BIN+]
+      negative-input: [IN-, AIN-, BIN-]
+      output: [OUT, AOUT, BOUT]
+      input-supply-positive: [VCC]
+      input-supply-negative: [VEE]
+      output-supply: [VLOGIC, OVCC]
+      ground: [GND]
+    supportCircuits:
+      - kind: high-speed-line-receiver
+        sourceIds: [source:adi-lt1715-product]
+        requiredPinRoles:
+          [positive-input, negative-input, output, input-supply-positive, input-supply-negative]
+        optionalPinRoles: [output-supply]
+    layoutCautions:
+      - objectRole: comparator-input-output-isolation
+        severity: warning
+        message: Keep high-speed inputs and outputs separated and preserve local supply bypassing.
+        sourceIds: [source:adi-lt1715-product]
+  - id: component:st-stm32-mcu
+    name: STM32 MCU support envelope
+    manufacturer: STMicroelectronics
+    category: microcontroller
+    sourceIds: [source:st-stm32-developer-resources]
+    trustState: reviewed
+    maturity: support-circuits
+    pinRoles:
+      power: [VDD, VDDA, VBAT]
+      ground: [VSS, VSSA]
+      reset: [NRST]
+      boot-mode: [BOOT0]
+      debug: [SWDIO, SWCLK, SWO]
+      oscillator: [OSC_IN, OSC_OUT]
+    supportCircuits:
+      - kind: mcu-minimum-system
+        sourceIds: [source:st-stm32-developer-resources]
+        requiredPinRoles: [power, ground, reset, debug]
+        optionalPinRoles: [boot-mode, oscillator]
+    layoutCautions:
+      - objectRole: mcu-decoupling
+        severity: warning
+        message: Require local decoupling and reset/debug access before generated MCU schematics are considered production-ready.
+        sourceIds: [source:st-stm32-developer-resources]
+  - id: component:nxp-imxrt1015
+    name: i.MX RT1015 MCU support envelope
+    manufacturer: NXP Semiconductors
+    category: microcontroller
+    sourceIds: [source:nxp-imxrt1015-product]
+    trustState: reviewed
+    maturity: support-circuits
+    pinRoles:
+      power: [DCDC_IN, VDD_SOC_IN, VDD_HIGH_IN, NVCC]
+      ground: [GND, VSS]
+      reset: [POR_B]
+      boot-mode: [BOOT_MODE, GPIO_BOOT]
+      debug: [JTAG_TMS, JTAG_TCK, SWD_DIO, SWD_CLK]
+      oscillator: [XTALI, XTALO]
+    supportCircuits:
+      - kind: crossover-mcu-minimum-system
+        sourceIds: [source:nxp-imxrt1015-product]
+        requiredPinRoles: [power, ground, reset, boot-mode, debug]
+        optionalPinRoles: [oscillator]
+    layoutCautions:
+      - objectRole: boot-strap-network
+        severity: warning
+        message: Keep boot-mode straps explicit in the schematic so generated firmware and board tests agree on boot state.
+        sourceIds: [source:nxp-imxrt1015-product]
+  - id: component:infineon-gate-driver-family
+    name: Infineon MOSFET gate-driver layout envelope
+    manufacturer: Infineon Technologies
+    category: gate-driver
+    sourceIds: [source:infineon-gate-driver-layout]
+    trustState: reviewed
+    maturity: layout-aware
+    pinRoles:
+      input-supply: [VDD, VCC]
+      ground: [GND, VSS]
+      gate-output: [OUT, HO, LO]
+      driver-input: [IN, HIN, LIN]
+    supportCircuits:
+      - kind: mosfet-gate-driver
+        sourceIds: [source:infineon-gate-driver-layout]
+        requiredPinRoles: [input-supply, ground, gate-output, driver-input]
+        optionalPinRoles: []
+    layoutCautions:
+      - objectRole: gate-drive-loop
+        severity: warning
+        message: Gate-driver output loops should be short, with driver supply bypassing close to the IC.
+        sourceIds: [source:infineon-gate-driver-layout]
+patterns:
+  - id: pattern:ti-lmg1210-half-bridge
+    name: TI LMG1210 half-bridge power stage
+    category: power-stage
+    sourceIds: [source:ti-lmg1210-product, source:ti-tida-01634-reference]
+    trustState: reviewed
+    requiredSymbols:
+      - role: gate-driver
+        category: half-bridge-gate-driver
+        symbolIds: [component:ti-lmg1210]
+        requiredPinRoles:
+          [vin, ground, high-side-output, high-side-source, low-side-output, pwm-input]
+        sourceIds: [source:ti-lmg1210-product]
+      - role: high-side-switch
+        category: n-channel-fet
+        requiredPinRoles: [gate, drain, source]
+        sourceIds: [source:ti-tida-01634-reference]
+      - role: low-side-switch
+        category: n-channel-fet
+        requiredPinRoles: [gate, drain, source]
+        sourceIds: [source:ti-tida-01634-reference]
+    requiredNets:
+      - role: bus-input
+        name: VIN
+        sourceIds: [source:ti-tida-01634-reference]
+      - role: switch-node
+        name: HS
+        sourceIds: [source:ti-lmg1210-product]
+      - role: high-gate
+        name: HO
+        sourceIds: [source:ti-lmg1210-product]
+      - role: low-gate
+        name: LO
+        sourceIds: [source:ti-lmg1210-product]
+      - role: control-input
+        name: PWM
+        sourceIds: [source:ti-lmg1210-product]
+    generatedComponents:
+      - role: bootstrap-capacitor
+        kind: capacitor
+        sourceIds: [source:ti-lmg1210-product]
+      - role: bootstrap-diode
+        kind: diode
+        sourceIds: [source:ti-lmg1210-product]
+      - role: gate-resistors
+        kind: resistor-pair
+        value: 0R
+        sourceIds: [source:ti-tida-01634-reference]
+      - role: output-filter
+        kind: inductor-capacitor
+        sourceIds: [source:ti-tida-01634-reference]
+    placementHints:
+      - objectRole: bootstrap-loop
+        severity: warning
+        message: Place bootstrap capacitor and diode near the driver bootstrap and switch-node pins.
+        sourceIds: [source:ti-lmg1210-product]
+      - objectRole: repeated-channel-alignment
+        severity: info
+        message: Align repeated half-bridge channels vertically when generating multi-channel power sheets.
+        sourceIds: [source:ti-tida-01634-reference]
+    validationRules:
+      - id: rule:ti-lmg1210-bootstrap-return
+        kind: connectivity
+        severity: error
+        message: Bootstrap capacitor must connect between bootstrap and switch-node return pins.
+        sourceIds: [source:ti-lmg1210-product]
+      - id: rule:ti-lmg1210-separate-gates
+        kind: connectivity
+        severity: error
+        message: High-side and low-side gate outputs must not be shorted together.
+        sourceIds: [source:ti-lmg1210-product]
+    drawingHints:
+      sheetName: Power Stage
+      title: TI LMG1210 Half-Bridge
+      blockOrder: [input-conditioning, gate-driver, bootstrap, half-bridge, output-filter]
+      alignRepeatedChannels: true
+  - id: pattern:microchip-mcp73831-single-cell-charger
+    name: Microchip MCP73831 single-cell charger
+    category: battery-management
+    sourceIds: [source:microchip-mcp73831-product]
+    trustState: reviewed
+    requiredSymbols:
+      - role: charger
+        category: battery-charger
+        symbolIds: [component:microchip-mcp73831]
+        requiredPinRoles: [input-supply, battery, charge-current-program, ground]
+        sourceIds: [source:microchip-mcp73831-product]
+    requiredNets:
+      - role: input-supply
+        name: VUSB
+        sourceIds: [source:microchip-mcp73831-product]
+      - role: battery
+        name: VBAT
+        sourceIds: [source:microchip-mcp73831-product]
+      - role: status
+        name: CHG_STAT
+        required: false
+        sourceIds: [source:microchip-mcp73831-product]
+    generatedComponents:
+      - role: input-capacitor
+        kind: capacitor
+        sourceIds: [source:microchip-mcp73831-product]
+      - role: battery-capacitor
+        kind: capacitor
+        sourceIds: [source:microchip-mcp73831-product]
+      - role: charge-current-program-resistor
+        kind: resistor
+        sourceIds: [source:microchip-mcp73831-product]
+      - role: status-led
+        kind: led-resistor
+        sourceIds: [source:microchip-mcp73831-product]
+    placementHints:
+      - objectRole: battery-path
+        severity: warning
+        message: Keep charger input, battery, and program networks visually separated for review.
+        sourceIds: [source:microchip-mcp73831-product]
+    validationRules:
+      - id: rule:mcp73831-program-resistor
+        kind: connectivity
+        severity: error
+        message: PROG must connect to a program resistor and must not be tied directly to the battery.
+        sourceIds: [source:microchip-mcp73831-product]
+    drawingHints:
+      sheetName: Charger
+      title: Microchip MCP73831 Charger
+      blockOrder: [input-protection, charger, program-current, battery, status]
+      alignRepeatedChannels: false
+  - id: pattern:adi-lt1715-line-receiver
+    name: Analog Devices LT1715 high-speed line receiver
+    category: high-speed-analog
+    sourceIds: [source:adi-lt1715-product]
+    trustState: reviewed
+    requiredSymbols:
+      - role: comparator
+        category: high-speed-comparator
+        symbolIds: [component:adi-lt1715]
+        requiredPinRoles:
+          [positive-input, negative-input, output, input-supply-positive, input-supply-negative]
+        sourceIds: [source:adi-lt1715-product]
+    requiredNets:
+      - role: differential-input-p
+        name: IN_P
+        sourceIds: [source:adi-lt1715-product]
+      - role: differential-input-n
+        name: IN_N
+        sourceIds: [source:adi-lt1715-product]
+      - role: logic-output
+        name: OUT
+        sourceIds: [source:adi-lt1715-product]
+    generatedComponents:
+      - role: input-termination
+        kind: resistor-network
+        sourceIds: [source:adi-lt1715-product]
+      - role: supply-bypass
+        kind: capacitor-array
+        sourceIds: [source:adi-lt1715-product]
+    placementHints:
+      - objectRole: high-speed-inputs
+        severity: warning
+        message: Keep input termination and comparator inputs compact and away from output routing.
+        sourceIds: [source:adi-lt1715-product]
+    validationRules:
+      - id: rule:lt1715-input-output-separation
+        kind: layout
+        severity: warning
+        message: Comparator outputs must not cross sensitive input networks in the schematic preview.
+        sourceIds: [source:adi-lt1715-product]
+    drawingHints:
+      sheetName: High Speed Analog
+      title: LT1715 Line Receiver
+      blockOrder: [connector, termination, comparator, logic-output, supplies]
+      alignRepeatedChannels: true
+  - id: pattern:st-stm32-minimum-system
+    name: ST STM32 minimum system
+    category: microcontroller-support
+    sourceIds: [source:st-stm32-developer-resources]
+    trustState: reviewed
+    requiredSymbols:
+      - role: mcu
+        category: microcontroller
+        symbolIds: [component:st-stm32-mcu]
+        requiredPinRoles: [power, ground, reset, debug]
+        sourceIds: [source:st-stm32-developer-resources]
+    requiredNets:
+      - role: mcu-core-power
+        name: VDD
+        sourceIds: [source:st-stm32-developer-resources]
+      - role: reset
+        name: NRST
+        sourceIds: [source:st-stm32-developer-resources]
+      - role: debug
+        name: SWD
+        sourceIds: [source:st-stm32-developer-resources]
+    generatedComponents:
+      - role: decoupling
+        kind: capacitor-array
+        sourceIds: [source:st-stm32-developer-resources]
+      - role: reset-pullup
+        kind: resistor-capacitor
+        sourceIds: [source:st-stm32-developer-resources]
+      - role: debug-header
+        kind: connector
+        sourceIds: [source:st-stm32-developer-resources]
+    placementHints:
+      - objectRole: debug-access
+        severity: warning
+        message: Keep debug connector visible at the sheet edge with reset and power references.
+        sourceIds: [source:st-stm32-developer-resources]
+    validationRules:
+      - id: rule:stm32-debug-reset-visible
+        kind: connectivity
+        severity: warning
+        message: Debug header should expose reset, ground, and target voltage references.
+        sourceIds: [source:st-stm32-developer-resources]
+    drawingHints:
+      sheetName: MCU
+      title: STM32 Minimum System
+      blockOrder: [power, mcu, reset, clock, debug, boot]
+      alignRepeatedChannels: false
+rules:
+  - id: rule:official-sources-required
+    name: Official source citation required
+    kind: governance
+    sourceIds:
+      [
+        source:ti-lmg1210-product,
+        source:microchip-mcp73831-product,
+        source:adi-lt1715-product,
+        source:st-stm32-developer-resources,
+        source:nxp-imxrt1015-product,
+        source:infineon-gate-driver-layout,
+      ]
+    trustState: reviewed
+  - id: rule:catalog-geometry-before-production
+    name: Catalog geometry before production schematic generation
+    kind: schematic-generation
+    sourceIds:
+      [source:ti-lmg1210-product, source:microchip-mcp73831-product, source:adi-lt1715-product]
+    trustState: reviewed
+changelog:
+  - version: 2026.07.23
+    date: 2026-07-23T00:00:00.000Z
+    summary: Add first official-source multi-manufacturer schematic starter patterns.
+    breaking: false
+    sourceIds:
+      [
+        source:ti-lmg1210-product,
+        source:microchip-mcp73831-product,
+        source:adi-lt1715-product,
+        source:st-stm32-developer-resources,
+        source:nxp-imxrt1015-product,
+        source:infineon-gate-driver-layout,
+      ]
