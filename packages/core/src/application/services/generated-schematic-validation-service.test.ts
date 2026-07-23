@@ -236,6 +236,30 @@ describe('GeneratedSchematicValidationService', () => {
     );
   });
 
+  it('fails visual QA when generated symbols have no drawn connectivity', async () => {
+    const writer = new MemoryWriter();
+    const report = await createService(floatingSymbolModel(), writer, passedErc()).validate(
+      'intent.yaml',
+      'main.kicad_sch',
+      'artifacts/review',
+    );
+
+    expect(report.valid).toBe(false);
+    expect(report.visualQa).toMatchObject({
+      passed: false,
+      blank: false,
+      floatingSymbolCount: 2,
+    });
+    expect(report.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'SCH_VISUAL_QA_FLOATING_SYMBOL', severity: 'error' }),
+      ]),
+    );
+    expect(writer.files.get('artifacts/review/schematic-visual-qa.json')).toContain(
+      '"floatingSymbolCount": 2',
+    );
+  });
+
   it('returns a read-only PCB readiness report without writing artifacts', async () => {
     const writer = new MemoryWriter();
     const report = await createService(matchingModel(), writer, passedErc()).inspectPcbReadiness(
@@ -276,6 +300,15 @@ function blankModel(): SchematicReadModel {
   return {
     ...matchingModel(),
     symbols: [],
+    wires: [],
+    labels: [],
+    junctions: [],
+  };
+}
+
+function floatingSymbolModel(): SchematicReadModel {
+  return {
+    ...matchingModel(),
     wires: [],
     labels: [],
     junctions: [],

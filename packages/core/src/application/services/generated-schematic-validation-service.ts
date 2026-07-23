@@ -191,6 +191,17 @@ function buildVisualQa(
       `Generated schematic has ${overlapCount} overlapping label position(s).`,
       'Adjust placement or label routing so labels do not occupy the same coordinate.',
     );
+  const floatingSymbolCount = countFloatingSymbols(model);
+  if (floatingSymbolCount > 0)
+    add(
+      findings,
+      'SCH_VISUAL_QA_FLOATING_SYMBOL',
+      'error',
+      'schematic',
+      intent.id,
+      `Generated schematic has ${floatingSymbolCount} symbol(s) without drawn wire or label connectivity.`,
+      'Regenerate the schematic so each placed symbol has at least one pin connected to a wire or net label.',
+    );
   const visualQa = {
     schemaVersion: '1.0' as const,
     intentId: intent.id,
@@ -202,6 +213,7 @@ function buildVisualQa(
     sheetBounds: visualBounds(model),
     overlapCount,
     unreadableTextCount,
+    floatingSymbolCount,
   };
   return { visualQa, findings };
 }
@@ -328,6 +340,51 @@ function countLabelOverlaps(model: SchematicReadModel): number {
     positions.set(key, (positions.get(key) ?? 0) + 1);
   }
   return [...positions.values()].filter((count) => count > 1).length;
+}
+
+function countFloatingSymbols(model: SchematicReadModel): number {
+  return model.symbols.filter(
+    (symbol) =>
+      symbol.pins.length === 0 ||
+      !symbol.pins.some((pin) => pin.position && pointHasConnectivity(pin.position, model)),
+  ).length;
+}
+
+function pointHasConnectivity(
+  point: SchematicReadModel['symbols'][number]['pins'][number]['position'],
+  model: SchematicReadModel,
+): boolean {
+  if (!point) return false;
+  return (
+    model.labels.some((label) => samePoint(point, label.position)) ||
+    model.junctions.some((junction) => samePoint(point, junction.position)) ||
+    model.wires.some((wire) =>
+      wire.points.some((wirePoint, index) => {
+        const previous = index > 0 ? wire.points[index - 1] : undefined;
+        return (
+          samePoint(point, wirePoint) ||
+          (previous ? pointOnSegment(point, previous, wirePoint) : false)
+        );
+      }),
+    )
+  );
+}
+
+function samePoint(left: { x: number; y: number }, right: { x: number; y: number }): boolean {
+  return Math.abs(left.x - right.x) < 0.001 && Math.abs(left.y - right.y) < 0.001;
+}
+
+function pointOnSegment(
+  point: { x: number; y: number },
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+): boolean {
+  const cross = (point.y - start.y) * (end.x - start.x) - (point.x - start.x) * (end.y - start.y);
+  if (Math.abs(cross) > 0.001) return false;
+  const dot = (point.x - start.x) * (end.x - start.x) + (point.y - start.y) * (end.y - start.y);
+  if (dot < -0.001) return false;
+  const lengthSquared = (end.x - start.x) ** 2 + (end.y - start.y) ** 2;
+  return dot <= lengthSquared + 0.001;
 }
 
 function buildBomRows(intent: SchematicIntent): GeneratedSchematicBomRow[] {

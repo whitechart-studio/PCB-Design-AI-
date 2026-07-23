@@ -80,7 +80,7 @@ duplicating schematic logic.
   unresolved hierarchical labels before export.
 - `pcb schematic validate-generated` creates a validation manifest, review SVG, BOM JSON, and
   visual QA JSON with blank-output detection, object counts, sheet bounds, overlap count, and
-  unreadable-text count.
+  unreadable-text count, and floating-symbol detection.
 - `pcb schematic pcb-readiness` passes before PCB handoff; missing or placeholder production
   footprints block the workflow, while MPN gaps are reported for BOM cleanup.
 - Bundle locks and source fingerprints are retained with the project.

@@ -155,5 +155,6 @@ does not yet claim full manual schematic aesthetics for dense professional sheet
 
 Generated schematic validation writes visual QA evidence to `schematic-visual-qa.json` alongside the
 review SVG, BOM JSON, and manifest. The report records schematic object counts, drawing bounds,
-blank-output detection, overlap count, unreadable-text count, and findings. Blank visual models fail
-the generated-schematic gate before PCB handoff.
+blank-output detection, overlap count, unreadable-text count, floating-symbol count, and findings.
+Blank visual models or symbols without drawn wire/label connectivity fail the generated-schematic
+gate before PCB handoff.

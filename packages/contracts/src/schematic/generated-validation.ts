@@ -78,6 +78,7 @@ export const generatedSchematicVisualQaSchema = z.object({
   }),
   overlapCount: z.number().int().nonnegative(),
   unreadableTextCount: z.number().int().nonnegative(),
+  floatingSymbolCount: z.number().int().nonnegative(),
 });
 
 export const generatedSchematicValidationManifestSchema = z.object({
