@@ -96,9 +96,10 @@ wire-to-label segments that are easy to parse and diff. Layout aesthetics can im
 connectivity must remain the authority.
 
 `preview-kicad` returns the sheet hierarchy, component/net/connection counts, placement plan, wiring
-plan, hierarchy port plan, and structural findings before any file write. `write-kicad` uses the
-same preview internally, passes that placement/wiring/hierarchy contract into the KiCad writer, and
-refuses invalid intent or unsafe sheet structure before creating files.
+plan, hierarchy port plan, structural findings, and a `productionQuality` score before any file
+write. `write-kicad` uses the same preview internally, passes that
+placement/wiring/hierarchy/quality contract into the KiCad writer, and refuses invalid intent or
+unsafe sheet structure before creating files.
 
 ## Layout and wiring preview
 
@@ -123,6 +124,9 @@ writer mutates files:
   the left edge; bidirectional and output-like ports are placed on the right edge.
 - Preview findings include blocking placement overlap and required-net connectivity checks before
   schematic generation.
+- `productionQuality` scores intent semantics, title block metadata, symbol geometry, placement,
+  routing, hierarchy, and PCB handoff. Each category must meet the default threshold of 70 for the
+  preview to be considered production-ready, even when the KiCad file itself is syntactically valid.
 
 The KiCad writer consumes the preview plan when it emits `.kicad_sch` files. Components are written
 at the preview coordinates, route labels follow the selected local/global/power/ground style, and
@@ -155,6 +159,7 @@ does not yet claim full manual schematic aesthetics for dense professional sheet
 
 Generated schematic validation writes visual QA evidence to `schematic-visual-qa.json` alongside the
 review SVG, BOM JSON, and manifest. The report records schematic object counts, drawing bounds,
-blank-output detection, overlap count, unreadable-text count, floating-symbol count, and findings.
-Blank visual models or symbols without drawn wire/label connectivity fail the generated-schematic
-gate before PCB handoff.
+blank-output detection, overlap count, unreadable-text count, floating-symbol count, production
+quality categories, and findings. Blank visual models, symbols without drawn wire/label
+connectivity, or production-quality categories below 70 fail the generated-schematic gate before PCB
+handoff.

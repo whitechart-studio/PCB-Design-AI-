@@ -106,7 +106,17 @@ describe('GeneratedSchematicValidationService', () => {
       erc: { status: 'passed', findingCount: 0 },
       pcbReadiness: { passed: true, findingCount: 0 },
       visualQa: { passed: true, findingCount: 0 },
+      productionQuality: { passed: true, threshold: 70 },
     });
+    expect(report.checks.productionQuality.overallScore).toBeGreaterThanOrEqual(70);
+    expect(report.productionQuality).toMatchObject({
+      threshold: 70,
+      passed: true,
+    });
+    expect(report.productionQuality.overallScore).toBeGreaterThanOrEqual(70);
+    expect(report.productionQuality.categories.every((category) => category.score >= 70)).toBe(
+      true,
+    );
     expect(report.pcbReadiness).toMatchObject({
       passed: true,
       findings: [],
@@ -142,6 +152,9 @@ describe('GeneratedSchematicValidationService', () => {
       '"pcbReadiness"',
     );
     expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain('"visualQa"');
+    expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
+      '"productionQuality"',
+    );
   });
 
   it('fails when generated netlist endpoints differ from intent', async () => {
@@ -153,6 +166,14 @@ describe('GeneratedSchematicValidationService', () => {
 
     expect(report.valid).toBe(false);
     expect(report.checks.netlist).toMatchObject({ passed: false, findingCount: 1 });
+    expect(report.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:netlist',
+          passed: false,
+        }),
+      ]),
+    );
     expect(report.findings.map((finding) => finding.code)).toContain(
       'SCH_GENERATED_ENDPOINT_MISSING',
     );
@@ -167,6 +188,14 @@ describe('GeneratedSchematicValidationService', () => {
 
     expect(report.valid).toBe(false);
     expect(report.checks.erc).toMatchObject({ status: 'failed', findingCount: 1 });
+    expect(report.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:erc',
+          passed: false,
+        }),
+      ]),
+    );
     expect(report.findings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -187,6 +216,14 @@ describe('GeneratedSchematicValidationService', () => {
 
     expect(report.valid).toBe(false);
     expect(report.checks.pcbReadiness).toMatchObject({ passed: false, findingCount: 1 });
+    expect(report.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:pcb-handoff',
+          passed: false,
+        }),
+      ]),
+    );
     expect(report.pcbReadiness.footprintCoverage).toMatchObject({
       productionComponentCount: 2,
       assignedCount: 1,
@@ -220,6 +257,14 @@ describe('GeneratedSchematicValidationService', () => {
 
     expect(report.valid).toBe(false);
     expect(report.checks.visualQa).toMatchObject({ passed: false, findingCount: 1 });
+    expect(report.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:visual-qa',
+          passed: false,
+        }),
+      ]),
+    );
     expect(report.visualQa).toMatchObject({
       passed: false,
       blank: true,

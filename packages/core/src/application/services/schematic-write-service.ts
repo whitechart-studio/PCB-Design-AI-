@@ -17,6 +17,7 @@ import {
   resolveIntentSymbols,
   symbolResolutionFindingsForPreview,
 } from './schematic-symbol-resolution-service.js';
+import { previewProductionQuality } from './schematic-production-quality.js';
 
 export class SchematicWriteService {
   constructor(
@@ -80,7 +81,7 @@ export function buildWritePreview(
     ...validateWiringPlan(intent, wiringPlan),
   ];
   const root = rootSheet(intent);
-  return schematicWritePreviewSchema.parse({
+  const preview = {
     schemaVersion: '1.0',
     intentId: intent.id,
     valid: !findings.some((finding) => finding.severity === 'error'),
@@ -105,6 +106,10 @@ export function buildWritePreview(
     wiringPlan,
     hierarchyPlan,
     findings,
+  } satisfies Omit<SchematicWritePreview, 'productionQuality'>;
+  return schematicWritePreviewSchema.parse({
+    ...preview,
+    productionQuality: previewProductionQuality(intent, preview),
   });
 }
 

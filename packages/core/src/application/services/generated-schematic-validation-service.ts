@@ -16,6 +16,7 @@ import type { AssetWriterPort } from '../ports/asset-writer-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { parseSchematicIntent, validateSchematicIntent } from './schematic-intent-service.js';
 import type { SchematicService } from './schematic-service.js';
+import { validationProductionQuality } from './schematic-production-quality.js';
 
 type ErcRunner = {
   runErc(path: string, failOn?: 'error' | 'warning' | 'never'): Promise<CheckReport>;
@@ -46,6 +47,15 @@ export class GeneratedSchematicValidationService {
       ? await this.ercRunner.runErc(schematicPath, 'error')
       : undefined;
     const ercFindings = ercReport ? mapErcFindings(ercReport) : [];
+    const productionQuality = validationProductionQuality({
+      intentFindings,
+      netlistFindings,
+      ercFindingCount: ercReport?.findings.length ?? 0,
+      ercPassed: ercReport?.passed,
+      pcbReadiness: readiness,
+      visualQa,
+      artifactCount: 4,
+    });
     const findings = [
       ...intentFindings,
       ...netlistFindings,
@@ -65,6 +75,7 @@ export class GeneratedSchematicValidationService {
     const valid =
       readiness.passed &&
       visualQa.passed &&
+      productionQuality.passed &&
       !findings.some((finding) => finding.severity === 'error') &&
       (ercReport?.passed ?? true);
     const svg = renderReviewSvg(intent, schematicPath, valid, findings);
@@ -107,10 +118,16 @@ export class GeneratedSchematicValidationService {
           passed: visualQa.passed,
           findingCount: visualQa.findingCount,
         },
+        productionQuality: {
+          passed: productionQuality.passed,
+          overallScore: productionQuality.overallScore,
+          threshold: productionQuality.threshold,
+        },
         artifacts: { passed: true, paths: [svgPath, bomPath, visualQaPath] },
       },
       pcbReadiness: readiness,
       visualQa,
+      productionQuality,
       findings,
       artifacts: [
         { kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) },

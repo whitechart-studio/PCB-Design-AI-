@@ -259,6 +259,10 @@ describe('SchematicWriteService', () => {
     );
     expect(preview).toMatchObject({
       valid: true,
+      productionQuality: {
+        threshold: 70,
+        passed: true,
+      },
       rootSheetId: 'sheet:root',
       drawingSheet: {
         paper: 'A3',
@@ -291,6 +295,10 @@ describe('SchematicWriteService', () => {
       },
     ]);
     expect(preview.hierarchyPlan.sheetPorts).toEqual([]);
+    expect(preview.productionQuality.overallScore).toBeGreaterThanOrEqual(70);
+    expect(preview.productionQuality.categories.every((category) => category.score >= 70)).toBe(
+      true,
+    );
     expect(writer.writes).toBe(0);
     expect(preview.findings).not.toEqual(
       expect.arrayContaining([
@@ -392,6 +400,15 @@ describe('SchematicWriteService', () => {
       new FakeWriter(),
     ).previewKicad('intent.yaml');
     expect(preview.valid).toBe(true);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:title-block',
+          score: 70,
+          passed: true,
+        }),
+      ]),
+    );
     expect(preview.drawingSheet).toMatchObject({
       paper: 'A4',
       resolvedTitle: 'Write service',
@@ -546,6 +563,10 @@ describe('SchematicWriteService', () => {
     const preview = await service.previewKicad('intent.yaml');
 
     expect(preview.valid).toBe(false);
+    expect(preview.productionQuality).toMatchObject({
+      threshold: 70,
+      passed: false,
+    });
     expect(preview.findings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -567,6 +588,18 @@ describe('SchematicWriteService', () => {
       new FakeWriter(),
     ).previewKicad('layout-intent.yaml');
     expect(preview.valid).toBe(true);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:routing',
+          passed: true,
+        }),
+        expect.objectContaining({
+          id: 'quality:placement',
+          passed: true,
+        }),
+      ]),
+    );
     expect(
       preview.findings.filter((finding) => finding.code === 'SCH_PLACE_COMPONENT_OVERLAP'),
     ).toEqual([]);
@@ -713,6 +746,18 @@ describe('SchematicWriteService', () => {
     const preview = await service.previewKicad('layout-intent.yaml');
 
     expect(preview.valid).toBe(false);
+    expect(preview.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:placement',
+          passed: false,
+        }),
+      ]),
+    );
+    expect(
+      preview.productionQuality.categories.find((category) => category.id === 'quality:placement')
+        ?.score,
+    ).toBeLessThan(70);
     expect(preview.findings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

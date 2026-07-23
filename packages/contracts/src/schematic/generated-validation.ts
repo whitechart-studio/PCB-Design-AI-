@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { schematicIntentFindingSchema } from './intent.js';
+import { schematicIntentFindingSchema, schematicProductionQualitySchema } from './intent.js';
 
 const id = z
   .string()
@@ -99,10 +99,16 @@ export const generatedSchematicValidationManifestSchema = z.object({
     }),
     pcbReadiness: z.object({ passed: z.boolean(), findingCount: z.number().int().nonnegative() }),
     visualQa: z.object({ passed: z.boolean(), findingCount: z.number().int().nonnegative() }),
+    productionQuality: z.object({
+      passed: z.boolean(),
+      overallScore: z.number().int().min(0).max(100),
+      threshold: z.number().int().min(0).max(100),
+    }),
     artifacts: z.object({ passed: z.boolean(), paths: z.array(z.string()) }),
   }),
   pcbReadiness: generatedSchematicPcbReadinessSchema,
   visualQa: generatedSchematicVisualQaSchema,
+  productionQuality: schematicProductionQualitySchema,
   findings: z.array(schematicIntentFindingSchema),
   artifacts: z.array(generatedSchematicArtifactSchema),
 });

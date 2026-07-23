@@ -153,6 +153,21 @@ export const schematicIntentValidationReportSchema = z.object({
   findings: z.array(schematicIntentFindingSchema),
 });
 
+export const schematicProductionQualityCategorySchema = z.object({
+  id,
+  name: z.string().min(1),
+  score: z.number().int().min(0).max(100),
+  passed: z.boolean(),
+  summary: z.string().min(1),
+});
+
+export const schematicProductionQualitySchema = z.object({
+  threshold: z.number().int().min(0).max(100),
+  overallScore: z.number().int().min(0).max(100),
+  passed: z.boolean(),
+  categories: z.array(schematicProductionQualityCategorySchema).min(1),
+});
+
 export const schematicPatternSummarySchema = z.object({
   id,
   name: z.string().min(1),
@@ -274,6 +289,7 @@ export const schematicWritePreviewSchema = z.object({
       }),
     ),
   }),
+  productionQuality: schematicProductionQualitySchema,
   findings: z.array(schematicIntentFindingSchema),
 });
 
@@ -292,6 +308,10 @@ export type SchematicDrawingSheet = z.infer<typeof schematicDrawingSheetSchema>;
 export type SchematicIntent = z.infer<typeof schematicIntentSchema>;
 export type SchematicIntentFinding = z.infer<typeof schematicIntentFindingSchema>;
 export type SchematicIntentValidationReport = z.infer<typeof schematicIntentValidationReportSchema>;
+export type SchematicProductionQualityCategory = z.infer<
+  typeof schematicProductionQualityCategorySchema
+>;
+export type SchematicProductionQuality = z.infer<typeof schematicProductionQualitySchema>;
 export type SchematicPatternSummary = z.infer<typeof schematicPatternSummarySchema>;
 export type SchematicPatternDraftResult = z.infer<typeof schematicPatternDraftResultSchema>;
 export type SchematicWritePreview = z.infer<typeof schematicWritePreviewSchema>;
