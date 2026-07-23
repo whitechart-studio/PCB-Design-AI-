@@ -34,10 +34,11 @@ pcb schematic artifacts artifacts/review/validation-manifest.json
 All commands return JSON. Mutating commands write only through the workspace boundary and approved
 write roots. `preview-kicad` and `validate-generated` both return `productionQuality`, a scored
 gate with a default threshold of 70 for each category. `validate-generated` runs the generated
-schematic through intent validation, normalized netlist comparison, KiCad ERC, visual QA, review
-artifact creation, PCB-readiness checks, and an approval manifest. `pcb-readiness` prints the BOM,
-footprint coverage, and netlist summary portion of the same gate so agents can block PCB layout
-when production parts are missing footprints or still use placeholder package assignments.
+schematic through intent validation, normalized netlist comparison, KiCad ERC, visual QA, KiCad
+PDF/SVG render export, review artifact creation, PCB-readiness checks, and an approval manifest.
+`pcb-readiness` prints the BOM, footprint coverage, and netlist summary portion of the same gate so
+agents can block PCB layout when production parts are missing footprints or still use placeholder
+package assignments.
 
 ## Agent Flow
 
@@ -80,10 +81,10 @@ duplicating schematic logic.
   contract.
 - `pcb schematic hierarchy` reports the root-first sheet tree, page order, cross-sheet labels, and
   unresolved hierarchical labels before export.
-- `pcb schematic validate-generated` creates a validation manifest, review SVG, BOM JSON, and
-  visual QA JSON with blank-output detection, object counts, sheet bounds, overlap count,
-  unreadable-text count, floating-symbol detection, and production-quality scores for intent,
-  netlist parity, KiCad ERC, PCB handoff, visual QA, and review artifacts.
+- `pcb schematic validate-generated` creates a validation manifest, review SVG, BOM JSON, visual QA
+  JSON, and KiCad-rendered PDF/SVG artifacts with blank-output detection, object counts, sheet
+  bounds, overlap count, unreadable-text count, floating-symbol detection, and production-quality
+  scores for intent, netlist parity, KiCad ERC, PCB handoff, visual QA, and review artifacts.
 - `pcb schematic pcb-readiness` passes before PCB handoff; missing or placeholder production
   footprints block the workflow, while MPN gaps are reported for BOM cleanup.
 - Bundle locks and source fingerprints are retained with the project.

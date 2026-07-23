@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,14 @@ class FakeRunner implements ProcessRunner {
     if (this.failure) throw this.failure;
     const result = this.results.get(args.join(' ')) ?? this.result;
     const outputIndex = args.indexOf('--output');
-    if (outputIndex >= 0) await writeFile(args[outputIndex + 1]!, report(result.exitCode !== 0));
+    if (outputIndex >= 0) {
+      const output = args[outputIndex + 1]!;
+      if (args.includes('export') && args.includes('pdf')) await writeFile(output, '%PDF-1.7\n');
+      else if (args.includes('export') && args.includes('svg')) {
+        await mkdir(output, { recursive: true });
+        await writeFile(join(output, 'controller.svg'), '<svg/>');
+      } else await writeFile(output, report(result.exitCode !== 0));
+    }
     return result;
   }
 }
@@ -124,6 +131,33 @@ describe('KicadCliAdapter', () => {
     expect(drc.findings[0]?.severity).toBe('error');
     expect(runner.calls[0]?.slice(0, 2)).toEqual(['sch', 'erc']);
     expect(runner.calls[1]?.slice(0, 2)).toEqual(['pcb', 'drc']);
+  });
+
+  it('exports schematic PDF and SVG review artifacts through KiCad CLI', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'pcb-test-'));
+    const schematic = join(directory, 'controller.kicad_sch');
+    const artifacts = join(directory, 'artifacts');
+    await writeFile(schematic, '(kicad_sch)');
+    const runner = new FakeRunner();
+    const exported = await new KicadCliAdapter(runner).exportReviewArtifacts(schematic, artifacts);
+
+    expect(exported).toEqual([
+      expect.objectContaining({
+        kind: 'kicad-pdf',
+        path: join(artifacts, 'schematic.pdf'),
+      }),
+      expect.objectContaining({
+        kind: 'kicad-svg',
+        path: join(artifacts, 'kicad-svg/controller.svg'),
+      }),
+    ]);
+    expect(exported.every((artifact) => /^sha256:[a-f0-9]{64}$/.test(artifact.fingerprint))).toBe(
+      true,
+    );
+    expect(runner.calls).toEqual([
+      ['sch', 'export', 'pdf', '--output', join(artifacts, 'schematic.pdf'), schematic],
+      ['sch', 'export', 'svg', '--output', join(artifacts, 'kicad-svg'), schematic],
+    ]);
   });
 });
 

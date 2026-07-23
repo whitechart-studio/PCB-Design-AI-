@@ -181,11 +181,14 @@ export function createSchematicWriteService(): SchematicWriteService {
 
 export function createGeneratedSchematicValidationService(): GeneratedSchematicValidationService {
   const workspace = createWorkspace();
+  const kicad = new KicadCliAdapter(new SafeProcessRunner(), { workspace });
   return new GeneratedSchematicValidationService(
     new StructuredDocumentLoader(workspace),
     new SchematicService(new KicadSchematicReader(new WorkspaceAssetReader(workspace))),
     new WorkspaceAssetWriter(workspace),
-    new PcbService(new KicadCliAdapter(new SafeProcessRunner(), { workspace })),
+    new PcbService(kicad),
+    undefined,
+    kicad,
   );
 }
 

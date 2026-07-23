@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   type CheckReport,
   type GeneratedSchematicBomRow,
+  type GeneratedSchematicArtifact,
   type GeneratedSchematicPcbReadiness,
   type GeneratedSchematicVisualQa,
   generatedSchematicValidationManifestSchema,
@@ -13,6 +14,7 @@ import {
   type SchematicReadModel,
 } from '@pcb/contracts';
 import type { AssetWriterPort } from '../ports/asset-writer-port.js';
+import type { SchematicRenderExporterPort } from '../ports/schematic-render-exporter-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { parseSchematicIntent, validateSchematicIntent } from './schematic-intent-service.js';
 import type { SchematicService } from './schematic-service.js';
@@ -29,6 +31,7 @@ export class GeneratedSchematicValidationService {
     private readonly writer: AssetWriterPort,
     private readonly ercRunner?: ErcRunner,
     private readonly clock: () => Date = () => new Date(),
+    private readonly renderExporter?: SchematicRenderExporterPort,
   ) {}
 
   async validate(
@@ -47,6 +50,13 @@ export class GeneratedSchematicValidationService {
       ? await this.ercRunner.runErc(schematicPath, 'error')
       : undefined;
     const ercFindings = ercReport ? mapErcFindings(ercReport) : [];
+    const manifestPath = join(artifactsDirectory, 'validation-manifest.json');
+    const svgPath = join(artifactsDirectory, 'schematic-review.svg');
+    const bomPath = join(artifactsDirectory, 'schematic-bom.json');
+    const visualQaPath = join(artifactsDirectory, 'schematic-visual-qa.json');
+    const renderedArtifacts = this.renderExporter
+      ? await this.renderExporter.exportReviewArtifacts(schematicPath, artifactsDirectory)
+      : [];
     const productionQuality = validationProductionQuality({
       intentFindings,
       netlistFindings,
@@ -54,7 +64,7 @@ export class GeneratedSchematicValidationService {
       ercPassed: ercReport?.passed,
       pcbReadiness: readiness,
       visualQa,
-      artifactCount: 4,
+      artifactCount: 4 + renderedArtifacts.length,
     });
     const findings = [
       ...intentFindings,
@@ -67,10 +77,6 @@ export class GeneratedSchematicValidationService {
         `${right.code}:${right.location.objectType}:${right.location.objectId ?? ''}`,
       ),
     );
-    const manifestPath = join(artifactsDirectory, 'validation-manifest.json');
-    const svgPath = join(artifactsDirectory, 'schematic-review.svg');
-    const bomPath = join(artifactsDirectory, 'schematic-bom.json');
-    const visualQaPath = join(artifactsDirectory, 'schematic-visual-qa.json');
     const validatedAt = this.clock().toISOString();
     const valid =
       readiness.passed &&
@@ -84,6 +90,12 @@ export class GeneratedSchematicValidationService {
     await this.writer.writeText(svgPath, svg);
     await this.writer.writeText(bomPath, bomJson);
     await this.writer.writeText(visualQaPath, visualQaJson);
+    const reviewArtifacts: GeneratedSchematicArtifact[] = [
+      { kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) },
+      { kind: 'bom-json' as const, path: bomPath, fingerprint: fingerprint(bomJson) },
+      { kind: 'json' as const, path: visualQaPath, fingerprint: fingerprint(visualQaJson) },
+      ...renderedArtifacts,
+    ];
     const manifestWithoutArtifacts = {
       schemaVersion: '1.0' as const,
       intentId: intent.id,
@@ -123,17 +135,16 @@ export class GeneratedSchematicValidationService {
           overallScore: productionQuality.overallScore,
           threshold: productionQuality.threshold,
         },
-        artifacts: { passed: true, paths: [svgPath, bomPath, visualQaPath] },
+        artifacts: {
+          passed: true,
+          paths: reviewArtifacts.map((artifact) => artifact.path),
+        },
       },
       pcbReadiness: readiness,
       visualQa,
       productionQuality,
       findings,
-      artifacts: [
-        { kind: 'svg' as const, path: svgPath, fingerprint: fingerprint(svg) },
-        { kind: 'bom-json' as const, path: bomPath, fingerprint: fingerprint(bomJson) },
-        { kind: 'json' as const, path: visualQaPath, fingerprint: fingerprint(visualQaJson) },
-      ],
+      artifacts: reviewArtifacts,
     };
     const manifestJson = `${JSON.stringify(manifestWithoutArtifacts, null, 2)}\n`;
     await this.writer.writeText(manifestPath, manifestJson);

@@ -54,4 +54,5 @@ export type * from './application/ports/asset-writer-port.js';
 export type * from './application/ports/library-catalog-reader-port.js';
 export type * from './application/ports/schematic-writer-port.js';
 export type * from './application/ports/schematic-knowledge-store-port.js';
+export type * from './application/ports/schematic-render-exporter-port.js';
 export * from './domain/errors.js';

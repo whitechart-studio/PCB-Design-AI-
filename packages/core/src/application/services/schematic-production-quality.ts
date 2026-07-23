@@ -162,8 +162,13 @@ export function validationProductionQuality(args: {
     {
       id: 'quality:review-artifacts',
       name: 'Review Artifacts',
-      score: args.artifactCount >= 4 ? 75 : coverageScore(args.artifactCount, 4, 0),
-      summary: `${args.artifactCount} deterministic review artifact(s) are recorded in the manifest.`,
+      score:
+        args.artifactCount >= 6
+          ? 100
+          : args.artifactCount >= 4
+            ? 75
+            : coverageScore(args.artifactCount, 4, 0),
+      summary: `${args.artifactCount} deterministic review artifact(s), including rendered KiCad exports when available, are recorded in the manifest.`,
     },
   ]);
 }

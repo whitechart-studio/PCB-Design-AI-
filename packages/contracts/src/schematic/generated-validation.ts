@@ -10,7 +10,7 @@ const id = z
 const fingerprint = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 
 export const generatedSchematicArtifactSchema = z.object({
-  kind: z.enum(['manifest', 'svg', 'json', 'bom-json']),
+  kind: z.enum(['manifest', 'svg', 'json', 'bom-json', 'kicad-pdf', 'kicad-svg']),
   path: z.string().min(1),
   fingerprint,
 });

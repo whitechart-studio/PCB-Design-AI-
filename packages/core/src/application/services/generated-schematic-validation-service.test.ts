@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { CheckReport, SchematicIntent, SchematicReadModel } from '@pcb/contracts';
+import type {
+  CheckReport,
+  GeneratedSchematicArtifact,
+  SchematicIntent,
+  SchematicReadModel,
+} from '@pcb/contracts';
 import type { AssetWriterPort } from '../ports/asset-writer-port.js';
+import type { SchematicRenderExporterPort } from '../ports/schematic-render-exporter-port.js';
 import type { StructuredDocumentPort } from '../ports/structured-document-port.js';
 import { GeneratedSchematicValidationService } from './generated-schematic-validation-service.js';
 import { SchematicService } from './schematic-service.js';
@@ -95,7 +101,7 @@ const intent: SchematicIntent = {
 describe('GeneratedSchematicValidationService', () => {
   it('creates a validation manifest and review artifact for matching generated schematics', async () => {
     const writer = new MemoryWriter();
-    const service = createService(matchingModel(), writer, passedErc());
+    const service = createService(matchingModel(), writer, passedErc(), intent, new FakeRenderer());
     const report = await service.validate('intent.yaml', 'main.kicad_sch', 'artifacts/review');
 
     expect(report.valid).toBe(true);
@@ -116,6 +122,15 @@ describe('GeneratedSchematicValidationService', () => {
     expect(report.productionQuality.overallScore).toBeGreaterThanOrEqual(70);
     expect(report.productionQuality.categories.every((category) => category.score >= 70)).toBe(
       true,
+    );
+    expect(report.productionQuality.categories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'quality:review-artifacts',
+          score: 100,
+          passed: true,
+        }),
+      ]),
     );
     expect(report.pcbReadiness).toMatchObject({
       passed: true,
@@ -139,6 +154,8 @@ describe('GeneratedSchematicValidationService', () => {
     expect(report.artifacts.map((artifact) => artifact.kind).sort()).toEqual([
       'bom-json',
       'json',
+      'kicad-pdf',
+      'kicad-svg',
       'manifest',
       'svg',
     ]);
@@ -155,6 +172,7 @@ describe('GeneratedSchematicValidationService', () => {
     expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain(
       '"productionQuality"',
     );
+    expect(writer.files.get('artifacts/review/validation-manifest.json')).toContain('"kicad-pdf"');
   });
 
   it('fails when generated netlist endpoints differ from intent', async () => {
@@ -323,6 +341,7 @@ function createService(
   writer: MemoryWriter,
   ercReport: CheckReport,
   document: SchematicIntent = intent,
+  renderer?: SchematicRenderExporterPort,
 ) {
   return new GeneratedSchematicValidationService(
     new FakeDocuments(document),
@@ -330,6 +349,7 @@ function createService(
     writer,
     { runErc: () => Promise.resolve(ercReport) },
     () => new Date('2026-07-13T00:00:00.000Z'),
+    renderer,
   );
 }
 
@@ -486,5 +506,25 @@ class MemoryWriter implements AssetWriterPort {
   writeText(path: string, content: string): Promise<void> {
     this.files.set(path, content);
     return Promise.resolve();
+  }
+}
+
+class FakeRenderer implements SchematicRenderExporterPort {
+  exportReviewArtifacts(
+    _schematicPath: string,
+    outputDirectory: string,
+  ): Promise<GeneratedSchematicArtifact[]> {
+    return Promise.resolve([
+      {
+        kind: 'kicad-pdf',
+        path: `${outputDirectory}/schematic.pdf`,
+        fingerprint,
+      },
+      {
+        kind: 'kicad-svg',
+        path: `${outputDirectory}/kicad-svg/main.svg`,
+        fingerprint,
+      },
+    ]);
   }
 }

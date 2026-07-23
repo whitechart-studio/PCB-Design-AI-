@@ -158,8 +158,9 @@ hierarchical labels. This is a structural hierarchy guarantee for CLI generation
 does not yet claim full manual schematic aesthetics for dense professional sheets.
 
 Generated schematic validation writes visual QA evidence to `schematic-visual-qa.json` alongside the
-review SVG, BOM JSON, and manifest. The report records schematic object counts, drawing bounds,
+review SVG, BOM JSON, manifest, and KiCad-rendered `schematic.pdf` plus sheet SVG exports when the
+KiCad CLI runtime is configured. The report records schematic object counts, drawing bounds,
 blank-output detection, overlap count, unreadable-text count, floating-symbol count, production
-quality categories, and findings. Blank visual models, symbols without drawn wire/label
-connectivity, or production-quality categories below 70 fail the generated-schematic gate before PCB
-handoff.
+quality categories, render artifact fingerprints, and findings. Blank visual models, symbols
+without drawn wire/label connectivity, failed PDF/SVG export, or production-quality categories below
+70 fail the generated-schematic gate before PCB handoff.
