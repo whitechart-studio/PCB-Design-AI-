@@ -7,7 +7,7 @@
     "pcb-mcp": "dist/main.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.29.0",
+    "@modelcontextprotocol/sdk": "1.31.0",
     "@pcb/contracts": "0.1.0",
     "@pcb/core": "0.1.0",
     "@pcb/adapter-kicad": "0.1.0",
